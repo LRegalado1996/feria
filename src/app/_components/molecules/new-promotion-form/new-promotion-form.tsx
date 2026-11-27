@@ -17,8 +17,7 @@ import {
 } from "@/app/_components/molecules/form";
 import { reportError } from "@/lib/errors/client";
 import { useDictionary, useLocale } from "@/lib/hooks/i18n";
-import { bundleLabel } from "@/lib/promotion/labels";
-import { PRICE_MINOR_UNITS } from "@/lib/schemas/catalog";
+import { bundleLabel, typedBundle } from "@/lib/promotion/labels";
 import {
   type CreatePromotionFormFields,
   type CreatePromotionValues,
@@ -72,16 +71,11 @@ function NewPromotionForm({
     name: ["bundlePrice", "bundleQuantity"],
   });
   const sign = formatCurrencySign(currency, locale);
-  const rule =
-    bundlePrice === null || bundleQuantity === null
-      ? ""
-      : bundleLabel(
-          {
-            bundlePriceAmount: Math.round(bundlePrice * PRICE_MINOR_UNITS),
-            bundleQuantity,
-          },
-          { currency, locale, template: copy.bundle }
-        );
+  // Said only while it reads as a rule: never "1 x $ 600".
+  const typed = typedBundle(bundlePrice, bundleQuantity);
+  const rule = typed
+    ? bundleLabel(typed, { currency, locale, template: copy.bundle })
+    : "";
 
   const submit = async (values: CreatePromotionValues) => {
     setFailed(false);

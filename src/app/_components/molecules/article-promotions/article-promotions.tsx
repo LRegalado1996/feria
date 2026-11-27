@@ -116,7 +116,8 @@ function ArticlePromotions({ className, productId }: ArticlePromotionsProps) {
                 className="flex min-h-11 min-w-0 flex-1 items-center text-sm md:min-h-9"
                 htmlFor={id}
               >
-                <span className="truncate">
+                {/* Wrapped, never cut: the rule ends the line. */}
+                <span className="min-w-0 py-1 wrap-anywhere">
                   {interpolate(copy.toggle, {
                     name,
                     rule: bundleLabel(row, {

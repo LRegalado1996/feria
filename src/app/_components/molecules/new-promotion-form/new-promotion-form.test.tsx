@@ -56,6 +56,23 @@ describe("NewPromotionForm", () => {
     expect(screen.queryByTestId("new-promotion-rule")).not.toBeInTheDocument();
   });
 
+  test("says no rule while the number of articles is not one it takes", async () => {
+    const { field, user } = setup();
+
+    await user.type(field("Combo price"), "600");
+    await user.clear(field("Number of articles"));
+    await user.type(field("Number of articles"), "1");
+
+    expect(screen.queryByTestId("new-promotion-rule")).not.toBeInTheDocument();
+
+    await user.clear(field("Number of articles"));
+    await user.type(field("Number of articles"), "2");
+
+    expect(screen.getByTestId("new-promotion-rule")).toHaveTextContent(
+      "2 for UYU 600"
+    );
+  });
+
   test("creates it with the names trimmed and the price in minor units, saying the rule first", async () => {
     const { field, onSave, submit, user } = setup();
 

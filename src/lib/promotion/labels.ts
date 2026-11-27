@@ -1,10 +1,42 @@
 import type { Locale } from "@/lib/i18n/config";
 import { interpolate } from "@/lib/i18n/interpolate";
+import { PRICE_MINOR_UNITS } from "@/lib/schemas/catalog";
+import {
+  PROMOTION_BUNDLE_QUANTITY_MAX,
+  PROMOTION_BUNDLE_QUANTITY_MIN,
+} from "@/lib/schemas/promotion";
 import {
   type Currency,
   formatCalendarDay,
   formatPrice,
 } from "@/lib/utils/format";
+
+/**
+ * The rule an admin is typing (FER-090), in minor units, while it reads as
+ * one: a whole number of articles within the limits and a price above
+ * zero. `null` otherwise, so a preview never says "1 x $ 600" for a rule
+ * the form will refuse.
+ */
+export function typedBundle(
+  price: number | null,
+  quantity: number | null
+): { bundlePriceAmount: number; bundleQuantity: number } | null {
+  if (
+    price === null ||
+    quantity === null ||
+    !Number.isInteger(quantity) ||
+    quantity < PROMOTION_BUNDLE_QUANTITY_MIN ||
+    quantity > PROMOTION_BUNDLE_QUANTITY_MAX ||
+    !(price > 0)
+  ) {
+    return null;
+  }
+
+  return {
+    bundlePriceAmount: Math.round(price * PRICE_MINOR_UNITS),
+    bundleQuantity: quantity,
+  };
+}
 
 /**
  * A combo's rule as the language says it, from the dictionary's template:

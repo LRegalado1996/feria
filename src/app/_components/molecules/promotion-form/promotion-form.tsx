@@ -20,7 +20,7 @@ import type { CoverImage } from "@/lib/catalog/cover";
 import { reportError } from "@/lib/errors/client";
 import { useDictionary, useLocale } from "@/lib/hooks/i18n";
 import { interpolate } from "@/lib/i18n/interpolate";
-import { bundleLabel } from "@/lib/promotion/labels";
+import { bundleLabel, typedBundle } from "@/lib/promotion/labels";
 import { PRICE_MINOR_UNITS } from "@/lib/schemas/catalog";
 import {
   createPromotionFormSchema,
@@ -200,16 +200,11 @@ function PromotionForm({
   });
   const hasCover = cover !== null;
   const sign = formatCurrencySign(currency, locale);
-  const rule =
-    bundlePrice === null || bundleQuantity === null
-      ? ""
-      : bundleLabel(
-          {
-            bundlePriceAmount: Math.round(bundlePrice * PRICE_MINOR_UNITS),
-            bundleQuantity,
-          },
-          { currency, locale, template: copy.bundle }
-        );
+  // Said only while it reads as a rule: never "1 x $ 600".
+  const typed = typedBundle(bundlePrice, bundleQuantity);
+  const rule = typed
+    ? bundleLabel(typed, { currency, locale, template: copy.bundle })
+    : "";
 
   // Follows every read of the stored promotion (another admin's save, this
   // admin's own coming back), keeping what this admin is typing.

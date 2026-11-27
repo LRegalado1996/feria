@@ -213,6 +213,22 @@ describe("PromotionForm", () => {
     });
   });
 
+  test("says no rule while the number of articles is past the limit, and says it again once it is a rule", async () => {
+    const { field, user } = setup();
+
+    await user.clear(field("Number of articles"));
+    await user.type(field("Number of articles"), "11");
+
+    expect(screen.queryByTestId("promotion-form-rule")).not.toBeInTheDocument();
+
+    await user.clear(field("Number of articles"));
+    await user.type(field("Number of articles"), "10");
+
+    expect(screen.getByTestId("promotion-form-rule")).toHaveTextContent(
+      "10 for UYU 600"
+    );
+  });
+
   test("sends the rule in minor units, the days, the switch and the texts as typed", async () => {
     const { field, onSave, save, user } = setup();
 

@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import { DICTIONARIES } from "@/test/i18n";
 
-import { bundleLabel, daysLabel } from "./labels";
+import { bundleLabel, daysLabel, typedBundle } from "./labels";
 
 describe("bundleLabel", () => {
   test.each([
@@ -51,4 +51,27 @@ describe("daysLabel", () => {
       ).toBe(label);
     }
   );
+});
+
+describe("typedBundle", () => {
+  test.each([
+    [600, 3, { bundlePriceAmount: 60_000, bundleQuantity: 3 }],
+    // Both limits of the quantity are rules, and a price keeps its cents.
+    [450.5, 2, { bundlePriceAmount: 45_050, bundleQuantity: 2 }],
+    [1000, 10, { bundlePriceAmount: 100_000, bundleQuantity: 10 }],
+  ])("reads $%d for %i articles as a rule", (price, quantity, rule) => {
+    expect(typedBundle(price, quantity)).toEqual(rule);
+  });
+
+  test.each([
+    ["no price yet", null, 3],
+    ["no quantity yet", 600, null],
+    ["one article", 600, 1],
+    ["eleven articles", 600, 11],
+    ["a fraction of an article", 600, 2.5],
+    ["a price of zero", 0, 3],
+    ["a price below zero", -600, 3],
+  ])("reads %s as no rule", (_case, price, quantity) => {
+    expect(typedBundle(price, quantity)).toBeNull();
+  });
 });

@@ -121,6 +121,17 @@ describe("ArticlePromotions", () => {
     expect(spies.read).toHaveBeenCalledExactlyOnceWith({ productId: 9 });
   });
 
+  test("a long name wraps instead of being cut, so the rule at its end shows", async () => {
+    setup();
+
+    const combo = await screen.findByRole("checkbox", {
+      name: "Build your combo · 3 for UYU\u00A0600",
+    });
+    const words = document.querySelector(`label[for="${combo.id}"] span`);
+    expect(words).toHaveClass("wrap-anywhere");
+    expect(words).not.toHaveClass("truncate");
+  });
+
   test("a tap saves the article's whole set at once and says so", async () => {
     const { spies, user } = setup();
 
