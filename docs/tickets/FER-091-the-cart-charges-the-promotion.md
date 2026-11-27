@@ -21,6 +21,7 @@ Taken while building, for Lucas to confirm:
 
 - With several running promotions over the same articles, every way of sharing them is weighed and the cheapest for the shopper wins; past 5000 ways (a cart no shopper puts together within the caps) each article goes whole to the oldest promotion. Today there is one promotion, so this never comes up.
 - A combo that would cost more than its articles, or the same, is never made, and the message never pushes toward one.
+- The message is decided by pricing the cart with one more article: for each promotion, one more of its dearest article in the cart. It names the promotion that would then make another combo, so an article in two promotions points at the one that would really charge it (found trying it in the browser on 2026-11-27: two earrings in "3 x $ 1.000" and "3 x $ 600" were pushed toward the dearer one).
 - The checkout sends the total the shopper was shown. When the shop makes it another amount (a promotion ended at midnight, a price changed), the order is refused with "Algo cambió en tu carrito…" and the cart is read again, instead of charging what nobody saw. A tab opened before this deploy sends no total and is charged as before.
 - The saving shows as one line per promotion above the total ("Promo 3 x $ 600 −$ 150", "2 promos de 3 x $ 600 −$ 300") in the cart, the checkout, the order's page and the admin's order, and as "Ahorrás $ 150" in the confirmation. The message is lime, never red, with a gift icon.
 

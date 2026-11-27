@@ -65,13 +65,7 @@ interface UnitGroup {
 /** What one promotion makes of the units it was given. */
 interface RuleOutcome {
   bundles: number;
-  /** The dearest of its units, what one more of them could cost. */
-  dearestAmount: number;
   discountAmount: number;
-  /** What the units no combo took cost together. */
-  leftoverAmount: number;
-  /** The units it holds, combos and left over alike. */
-  units: number;
 }
 
 /**
@@ -111,28 +105,7 @@ function ruleOutcome(rule: BundleRule, prices: readonly number[]): RuleOutcome {
     discountAmount += worth - rule.bundlePriceAmount;
   }
 
-  return {
-    bundles,
-    dearestAmount: sorted[0] ?? 0,
-    discountAmount,
-    leftoverAmount: sorted
-      .slice(bundles * rule.bundleQuantity)
-      .reduce((sum, price) => sum + price, 0),
-    units: sorted.length,
-  };
-}
-
-/**
- * Whether one more of a promotion's articles would make one more combo
- * that saves: its units are one short of a combo, every full combo saves,
- * and the short one would save with another of its dearest article.
- */
-function isOneShort(rule: BundleRule, outcome: RuleOutcome): boolean {
-  return (
-    outcome.units % rule.bundleQuantity === rule.bundleQuantity - 1 &&
-    outcome.bundles === Math.floor(outcome.units / rule.bundleQuantity) &&
-    outcome.leftoverAmount + outcome.dearestAmount > rule.bundlePriceAmount
-  );
+  return { bundles, discountAmount };
 }
 
 /** The units of `groups`, as the prices each rule was given. */
@@ -251,25 +224,22 @@ function bestShares(
   return best.shares;
 }
 
+/** What `applied` took off, together. */
+function savedBy(applied: readonly AppliedPromotion[]): number {
+  return applied.reduce((sum, promotion) => sum + promotion.discountAmount, 0);
+}
+
 /**
- * What a cart comes to under the running promotions (FER-091), the one
- * resolver both the cart's preview and the order's commit call, so the
- * server's answer is the cart's (docs/agents/database.md § Multi-step
- * writes). Each promotion makes combos of its quantity from the dearest of
- * its articles in the cart, mixed as they come, the same article repeated
- * too, while a combo costs less than its units; whatever is left over pays
- * its own price. An article several promotions hold goes where it saves
- * most. A promotion one article short of another combo that would save is
- * a nudge (`isOneShort`): one more of its articles makes one more combo.
+ * The best price of `lines` under `rules`: what each promotion applied, by
+ * id. Each promotion makes combos of its quantity from the dearest of its
+ * articles in the cart, mixed as they come, the same article repeated too,
+ * while a combo costs less than its units; whatever is left over pays its
+ * own price. An article several promotions hold goes where it saves most.
  */
-export function priceCart(
+function bestApplied(
   lines: readonly PricedLine[],
   rules: readonly BundleRule[]
-): CartPrice {
-  const subtotalAmount = lines.reduce(
-    (sum, line) => sum + line.unitPriceAmount * line.quantity,
-    0
-  );
+): AppliedPromotion[] {
   const held = rules.filter((rule) =>
     lines.some((line) => rule.productIds.includes(line.productId))
   );
@@ -305,34 +275,119 @@ export function priceCart(
     unitGroups,
     bestShares(usable, unitGroups)
   );
-  const outcomes = usable.map((rule, index) => ({
-    outcome: ruleOutcome(rule, prices[index] ?? []),
-    rule,
-  }));
-  const byId = (a: { promotionId: number }, b: { promotionId: number }) =>
-    a.promotionId - b.promotionId;
-  const applied = outcomes
-    .filter(({ outcome }) => outcome.bundles > 0)
-    .map(({ outcome, rule }) => ({
-      bundles: outcome.bundles,
-      discountAmount: outcome.discountAmount,
-      promotionId: rule.id,
-    }));
-  const nudges = outcomes
-    .filter(({ outcome, rule }) => isOneShort(rule, outcome))
-    .map(({ outcome, rule }) => ({
-      bundles: outcome.bundles + 1,
-      promotionId: rule.id,
-    }));
+
+  return usable.flatMap((rule, index) => {
+    const outcome = ruleOutcome(rule, prices[index] ?? []);
+
+    return outcome.bundles > 0
+      ? [
+          {
+            bundles: outcome.bundles,
+            discountAmount: outcome.discountAmount,
+            promotionId: rule.id,
+          },
+        ]
+      : [];
+  });
+}
+
+/** The dearest of `rule`'s articles in `lines`, the first of equal ones. */
+function dearestOf(
+  rule: BundleRule,
+  lines: readonly PricedLine[]
+): PricedLine | null {
+  let dearest: PricedLine | null = null;
+
+  for (const line of lines) {
+    if (
+      rule.productIds.includes(line.productId) &&
+      (dearest === null || line.unitPriceAmount > dearest.unitPriceAmount)
+    ) {
+      dearest = line;
+    }
+  }
+
+  return dearest;
+}
+
+/**
+ * The promotions one more article would give another combo of (FER-091's
+ * message), as the best price would then apply them. For each promotion the
+ * cart holds an article of, one more of its dearest such article is priced;
+ * when that saves more than the cart does now, every promotion that then
+ * makes more combos is a nudge, with how many it would make. So an article
+ * two promotions hold points at the one that would really take it, never
+ * at the one that happens to hold the units today, and a combo that would
+ * cost its articles' price or more is never pushed.
+ */
+function nudgesFor(
+  lines: readonly PricedLine[],
+  rules: readonly BundleRule[],
+  applied: readonly AppliedPromotion[]
+): PromotionNudge[] {
+  const saved = savedBy(applied);
+  const before = new Map(
+    applied.map((promotion) => [promotion.promotionId, promotion.bundles])
+  );
+  const nudges = new Map<number, number>();
+
+  for (const rule of rules) {
+    const dearest = dearestOf(rule, lines);
+
+    if (dearest !== null) {
+      const more = bestApplied(
+        lines.map((line) =>
+          line === dearest ? { ...line, quantity: line.quantity + 1 } : line
+        ),
+        rules
+      );
+
+      if (savedBy(more) > saved) {
+        for (const promotion of more) {
+          if (promotion.bundles > (before.get(promotion.promotionId) ?? 0)) {
+            nudges.set(
+              promotion.promotionId,
+              Math.max(
+                promotion.bundles,
+                nudges.get(promotion.promotionId) ?? 0
+              )
+            );
+          }
+        }
+      }
+    }
+  }
+
+  return (
+    [...nudges]
+      .map(([promotionId, bundles]) => ({ bundles, promotionId }))
+      // oxlint-disable-next-line unicorn/no-array-sort -- a fresh array of our own; `toSorted` is missing from the Safari of the older iPhones shoppers carry (4 here)
+      .sort((a, b) => a.promotionId - b.promotionId)
+  );
+}
+
+/**
+ * What a cart comes to under the running promotions (FER-091), the one
+ * resolver both the cart's preview and the order's commit call, so the
+ * server's answer is the cart's (docs/agents/database.md § Multi-step
+ * writes): the best price of its lines (`bestApplied`), and the nudges of
+ * the promotions one more article would give another combo of
+ * (`nudgesFor`).
+ */
+export function priceCart(
+  lines: readonly PricedLine[],
+  rules: readonly BundleRule[]
+): CartPrice {
+  const subtotalAmount = lines.reduce(
+    (sum, line) => sum + line.unitPriceAmount * line.quantity,
+    0
+  );
+  const applied = bestApplied(lines, rules);
 
   return {
-    // oxlint-disable-next-line unicorn/no-array-sort -- a fresh array of our own; `toSorted` is missing from the Safari of the older iPhones shoppers carry (2 here)
-    applied: applied.sort(byId),
-    // oxlint-disable-next-line unicorn/no-array-sort -- as above
-    nudges: nudges.sort(byId),
+    applied,
+    nudges: nudgesFor(lines, rules, applied),
     subtotalAmount,
-    totalAmount:
-      subtotalAmount -
-      applied.reduce((sum, promotion) => sum + promotion.discountAmount, 0),
+    totalAmount: subtotalAmount - savedBy(applied),
   };
 }
