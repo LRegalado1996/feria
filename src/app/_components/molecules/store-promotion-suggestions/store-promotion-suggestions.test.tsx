@@ -147,6 +147,18 @@ describe("StorePromotionSuggestions", () => {
     expect(second).toContainElement(screen.getByText("Artículo 22"));
   });
 
+  test("holds two lines for every name, so a row's prices and buttons line up", async () => {
+    const { names } = setup();
+
+    await names();
+
+    for (const name of screen.getAllByTestId(
+      "store-promotion-suggestion-name"
+    )) {
+      expect(name).toHaveClass("line-clamp-2", "min-h-[2lh]");
+    }
+  });
+
   test("an article with no photo shows the tile's placeholder", async () => {
     setup({
       answer: [

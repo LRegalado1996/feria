@@ -15,7 +15,7 @@ When one article is missing to complete a combo, the cart offers articles of the
 
 - The articles of the same category as those in the cart first, then the rest of the promotion's, each part in the store's own order of the day (the featured first, FER-019), never one already in the cart, and only those that can be bought (published, not sold out).
 - Six at most per promotion, in a row that scrolls sideways under the message "Completá la promo 3 x $ 600 con uno de estos:", in the cart panel and on the checkout page.
-- Each shows its photo, its name and its price, and "Agregar" adds one unit where the shopper is, without opening anything: the cart's lines and its total show the combo at once, and the row leaves with the message. A screen reader hears "Agregaste Aro perla al carrito." and keeps its place there.
+- Each shows its photo, its name (two lines held for every name, so the row's buttons line up) and its price, and "Agregar" adds one unit where the shopper is, without opening anything: the cart's lines and its total show the combo at once, and the row leaves with the message. A screen reader hears "Agregaste Aro perla al carrito." and keeps its place there.
 
 ## Scope
 

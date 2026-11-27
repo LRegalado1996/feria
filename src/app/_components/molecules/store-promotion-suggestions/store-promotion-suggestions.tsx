@@ -109,7 +109,9 @@ function StorePromotionSuggestions({
                     )}
                   </div>
                   <p
-                    className="mt-2 line-clamp-2 font-display text-xs leading-tight font-extrabold wrap-anywhere uppercase"
+                    // Two lines held for every name, one or two long, so
+                    // the prices and the buttons of a row line up.
+                    className="mt-2 line-clamp-2 min-h-[2lh] font-display text-xs leading-tight font-extrabold wrap-anywhere uppercase"
                     data-testid="store-promotion-suggestion-name"
                     lang={article.lang}
                   >
