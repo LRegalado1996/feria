@@ -119,6 +119,7 @@ function makeOrder(
     customerPhone: "+598 •••• 456",
     items: [{ quantity: 2, title: "Cadena dorada", unitPriceAmount: 129_000 }],
     note: null,
+    promotions: [],
     status: "received",
     totalAmount: 258_000,
     ...overrides,

@@ -14,7 +14,7 @@ import {
 type Overrides = Partial<
   Pick<
     StoreCheckoutConfirmProps,
-    "name" | "phone" | "sending" | "total" | "units"
+    "name" | "phone" | "saving" | "sending" | "total" | "units"
   >
 >;
 
@@ -56,6 +56,7 @@ function Harness({
         open={open}
         phone="099 123 456"
         returnFocus={opener}
+        saving={0}
         sending={false}
         total={{ amount: 330_000, currency: "UYU" }}
         units={3}
@@ -149,6 +150,42 @@ describe("StoreCheckoutConfirm", () => {
           .getAllByRole("button")
           .map((button) => button.textContent)
       ).toEqual(actions);
+    }
+  );
+
+  test.each([
+    [
+      "en",
+      [
+        ["Units", "3"],
+        ["You save", "UYU\u00A0150"],
+        ["Total", "UYU\u00A0600"],
+        ["Name", "Ana Pérez"],
+        ["Mobile", "099 123 456"],
+      ],
+    ],
+    [
+      "es",
+      [
+        ["Unidades", "3"],
+        ["Ahorrás", "$\u00A0150"],
+        ["Total", "$\u00A0600"],
+        ["Nombre", "Ana Pérez"],
+        ["Celular", "099 123 456"],
+      ],
+    ],
+  ] as const)(
+    "in %s, says what the promotions take off before the total (FER-091)",
+    async (locale, rows) => {
+      const t = setup({
+        locale,
+        saving: 15_000,
+        total: { amount: 60_000, currency: "UYU" },
+      });
+
+      await t.open();
+
+      expect(t.rows()).toEqual(rows);
     }
   );
 

@@ -16,6 +16,7 @@ import {
   addPromotionProducts,
   createPromotion,
   deletePromotion,
+  findRunningPromotions,
   getPromotion,
   listArticlePromotions,
   listPromotions,
@@ -896,7 +897,10 @@ describe("addPromotionProducts", () => {
       code: "NOT_FOUND",
       message: "Promotion not found",
     });
-    expect(db.$["select.where"]).toHaveBeenCalledOnce();
+    // Only the promotion was looked for.
+    expect(
+      db.$["select.where"].mock.calls.map(([where]) => renderQuery(where))
+    ).toEqual([{ params: [4, STORE_ID], sql: FIND_SQL }]);
   });
 });
 
@@ -1218,5 +1222,166 @@ describe("setArticlePromotions", () => {
       message: "Article not found",
     });
     expect(db.$.delete).not.toHaveBeenCalled();
+  });
+});
+
+describe("findRunningPromotions", () => {
+  const MEMBERS_SQL =
+    '("promotion"."storeId" = $1 and "promotion_product"."productId" in ($2, $3) and ("promotion"."isActive" = $4 and ("promotion"."startsOn" is null or "promotion"."startsOn" <= $5) and ("promotion"."endsOn" is null or "promotion"."endsOn" >= $6)))';
+  const RUNNING_SQL =
+    '("promotion"."id" in ($1, $2) and ("promotion"."isActive" = $3 and ("promotion"."startsOn" is null or "promotion"."startsOn" <= $4) and ("promotion"."endsOn" is null or "promotion"."endsOn" >= $5)))';
+  const RUNNING_ROWS = [
+    {
+      bundlePriceAmount: 60_000,
+      bundleQuantity: 3,
+      id: 8,
+      kind: "bundle_price",
+      slug: "combo",
+    },
+    {
+      bundlePriceAmount: 45_000,
+      bundleQuantity: 2,
+      id: 9,
+      kind: "bundle_price",
+      slug: "pares",
+    },
+  ];
+
+  function setupRunning({ rows = RUNNING_ROWS }: { rows?: unknown[] } = {}) {
+    const harness = setup({
+      reads: {
+        [MEMBERS_SQL]: [
+          { productId: 20, promotionId: 8 },
+          { productId: 21, promotionId: 8 },
+          { productId: 21, promotionId: 9 },
+        ],
+        [RUNNING_SQL]: rows,
+        [TEXTS_SQL.replace("($1)", "($1, $2)")]: [
+          { locale: "es", name: "Armá tu combo", promotionId: 8 },
+          { locale: "en", name: "Build your combo", promotionId: 8 },
+          { locale: "es", name: "Pares", promotionId: 9 },
+        ],
+      },
+    });
+
+    return {
+      ...harness,
+      find: async (lock: boolean) =>
+        await findRunningPromotions(harness.db as never, {
+          lock,
+          locale: "en",
+          productIds: [20, 21],
+          storeId: STORE_ID,
+          today: TODAY,
+        }),
+    };
+  }
+
+  test("finds the promotions running today that hold the articles, with their rule and name in the language asked", async () => {
+    const { db, find, locks } = setupRunning();
+
+    await expect(find(false)).resolves.toEqual([
+      {
+        bundlePriceAmount: 60_000,
+        bundleQuantity: 3,
+        id: 8,
+        kind: "bundle_price",
+        name: "Build your combo",
+        productIds: [20, 21],
+        slug: "combo",
+      },
+      // No English name: the Spanish one.
+      {
+        bundlePriceAmount: 45_000,
+        bundleQuantity: 2,
+        id: 9,
+        kind: "bundle_price",
+        name: "Pares",
+        productIds: [21],
+        slug: "pares",
+      },
+    ]);
+    expect(renderQuery(db.$["select.where"].mock.calls[0]?.[0])).toEqual({
+      params: [STORE_ID, 20, 21, true, TODAY, TODAY],
+      sql: MEMBERS_SQL,
+    });
+    expect(renderQuery(db.$["select.where"].mock.calls[1]?.[0])).toEqual({
+      params: [8, 9, true, TODAY, TODAY],
+      sql: RUNNING_SQL,
+    });
+    expect(renderOrderBy(db.$["select.orderBy"].mock.calls[0])).toBe(
+      '"promotion"."id" asc'
+    );
+    expect(locks()).toEqual([]);
+  });
+
+  test("with the lock, holds the promotions to share", async () => {
+    const { find, locks } = setupRunning();
+
+    await expect(find(true)).resolves.toHaveLength(2);
+    expect(locks()).toEqual([["share"]]);
+  });
+
+  test("leaves out a promotion of another kind", async () => {
+    const { find } = setupRunning({
+      rows: [
+        { ...RUNNING_ROWS[0], bundlePriceAmount: null, kind: "percent" },
+        RUNNING_ROWS[1],
+      ],
+    });
+
+    expect((await find(false)).map((row) => row.id)).toEqual([9]);
+  });
+
+  test("a promotion with no name in either language is named nothing", async () => {
+    const { db, find } = setupRunning();
+    db.$["select.where"].mockImplementation(async (where: unknown) => {
+      const { sql } = renderQuery(where);
+
+      return await Promise.resolve(
+        sql === MEMBERS_SQL ? [{ productId: 20, promotionId: 8 }] : []
+      );
+    });
+    db.$["select.orderBy"].mockResolvedValueOnce([RUNNING_ROWS[0]]);
+
+    expect((await find(false)).map((row) => row.name)).toEqual([""]);
+  });
+
+  test("articles no running promotion holds read nothing more, and none read nothing at all", async () => {
+    const { db } = setup();
+
+    await expect(
+      findRunningPromotions(db as never, {
+        locale: "es",
+        productIds: [20],
+        storeId: STORE_ID,
+        today: TODAY,
+      })
+    ).resolves.toEqual([]);
+    const membersOnly = [
+      {
+        params: [STORE_ID, 20, true, TODAY, TODAY],
+        sql: MEMBERS_SQL.replace("in ($2, $3)", "in ($2)")
+          .replace("$4", "$3")
+          .replace("$5", "$4")
+          .replace("$6", "$5"),
+      },
+    ];
+    expect(
+      db.$["select.where"].mock.calls.map(([where]) => renderQuery(where))
+    ).toEqual(membersOnly);
+
+    await expect(
+      findRunningPromotions(db as never, {
+        locale: "es",
+        productIds: [],
+        storeId: STORE_ID,
+        today: TODAY,
+      })
+    ).resolves.toEqual([]);
+    // No article: no read at all.
+    expect(
+      db.$["select.where"].mock.calls.map(([where]) => renderQuery(where))
+    ).toEqual(membersOnly);
   });
 });

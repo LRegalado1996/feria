@@ -48,6 +48,7 @@ function makeProduct(
     isAvailable: true,
     lang: "es",
     priceAmount: id * 10_000,
+    promotions: [],
     slug: `articulo-${id}`,
     title: `Artículo ${id}`,
     ...overrides,
@@ -183,6 +184,39 @@ afterEach(() => {
 });
 
 describe("StoreCheckout", () => {
+  test("takes a running promotion off the total and, one article short, says one more completes it (FER-091)", async () => {
+    const combo = {
+      bundlePriceAmount: 60_000,
+      bundleQuantity: 3,
+      id: 31,
+      name: "Armá tu combo",
+      slug: "combo",
+    };
+    const { shown, total } = setup({
+      cart: [makeLine(4, 2), makeLine(9, 3)],
+      products: [
+        makeProduct(4, { priceAmount: 25_000, promotions: [combo] }),
+        makeProduct(9, { priceAmount: 25_000, promotions: [combo] }),
+      ],
+    });
+
+    await shown();
+
+    await waitFor(() => {
+      expect(total()).toBe("TotalUYU 1,100");
+    });
+    expect(
+      screen
+        .getAllByTestId("store-cart-discount")
+        .map((row) => row.textContent?.replaceAll("\u00A0", " "))
+    ).toEqual(["Promo 3 for UYU 600−UYU 150"]);
+    expect(
+      screen
+        .getAllByTestId("store-promotion-nudge")
+        .map((row) => row.textContent?.replaceAll("\u00A0", " "))
+    ).toEqual(["Add one more article to get 2 combos of 3 for UYU 600"]);
+  });
+
   test("sums up the stored articles at the shop's prices now, read only, with the total", async () => {
     const { cartProducts, lines, quantities, shown, total } = setup();
 

@@ -30,6 +30,7 @@ function makeProduct(
     isAvailable: true,
     lang: "es",
     priceAmount: id * 10_000,
+    promotions: [],
     slug: `articulo-${id}`,
     title: `Artículo ${id}`,
     ...overrides,
@@ -144,6 +145,85 @@ describe("useCartLines", () => {
     ]);
     // 2 × 400 + 1 × 900.
     expect(result.current.total).toEqual({ amount: 170_000, currency: "UYU" });
+  });
+
+  test.each([
+    // Lucas's table (FER-091): combos of three at 600, the rest at 250.
+    [2, 50_000, [], [1]],
+    [3, 60_000, [[1, 15_000]], []],
+    [5, 110_000, [[1, 15_000]], [2]],
+  ])(
+    "%i articles of a running 3 x 600 come to %i, with its saving and its message",
+    async (units, amount, discounts, nudges) => {
+      const combo = {
+        bundlePriceAmount: 60_000,
+        bundleQuantity: 3,
+        id: 31,
+        name: "Armá tu combo",
+        slug: "combo",
+      };
+      const { result } = setup({
+        cart: [makeLine(4, units)],
+        products: [
+          makeProduct(4, { priceAmount: 25_000, promotions: [combo] }),
+        ],
+      });
+
+      await waitFor(() => {
+        expect(result.current.hold).toBeNull();
+      });
+      expect(result.current.total).toEqual({ amount, currency: "UYU" });
+      expect(result.current.discounts).toEqual(
+        discounts.map(([bundles, discountAmount]) => ({
+          bundles,
+          discountAmount,
+          promotion: combo,
+        }))
+      );
+      expect(result.current.nudges).toEqual(
+        nudges.map((bundles) => ({ bundles, promotion: combo }))
+      );
+    }
+  );
+
+  test("mixes the promotion's different articles, and a sold-out one counts for nothing", async () => {
+    const combo = {
+      bundlePriceAmount: 60_000,
+      bundleQuantity: 3,
+      id: 31,
+      name: "Armá tu combo",
+      slug: "combo",
+    };
+    const { result } = setup({
+      cart: [makeLine(4, 1), makeLine(5, 1), makeLine(6, 1)],
+      products: [
+        makeProduct(4, { priceAmount: 25_000, promotions: [combo] }),
+        makeProduct(5, { priceAmount: 25_000, promotions: [combo] }),
+        makeProduct(6, {
+          isAvailable: false,
+          priceAmount: 25_000,
+          promotions: [combo],
+        }),
+      ],
+    });
+
+    await waitFor(() => {
+      expect(result.current.lines.every(({ product }) => product)).toBe(true);
+    });
+    // Two that can be bought: no combo yet, one short of it.
+    expect(result.current.total).toEqual({ amount: 50_000, currency: "UYU" });
+    expect(result.current.discounts).toEqual([]);
+    expect(result.current.nudges).toEqual([{ bundles: 1, promotion: combo }]);
+  });
+
+  test("an article in no promotion gives no saving and no message", async () => {
+    const { result } = setup();
+
+    await waitFor(() => {
+      expect(result.current.hold).toBeNull();
+    });
+    expect(result.current.discounts).toEqual([]);
+    expect(result.current.nudges).toEqual([]);
   });
 
   test("the total is in the currency the shop prices in", async () => {

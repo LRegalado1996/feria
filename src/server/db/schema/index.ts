@@ -33,6 +33,7 @@ export { metricRateLimit, productViewDaily, storeVisitDaily } from "./metrics";
 export {
   customerOrder,
   orderItem,
+  orderPromotion,
   orderStatusEnum,
   orderStatusEvent,
 } from "./order";

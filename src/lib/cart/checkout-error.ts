@@ -5,8 +5,9 @@ import { interpolate } from "@/lib/i18n/interpolate";
 
 /**
  * What a failed order means for the shopper (FER-026):
- * - `stale`: an article changed under the cart (sold out, unpublished):
- *   the cart reads its articles again and says so;
+ * - `stale`: an article changed under the cart (sold out, unpublished, a
+ *   price or a promotion that makes it another total): the cart reads its
+ *   articles again and says so;
  * - `limited`: too many orders for now, with when to try again;
  * - `refused`: the shop will not take it (a script, a closed store, a
  *   request the server calls malformed); trying again will not help;
@@ -26,10 +27,12 @@ export function checkoutFailure(error: unknown): CheckoutFailure {
     return "limited";
   }
 
-  // The server's words for an article the order cannot take (FER-025).
+  // The server's words for an article the order cannot take (FER-025),
+  // and for a cart it makes another amount than the shopper saw (FER-091).
   if (
     error.message === "Article not available" ||
-    error.message === "Article not found"
+    error.message === "Article not found" ||
+    error.message === "Order total changed"
   ) {
     return "stale";
   }

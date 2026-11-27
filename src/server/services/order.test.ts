@@ -10,6 +10,7 @@ import {
 import {
   customerOrder,
   orderItem,
+  orderPromotion,
   orderStatusEvent,
   product,
   productTranslation,
@@ -72,6 +73,13 @@ const CODE_SQL =
 const LOCK_SQL = "select pg_advisory_xact_lock(hashtext($1))";
 const CLOCK_SQL = "select clock_timestamp() as now";
 const STORE_ROW_SQL = '"store"."id" = $1';
+// The promotions running on the order's business day (FER-091).
+const RUNNING_DAY = "2026-11-15";
+const MEMBERS_SQL =
+  '("promotion"."storeId" = $1 and "promotion_product"."productId" in ($2, $3) and ("promotion"."isActive" = $4 and ("promotion"."startsOn" is null or "promotion"."startsOn" <= $5) and ("promotion"."endsOn" is null or "promotion"."endsOn" >= $6)))';
+const RUNNING_SQL =
+  '("promotion"."id" in ($1) and ("promotion"."isActive" = $2 and ("promotion"."startsOn" is null or "promotion"."startsOn" <= $3) and ("promotion"."endsOn" is null or "promotion"."endsOn" >= $4)))';
+const PROMOTION_TEXTS_SQL = '"promotion_translation"."promotionId" in ($1)';
 
 /** `minutes` after an hour ago: an order still inside the window. */
 function minutesIntoWindow(minutes: number) {
@@ -115,11 +123,18 @@ function setup({
   clock = NOW,
   created = { code: "33333", id: 70, token: "the-token" },
   phoneTimes = [],
+  promotion = null,
   shop = { currencyCode: "USD" },
   takenCodes = [],
   titles = [],
 }: {
   already?: { code: string; customerPhone: string; token: string } | null;
+  /** A promotion running on the order's day, holding `productIds`. */
+  promotion?: {
+    bundlePriceAmount: number;
+    bundleQuantity: number;
+    productIds: number[];
+  } | null;
   articles?: ReturnType<typeof makeArticle>[];
   clientTimes?: { createdAt: Date }[];
   clock?: Date | string | null;
@@ -142,6 +157,21 @@ function setup({
 
     if (sql === TITLES_SQL) {
       return await Promise.resolve(titles);
+    }
+
+    if (sql === MEMBERS_SQL && params[0] === STORE_ID && promotion) {
+      return await Promise.resolve(
+        promotion.productIds.map((productId) => ({
+          productId,
+          promotionId: 31,
+        }))
+      );
+    }
+
+    if (sql === PROMOTION_TEXTS_SQL && params[0] === 31) {
+      return await Promise.resolve([
+        { locale: "es", name: "Armá tu combo", promotionId: 31 },
+      ]);
     }
 
     if (
@@ -172,6 +202,18 @@ function setup({
 
     if (sql === STORE_ROW_SQL && params[0] === STORE_ID) {
       return await Promise.resolve(shop ? [shop] : []);
+    }
+
+    if (sql === RUNNING_SQL && params[0] === 31 && promotion) {
+      return await Promise.resolve([
+        {
+          bundlePriceAmount: promotion.bundlePriceAmount,
+          bundleQuantity: promotion.bundleQuantity,
+          id: 31,
+          kind: "bundle_price",
+          slug: "combo",
+        },
+      ]);
     }
 
     return await Promise.resolve(sql === ARTICLES_SQL ? articles : []);
@@ -702,6 +744,103 @@ describe("createOrder", () => {
     );
     expect(db.$.insert.mock.calls).toEqual([[customerOrder]]);
   });
+
+  test("prices the order with the promotion running on its day, held to share, and keeps what it took off", async () => {
+    const { create, db, selectWheres } = setup({
+      articles: [
+        makeArticle({ id: 11, priceAmount: 25_000 }),
+        makeArticle({ id: 12, priceAmount: 25_000 }),
+      ],
+      promotion: {
+        bundlePriceAmount: 60_000,
+        bundleQuantity: 3,
+        productIds: [11, 12],
+      },
+    });
+
+    await create();
+
+    expect(selectWheres()).toContainEqual({
+      params: [STORE_ID, 11, 12, true, RUNNING_DAY, RUNNING_DAY],
+      sql: MEMBERS_SQL,
+    });
+    // The store, the articles, then the promotion: all held to share.
+    expect(db.$["select.for"].mock.calls).toEqual([
+      ["share"],
+      ["share"],
+      ["share"],
+    ]);
+    expect(db.$.insert.mock.calls).toEqual([
+      [customerOrder],
+      [orderItem],
+      [orderPromotion],
+      [orderStatusEvent],
+    ]);
+    // Two and one of 250 in one combo of three for 600.
+    expect(db.$["insert.values"].mock.calls[0]?.[0]).toMatchObject({
+      totalAmount: 60_000,
+    });
+    expect(db.$["insert.values"].mock.calls[2]?.[0]).toEqual([
+      {
+        bundleCount: 1,
+        bundlePriceAmount: 60_000,
+        bundleQuantity: 3,
+        discountAmount: 15_000,
+        kind: "bundle_price",
+        name: "Armá tu combo",
+        orderId: 70,
+        promotionId: 31,
+      },
+    ]);
+  });
+
+  test("a promotion that makes no combo writes no promotion of the order", async () => {
+    const { create, db } = setup({
+      promotion: {
+        bundlePriceAmount: 60_000,
+        bundleQuantity: 3,
+        productIds: [11],
+      },
+    });
+
+    await create();
+
+    expect(db.$.insert.mock.calls).toEqual([
+      [customerOrder],
+      [orderItem],
+      [orderStatusEvent],
+    ]);
+    expect(db.$["insert.values"].mock.calls[0]?.[0]).toMatchObject({
+      totalAmount: 267_000,
+    });
+  });
+
+  test.each([
+    [undefined, "an older tab that sends none"],
+    [267_000, "the checkout's total, the same"],
+  ])(
+    "takes the order when the expected total is %j (%s)",
+    async (expectedTotalAmount, _case) => {
+      const { create, db } = setup();
+
+      await expect(
+        create({ values: makeValues({ expectedTotalAmount }) })
+      ).resolves.toEqual({ code: expect.any(String), token: "the-token" });
+      expect(db.$.insert).toHaveBeenCalledWith(customerOrder);
+    }
+  );
+
+  test("refuses an order the checkout showed at another total, before writing anything", async () => {
+    const { create, db } = setup();
+
+    await expect(
+      create({ values: makeValues({ expectedTotalAmount: 266_999 }) })
+    ).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: "Order total changed",
+    });
+    expect(db.$.insert).not.toHaveBeenCalled();
+  });
 });
 
 function makeOrderRow(overrides: Record<string, unknown> = {}) {
@@ -724,6 +863,17 @@ const ITEMS = [
   { productId: 11, quantity: 2, title: "Cadena", unitPriceAmount: 69_000 },
 ];
 
+/** A promotion an order was priced with, as it was charged (FER-091). */
+const ORDER_PROMOTIONS = [
+  {
+    bundleCount: 1,
+    bundlePriceAmount: 60_000,
+    bundleQuantity: 3,
+    discountAmount: 15_000,
+    name: "Armá tu combo",
+  },
+];
+
 describe("getOrderByToken", () => {
   function setupRead(found: ReturnType<typeof makeOrderRow> | null) {
     const db = createMockDatabase();
@@ -740,7 +890,13 @@ describe("getOrderByToken", () => {
           : []
       );
     });
-    db.$["select.orderBy"].mockResolvedValue(ITEMS);
+    db.$["select.orderBy"].mockImplementation(async () => {
+      const { sql } = renderQuery(db.$["select.where"].mock.calls.at(-1)?.[0]);
+
+      return await Promise.resolve(
+        sql.startsWith('"order_promotion"') ? ORDER_PROMOTIONS : ITEMS
+      );
+    });
 
     return {
       db,
@@ -779,6 +935,7 @@ describe("getOrderByToken", () => {
         items: [{ quantity: 2, title: "Cadena", unitPriceAmount: 69_000 }],
         note: null,
         phoneVerified,
+        promotions: ORDER_PROMOTIONS,
         status: "received",
         totalAmount: 138_000,
       });
@@ -788,6 +945,14 @@ describe("getOrderByToken", () => {
       });
       expect(renderOrderBy(db.$["select.orderBy"].mock.calls[0])).toBe(
         '"order_item"."id" asc'
+      );
+      // The promotions it was priced with, as it was charged (FER-091).
+      expect(renderQuery(db.$["select.where"].mock.calls[2]?.[0])).toEqual({
+        params: [70],
+        sql: '"order_promotion"."orderId" = $1',
+      });
+      expect(renderOrderBy(db.$["select.orderBy"].mock.calls[1])).toBe(
+        '"order_promotion"."id" asc'
       );
     }
   );
@@ -1082,6 +1247,10 @@ describe("getOrder", () => {
     tx.$["select.orderBy"].mockImplementation(async () => {
       const { sql } = renderQuery(tx.$["select.where"].mock.calls.at(-1)?.[0]);
 
+      if (sql.startsWith('"order_promotion"')) {
+        return await Promise.resolve(ORDER_PROMOTIONS);
+      }
+
       return await Promise.resolve(
         sql.startsWith('"order_status_event"') ? HISTORY : ITEMS
       );
@@ -1126,6 +1295,7 @@ describe("getOrder", () => {
       locale: "en",
       note: null,
       phoneVerified: true,
+      promotions: ORDER_PROMOTIONS,
       status: "received",
       token: "T".repeat(43),
       totalAmount: 138_000,
@@ -1144,6 +1314,7 @@ describe("getOrder", () => {
       [customerOrder],
       [orderStatusEvent],
       [orderItem],
+      [orderPromotion],
     ]);
     expect(tx.$["select.leftJoin"].mock.calls[0]?.[0]).toBe(user);
     expect(renderQuery(tx.$["select.leftJoin"].mock.calls[0]?.[1])).toEqual({
@@ -1157,11 +1328,16 @@ describe("getOrder", () => {
     ).toEqual([
       { params: [70], sql: '"order_status_event"."orderId" = $1' },
       { params: [70], sql: '"order_item"."orderId" = $1' },
+      { params: [70], sql: '"order_promotion"."orderId" = $1' },
     ]);
     // The history in the order it was appended, not by its clock.
     expect(
       tx.$["select.orderBy"].mock.calls.map((terms) => renderOrderBy(terms))
-    ).toEqual(['"order_status_event"."id" asc', '"order_item"."id" asc']);
+    ).toEqual([
+      '"order_status_event"."id" asc',
+      '"order_item"."id" asc',
+      '"order_promotion"."id" asc',
+    ]);
   });
 });
 

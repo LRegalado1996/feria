@@ -72,6 +72,7 @@ function makeProduct(
     isAvailable: true,
     lang: "es",
     priceAmount: id * 10_000,
+    promotions: [],
     slug: `articulo-${id}`,
     title: `Artículo ${id}`,
     ...overrides,
@@ -196,6 +197,35 @@ afterEach(() => {
 });
 
 describe("StoreCartPanel", () => {
+  test("takes a running promotion off the total, and with one article short says one more completes it (FER-091)", async () => {
+    const combo = {
+      bundlePriceAmount: 60_000,
+      bundleQuantity: 3,
+      id: 31,
+      name: "Armá tu combo",
+      slug: "combo",
+    };
+    const { open, shown, total } = setup({
+      cart: [makeLine(4, 5)],
+      products: [makeProduct(4, { priceAmount: 25_000, promotions: [combo] })],
+    });
+
+    const { dialog } = await open();
+    await shown();
+
+    expect(
+      within(dialog)
+        .getAllByTestId("store-cart-discount")
+        .map((row) => row.textContent?.replaceAll("\u00A0", " "))
+    ).toEqual(["Promo 3 for UYU 600−UYU 150"]);
+    expect(total()).toBe("TotalUYU 1,100");
+    expect(
+      within(dialog)
+        .getAllByTestId("store-promotion-nudge")
+        .map((row) => row.textContent?.replaceAll("\u00A0", " "))
+    ).toEqual(["Add one more article to get 2 combos of 3 for UYU 600"]);
+  });
+
   test("is shut at first: the page is there, the panel is not, and the page knows", () => {
     const { panel } = setup();
 

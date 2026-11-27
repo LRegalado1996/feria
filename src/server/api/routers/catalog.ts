@@ -34,6 +34,8 @@ export const catalogRouter = {
         ids: input.ids,
         locale: input.locale,
         storeId: store.id,
+        // The promotions running now, in the store's own day (FER-091).
+        today: businessDay(new Date()),
       });
     })
     .route({

@@ -39,13 +39,23 @@ interface HistoryEvent {
   status: OrderStatus;
 }
 
+interface OrderPromotion {
+  bundleCount: number;
+  bundlePriceAmount: number | null;
+  bundleQuantity: number | null;
+  discountAmount: number;
+  name: string;
+}
+
 function makeOrder(
   overrides: Partial<{
     history: HistoryEvent[];
     locale: Locale;
     note: string | null;
     phoneVerified: boolean;
+    promotions: OrderPromotion[];
     status: OrderStatus;
+    totalAmount: number;
   }> = {}
 ) {
   const history: HistoryEvent[] = [
@@ -76,6 +86,7 @@ function makeOrder(
     locale: "es",
     note: "Lo paso a buscar a las 18",
     phoneVerified: true,
+    promotions: [] as OrderPromotion[],
     status: "packed",
     token: "T".repeat(43),
     totalAmount: 159_050,
@@ -233,6 +244,52 @@ describe("OrderDetail", () => {
     expect(screen.getByTestId("order-total")).toHaveTextContent(
       /^TotalUYU 1,590.50$/u
     );
+  });
+
+  test("says what each of its promotions took off, as it was charged, before the total (FER-091)", async () => {
+    setup({
+      gets: [
+        makeOrder({
+          promotions: [
+            {
+              bundleCount: 2,
+              bundlePriceAmount: 60_000,
+              bundleQuantity: 3,
+              discountAmount: 30_000,
+              name: "Armá tu combo",
+            },
+            {
+              bundleCount: 1,
+              bundlePriceAmount: 45_000,
+              bundleQuantity: 2,
+              discountAmount: 5000,
+              name: "",
+            },
+          ],
+          totalAmount: 124_050,
+        }),
+      ],
+    });
+    await screen.findByTestId("order-detail");
+
+    expect(
+      within(screen.getByTestId("order-promotions"))
+        .getAllByRole("listitem")
+        .map((row) => row.textContent)
+    ).toEqual([
+      "2 combos of 3 for UYU\u00A0600 · Armá tu combo−UYU\u00A0300",
+      "Promo 2 for UYU\u00A0450−UYU\u00A050",
+    ]);
+    expect(screen.getByTestId("order-total")).toHaveTextContent(
+      /^TotalUYU 1,240.50$/u
+    );
+  });
+
+  test("an order priced with no promotion lists none", async () => {
+    setup();
+    await screen.findByTestId("order-detail");
+
+    expect(screen.queryByTestId("order-promotions")).not.toBeInTheDocument();
   });
 
   test("shows the customer's note, and no note section without one", async () => {

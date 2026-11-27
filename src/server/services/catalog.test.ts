@@ -1163,6 +1163,11 @@ describe("getPublishedProduct", () => {
 });
 
 describe("listCartProducts", () => {
+  const OWNED_SQL =
+    '("product"."storeId" = $1 and "product"."status" = $2 and "product"."id" in ($3, $4, $5))';
+  const MEMBERS_SQL =
+    '("promotion"."storeId" = $1 and "promotion_product"."productId" in ($2, $3) and ("promotion"."isActive" = $4 and ("promotion"."startsOn" is null or "promotion"."startsOn" <= $5) and ("promotion"."endsOn" is null or "promotion"."endsOn" >= $6)))';
+
   async function cartProducts(
     db: ReturnType<typeof setup>["db"],
     ids: number[],
@@ -1173,20 +1178,44 @@ describe("listCartProducts", () => {
       ids,
       locale: "es",
       storeId: STORE_ID,
+      today: "2026-12-05",
     });
+  }
+
+  /**
+   * Answers the reads by the `where` they send: the store's own ids, the
+   * running promotions' articles (`members`), and each read ending in
+   * `orderBy` (the promotions themselves) by the `where` before it.
+   */
+  function answerByQuery(
+    db: ReturnType<typeof setup>["db"],
+    answers: Record<string, unknown[]>
+  ) {
+    db.$["select.where"].mockImplementation(
+      async (where: unknown) =>
+        await Promise.resolve(answers[renderQuery(where).sql] ?? [])
+    );
+    db.$["select.orderBy"].mockImplementation(
+      async () =>
+        await Promise.resolve(
+          answers[
+            renderQuery(db.$["select.where"].mock.calls.at(-1)?.[0]).sql
+          ] ?? []
+        )
+    );
   }
 
   test("keeps only the store's published articles among the ids asked, then reads their cards", async () => {
     const { configOf, db } = setup();
-    db.$["select.where"].mockResolvedValue([{ id: 5 }, { id: 8 }]);
+    answerByQuery(db, { [OWNED_SQL]: [{ id: 5 }, { id: 8 }] });
     db.query.product.findMany.mockResolvedValue([cardRow(5), cardRow(8)]);
 
     await cartProducts(db, [8, 6, 5]);
 
-    expect(db.$["select.from"]).toHaveBeenCalledExactlyOnceWith(product);
+    expect(db.$["select.from"].mock.calls[0]).toEqual([product]);
     expect(renderQuery(db.$["select.where"].mock.calls[0]?.[0])).toEqual({
       params: [STORE_ID, "published", 8, 6, 5],
-      sql: '("product"."storeId" = $1 and "product"."status" = $2 and "product"."id" in ($3, $4, $5))',
+      sql: OWNED_SQL,
     });
     // The card query is asked only for the ids the store owns, still
     // published.
@@ -1194,24 +1223,102 @@ describe("listCartProducts", () => {
       params: [8, 5, "published"],
       sql: '("product"."id" in ($1, $2) and "product"."status" = $3)',
     });
+    // Then the promotions running today that hold the cards' articles.
+    expect(renderQuery(db.$["select.where"].mock.calls[1]?.[0])).toEqual({
+      params: [STORE_ID, 8, 5, true, "2026-12-05", "2026-12-05"],
+      sql: MEMBERS_SQL,
+    });
   });
 
   test.each(["UYU", "USD"] as const)(
     "answers the cards in the order the cart asked, in the store's currency (%s), leaving out an id it does not own",
     async (currencyCode) => {
       const { db } = setup();
-      db.$["select.where"].mockResolvedValue([{ id: 5 }, { id: 8 }]);
+      answerByQuery(db, { [OWNED_SQL]: [{ id: 5 }, { id: 8 }] });
       db.query.product.findMany.mockResolvedValue([
         cardRow(5),
         cardRow(8, { isAvailable: false, priceAmount: 2100 }),
       ]);
 
       await expect(cartProducts(db, [8, 6, 5], currencyCode)).resolves.toEqual([
-        card(8, { currencyCode, isAvailable: false, priceAmount: 2100 }),
-        card(5, { currencyCode }),
+        {
+          ...card(8, { currencyCode, isAvailable: false, priceAmount: 2100 }),
+          promotions: [],
+        },
+        { ...card(5, { currencyCode }), promotions: [] },
       ]);
     }
   );
+
+  test("names on each card the running promotions that hold it", async () => {
+    const { db } = setup();
+    answerByQuery(db, {
+      [OWNED_SQL]: [{ id: 5 }, { id: 8 }],
+      [MEMBERS_SQL]: [
+        { productId: 5, promotionId: 31 },
+        { productId: 8, promotionId: 31 },
+        { productId: 8, promotionId: 32 },
+      ],
+      '("promotion"."id" in ($1, $2) and ("promotion"."isActive" = $3 and ("promotion"."startsOn" is null or "promotion"."startsOn" <= $4) and ("promotion"."endsOn" is null or "promotion"."endsOn" >= $5)))':
+        [
+          {
+            bundlePriceAmount: 60_000,
+            bundleQuantity: 3,
+            id: 31,
+            kind: "bundle_price",
+            slug: "combo",
+          },
+          {
+            bundlePriceAmount: 45_000,
+            bundleQuantity: 2,
+            id: 32,
+            kind: "bundle_price",
+            slug: "pares",
+          },
+        ],
+      '"promotion_translation"."promotionId" in ($1, $2)': [
+        { locale: "es", name: "Armá tu combo", promotionId: 31 },
+        { locale: "es", name: "Pares", promotionId: 32 },
+      ],
+    });
+    db.query.product.findMany.mockResolvedValue([cardRow(5), cardRow(8)]);
+
+    const cards = await cartProducts(db, [8, 6, 5]);
+
+    expect(cards.map(({ id, promotions }) => ({ id, promotions }))).toEqual([
+      {
+        id: 8,
+        promotions: [
+          {
+            bundlePriceAmount: 60_000,
+            bundleQuantity: 3,
+            id: 31,
+            name: "Armá tu combo",
+            slug: "combo",
+          },
+          {
+            bundlePriceAmount: 45_000,
+            bundleQuantity: 2,
+            id: 32,
+            name: "Pares",
+            slug: "pares",
+          },
+        ],
+      },
+      {
+        id: 5,
+        promotions: [
+          {
+            bundlePriceAmount: 60_000,
+            bundleQuantity: 3,
+            id: 31,
+            name: "Armá tu combo",
+            slug: "combo",
+          },
+        ],
+      },
+    ]);
+  });
 
   test("answers none, with no card query, when the store owns none of the ids", async () => {
     const { db } = setup();

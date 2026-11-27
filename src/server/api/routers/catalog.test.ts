@@ -366,11 +366,13 @@ describe("catalog.cartProducts", () => {
       { id: 3 },
     ]);
     expect(services.getStore).toHaveBeenCalledExactlyOnceWith(db);
+    // The promotions are the ones running on the store's day, the 24th.
     expect(services.listCartProducts).toHaveBeenCalledExactlyOnceWith(db, {
       currencyCode: "USD",
       ids: [9, 3],
       locale: "en",
       storeId: 7,
+      today: "2026-11-24",
     });
   });
 
@@ -388,6 +390,7 @@ describe("catalog.cartProducts", () => {
       ids: [4, 12],
       locale: "es",
       storeId: 7,
+      today: "2026-11-24",
     });
   });
 
@@ -412,6 +415,7 @@ describe("catalog.cartProducts", () => {
       ids: makeIds(20),
       locale: "es",
       storeId: 7,
+      today: "2026-11-24",
     });
   });
 
