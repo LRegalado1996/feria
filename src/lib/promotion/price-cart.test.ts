@@ -170,15 +170,49 @@ describe("priceCart: several promotions", () => {
   test("shares the articles between the promotions when that saves most", () => {
     // Four rings and a chain: the chain and two rings in "3 x 600", the
     // other two rings in "2 x 450" save 200; the rings alone in "3 x 600"
-    // would save 150.
+    // would save 150. One more ring makes two "3 x 600", which save 300:
+    // the message says so.
     expect(priceCart([line(1, 4), line(3)], [rings, pairs])).toEqual({
       applied: [
         { bundles: 1, discountAmount: 15_000, promotionId: 8 },
         { bundles: 1, discountAmount: 5000, promotionId: 9 },
       ],
-      nudges: [],
+      nudges: [{ bundles: 2, promotionId: 8 }],
       subtotalAmount: 125_000,
       totalAmount: 105_000,
+    });
+  });
+
+  // Found trying it in the browser (2026-11-27): earrings of $ 790 in both
+  // "3 x $ 1.000" (the older) and "3 x $ 600", the message pointed at the
+  // older one, which held the units, though one more earring is charged by
+  // "3 x $ 600".
+  const dear = makeRule({
+    bundlePriceAmount: 100_000,
+    id: 2,
+    productIds: [1, 2],
+  });
+  const cheap = makeRule({ id: 3, productIds: [1, 2, 3] });
+
+  test("two articles two promotions hold point the message at the one one more would really make", () => {
+    expect(priceCart([line(1, 2, 79_000)], [dear, cheap])).toEqual({
+      applied: [],
+      nudges: [{ bundles: 1, promotionId: 3 }],
+      subtotalAmount: 158_000,
+      totalAmount: 158_000,
+    });
+  });
+
+  test("five of them say one more makes two of the cheaper combos, never one of the dearer", () => {
+    // Three earrings both hold and two chains only "3 x 600" holds: one
+    // combo of "3 x 600" now, two with one more.
+    expect(
+      priceCart([line(1, 3, 79_000), line(3, 2, 79_000)], [dear, cheap])
+    ).toEqual({
+      applied: [{ bundles: 1, discountAmount: 177_000, promotionId: 3 }],
+      nudges: [{ bundles: 2, promotionId: 3 }],
+      subtotalAmount: 395_000,
+      totalAmount: 218_000,
     });
   });
 
@@ -199,6 +233,20 @@ describe("priceCart: several promotions", () => {
       ],
       totalAmount: 105_000,
     });
+  });
+
+  test("two promotions each one article short say so each, by id", () => {
+    const earrings = makeRule({
+      bundlePriceAmount: 45_000,
+      bundleQuantity: 2,
+      id: 3,
+      productIds: [5],
+    });
+
+    expect(priceCart([line(1, 2), line(5)], [rings, earrings]).nudges).toEqual([
+      { bundles: 1, promotionId: 3 },
+      { bundles: 1, promotionId: 8 },
+    ]);
   });
 
   test("past the search's cap, each article goes whole to the first promotion it could join", () => {
