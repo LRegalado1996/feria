@@ -6,6 +6,8 @@ import {
   cartItemSchema,
   cartSchema,
   listCartProductsSchema,
+  listPromotionSuggestionsSchema,
+  SUGGESTION_PROMOTIONS_MAX,
 } from ".";
 
 function makeItem(productId: number, quantity = 1) {
@@ -129,5 +131,57 @@ describe("listCartProductsSchema", () => {
         storeSlug: "lr-market",
       })
     ).toEqual(makeListInput([4]));
+  });
+});
+
+describe("listPromotionSuggestionsSchema", () => {
+  /** An ask for the promotions `promotionIds` beside the cart `cartIds`. */
+  function makeAsk(cartIds: unknown[], promotionIds: unknown[] = [8]) {
+    return { cartIds, locale: "es", promotionIds };
+  }
+
+  test.each([
+    ["one article and one promotion", makeAsk([4])],
+    ["a whole cart of 20 articles", makeAsk(makeIds(20))],
+    [
+      `${String(SUGGESTION_PROMOTIONS_MAX)} promotions`,
+      makeAsk([4], makeIds(SUGGESTION_PROMOTIONS_MAX)),
+    ],
+  ])("accepts %s", (_case, ask) => {
+    expect(listPromotionSuggestionsSchema.parse(ask)).toEqual(ask);
+  });
+
+  test("reads both lists from the query string as numbers", () => {
+    expect(
+      listPromotionSuggestionsSchema.parse(makeAsk(["4", "9"], ["8"]))
+    ).toEqual(makeAsk([4, 9], [8]));
+  });
+
+  test.each([
+    ["an empty cart", makeAsk([])],
+    ["21 articles", makeAsk(makeIds(21))],
+    ["an empty id", makeAsk([""])],
+    ["an article id of zero", makeAsk([0])],
+    ["an id past int4", makeAsk([2_147_483_648])],
+    ["no promotion", makeAsk([4], [])],
+    [
+      `${String(SUGGESTION_PROMOTIONS_MAX + 1)} promotions`,
+      makeAsk([4], makeIds(SUGGESTION_PROMOTIONS_MAX + 1)),
+    ],
+    ["a fractional promotion id", makeAsk([4], [1.5])],
+    ["another language", { ...makeAsk([4]), locale: "fr" }],
+  ])("refuses %s", (_case, ask) => {
+    expect(listPromotionSuggestionsSchema.safeParse(ask).success).toBe(false);
+  });
+
+  test("refuses an article or a promotion named twice, and says which", () => {
+    expect(
+      listPromotionSuggestionsSchema
+        .safeParse(makeAsk([4, "4"], [8, "8"]))
+        .error?.issues.map((issue) => [issue.path.join("."), issue.message])
+    ).toEqual([
+      ["cartIds", "Each article is named once"],
+      ["promotionIds", "Each promotion is asked for once"],
+    ]);
   });
 });

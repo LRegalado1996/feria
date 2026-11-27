@@ -108,6 +108,7 @@ export const storefront: Dictionary["storefront"] = {
       unitsOne: "Your cart, 1 unit",
     },
     promotions: {
+      add: "Add",
       discount: "Promo {rule}",
       discountAmount: "−{amount}",
       discountMany: "{count} combos of {rule}",
@@ -115,6 +116,7 @@ export const storefront: Dictionary["storefront"] = {
       nudgeOne: "Add one more article to get the {rule} deal",
       see: "See the deal",
       rule: "{quantity} for {price}",
+      suggestions: "Complete the {rule} deal with one of these:",
     },
     quantity: "Quantity of {title}",
     remove: "Remove {title}",

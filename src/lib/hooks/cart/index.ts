@@ -23,3 +23,7 @@ export {
   useCartPanel,
 } from "./use-cart-panel";
 export { type CartProduct, useCartProducts } from "./use-cart-products";
+export {
+  type PromotionSuggestion,
+  usePromotionSuggestions,
+} from "./use-promotion-suggestions";

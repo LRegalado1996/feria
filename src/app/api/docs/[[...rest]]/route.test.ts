@@ -75,6 +75,7 @@ describe("API docs route", () => {
       ["/admin/filter-values/{id}", ["put", "delete"]],
       ["/admin/filter-values/order", ["put"]],
       ["/cart-products", ["get"]],
+      ["/cart-suggestions", ["get"]],
       ["/categories", ["get"]],
       ["/filters", ["get"]],
       ["/products", ["get"]],

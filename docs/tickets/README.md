@@ -123,7 +123,7 @@ One markdown file per ticket, key `FER`. Read [the project overview](../project/
 | [FER-091](FER-091-the-cart-charges-the-promotion.md)          | The cart charges the promotion                                    | P0       | done       |
 | [FER-092](FER-092-promotion-mark-on-articles.md)              | A promotion's mark on its articles                                | P0       | done       |
 | [FER-093](FER-093-promotion-page.md)                          | A promotion's page                                                | P0       | done       |
-| [FER-094](FER-094-cart-suggestions-for-a-promotion.md)        | Suggestions to complete a promotion in the cart                   | P0       | todo       |
+| [FER-094](FER-094-cart-suggestions-for-a-promotion.md)        | Suggestions to complete a promotion in the cart                   | P0       | done       |
 
 ### M5 Metrics
 

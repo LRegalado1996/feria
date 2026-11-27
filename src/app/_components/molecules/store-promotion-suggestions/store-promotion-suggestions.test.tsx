@@ -1,0 +1,236 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, test, vi } from "vitest";
+
+import type { CartNudge, PromotionSuggestion } from "@/lib/hooks/cart";
+import type { Locale } from "@/lib/i18n/config";
+import { renderWithI18n } from "@/test/i18n";
+import { createOrpcHandler, server } from "@/test/msw";
+import { createQueryWrapper } from "@/test/setup-helpers";
+
+import { StorePromotionSuggestions } from "./store-promotion-suggestions";
+
+vi.mock("@/lib/orpc/client", async () => {
+  const { orpcClientMock } = await import("@/test/mocks/orpc-client");
+  return orpcClientMock;
+});
+
+const KEY = "feria:cart";
+const MARK = "⁠";
+// Intl separates a currency from its amount with a no-break space.
+const NBSP = "\u00A0";
+
+function makePromotion(id: number): CartNudge["promotion"] {
+  return {
+    bundlePriceAmount: 60_000,
+    bundleQuantity: 3,
+    id,
+    name: "Armá tu combo",
+    slug: "combo",
+  };
+}
+
+function makeArticle(
+  id: number,
+  overrides: Partial<PromotionSuggestion["articles"][number]> = {}
+): PromotionSuggestion["articles"][number] {
+  return {
+    categorySlug: "anillos",
+    cover: {
+      alt: `Foto ${String(id)}`,
+      height: 600,
+      url: `/a-${String(id)}.jpg`,
+      width: 600,
+    },
+    currencyCode: "UYU",
+    id,
+    isAvailable: true,
+    lang: "es",
+    priceAmount: 25_000,
+    promotion: null,
+    slug: `articulo-${String(id)}`,
+    title: `Artículo ${String(id)}`,
+    ...overrides,
+  };
+}
+
+function setup({
+  answer = [{ articles: [makeArticle(21), makeArticle(22)], promotionId: 8 }],
+  cart = [{ productId: 4, quantity: 2 }],
+  locale = "en",
+  nudges = [{ bundles: 1, promotion: makePromotion(8) }],
+}: {
+  answer?: PromotionSuggestion[];
+  cart?: { productId: number; quantity: number }[];
+  locale?: Locale;
+  nudges?: CartNudge[];
+} = {}) {
+  localStorage.setItem(KEY, JSON.stringify(cart));
+  const cartSuggestions = vi.fn(
+    async (_input: unknown) => await Promise.resolve(answer)
+  );
+  server.use(createOrpcHandler("catalog.cartSuggestions", cartSuggestions));
+  const user = userEvent.setup();
+  renderWithI18n(
+    <StorePromotionSuggestions
+      cartIds={cart.map((item) => item.productId)}
+      className="custom"
+      currency="UYU"
+      nudges={nudges}
+    />,
+    { locale, wrapper: createQueryWrapper() }
+  );
+
+  return {
+    cartSuggestions,
+    /** The rows' articles, by name, once they arrive. */
+    names: async () => {
+      await screen.findAllByTestId("store-promotion-suggestion");
+
+      return screen
+        .getAllByTestId("store-promotion-suggestion-name")
+        .map((name) => name.textContent);
+    },
+    /** What the polite line under the rows says, without its mark. */
+    said: () =>
+      screen
+        .getByTestId("store-promotion-suggestions-status")
+        .textContent?.replaceAll(MARK, ""),
+    stored: (): unknown => JSON.parse(localStorage.getItem(KEY) ?? "null"),
+    user,
+  };
+}
+
+describe("StorePromotionSuggestions", () => {
+  test("asks for what completes the promotions the cart is short of, beside the cart", async () => {
+    const { cartSuggestions, names } = setup();
+
+    await expect(names()).resolves.toEqual(["Artículo 21", "Artículo 22"]);
+    expect(cartSuggestions).toHaveBeenCalledExactlyOnceWith({
+      cartIds: [4],
+      locale: "en",
+      promotionIds: [8],
+    });
+  });
+
+  test.each([
+    ["en", `Complete the 3 for UYU${NBSP}600 deal with one of these:`],
+    ["es", `Completá la promo 3 x $${NBSP}600 con uno de estos:`],
+  ] as const)(
+    "in %s, heads a promotion's row with its rule: %j",
+    async (locale, heading) => {
+      setup({ locale });
+
+      const row = await screen.findByTestId("store-promotion-suggestions");
+      expect(within(row).getByRole("heading", { level: 3 }).textContent).toBe(
+        heading
+      );
+      expect(row).toHaveAccessibleName(heading);
+    }
+  );
+
+  test("shows each article with its photo, its name in its language and its price, as the shop answered", async () => {
+    setup();
+
+    const [first, second] = await screen.findAllByTestId(
+      "store-promotion-suggestion"
+    );
+    expect(first).toContainElement(
+      screen.getByRole("img", { name: "Foto 21" })
+    );
+    expect(first).toContainElement(screen.getByText("Artículo 21"));
+    expect(screen.getByText("Artículo 21")).toHaveAttribute("lang", "es");
+    // Found by its words, whose no-break space the query reads as a space.
+    expect(
+      screen.getAllByText("UYU 250").map((price) => first?.contains(price))
+    ).toEqual([true, false]);
+    expect(second).toContainElement(screen.getByText("Artículo 22"));
+  });
+
+  test("an article with no photo shows the tile's placeholder", async () => {
+    setup({
+      answer: [
+        { articles: [makeArticle(21, { cover: null })], promotionId: 8 },
+      ],
+    });
+
+    await screen.findAllByTestId("store-promotion-suggestion");
+    expect(screen.queryByRole("img")).toBeNull();
+  });
+
+  test("adds one unit at the price shown, says so, and keeps focus there as the row leaves", async () => {
+    const { said, stored, user } = setup();
+
+    await user.click(
+      await screen.findByRole("button", { name: "Add: Artículo 21" })
+    );
+
+    expect(stored()).toEqual([
+      { productId: 4, quantity: 2 },
+      { productId: 21, quantity: 1, seenPriceAmount: 25_000 },
+    ]);
+    expect(said()).toBe("You added Artículo 21 to your cart.");
+    expect(
+      screen.getByTestId("store-promotion-suggestions-status")
+    ).toHaveFocus();
+  });
+
+  test("says why adding could not happen, and leaves focus on the button", async () => {
+    // A cart already at its 20 articles.
+    const full = Array.from({ length: 20 }, (_, index) => ({
+      productId: 100 + index,
+      quantity: 1,
+    }));
+    const { said, stored, user } = setup({ cart: full });
+
+    const button = await screen.findByRole("button", {
+      name: "Add: Artículo 21",
+    });
+    await user.click(button);
+
+    expect(stored()).toEqual(full);
+    expect(said()).toBe(
+      "The cart already holds 20 different articles, the most it takes."
+    );
+    expect(button).toHaveFocus();
+  });
+
+  test("never offers an article the cart already holds, even in an answer about an older cart", async () => {
+    const { names } = setup({
+      answer: [{ articles: [makeArticle(4), makeArticle(21)], promotionId: 8 }],
+    });
+
+    await expect(names()).resolves.toEqual(["Artículo 21"]);
+  });
+
+  test("shows a row per promotion it is asked for, and none for one with nothing to offer or one it did not ask for", async () => {
+    setup({
+      answer: [
+        { articles: [makeArticle(21)], promotionId: 8 },
+        { articles: [], promotionId: 9 },
+        { articles: [makeArticle(30)], promotionId: 10 },
+      ],
+      nudges: [
+        { bundles: 1, promotion: makePromotion(8) },
+        { bundles: 1, promotion: makePromotion(9) },
+      ],
+    });
+
+    await waitFor(() => {
+      expect(screen.getAllByTestId("store-promotion-suggestions")).toHaveLength(
+        1
+      );
+    });
+    expect(screen.queryByText("Artículo 30")).toBeNull();
+  });
+
+  test("with no promotion short, asks nothing and shows only its empty polite line", () => {
+    const { cartSuggestions } = setup({ nudges: [] });
+
+    expect(screen.queryByTestId("store-promotion-suggestions")).toBeNull();
+    expect(cartSuggestions).not.toHaveBeenCalled();
+    expect(
+      screen.getByTestId("store-promotion-suggestions-status")
+    ).toHaveAttribute("aria-live", "polite");
+  });
+});

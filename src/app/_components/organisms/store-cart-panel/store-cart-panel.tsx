@@ -9,6 +9,7 @@ import { StoreButton } from "@/app/_components/atoms/store-button";
 import { StoreCartDiscounts } from "@/app/_components/molecules/store-cart-discounts";
 import { StoreCartLine } from "@/app/_components/molecules/store-cart-line";
 import { StorePromotionNudge } from "@/app/_components/molecules/store-promotion-nudge";
+import { StorePromotionSuggestions } from "@/app/_components/molecules/store-promotion-suggestions";
 import { CHECKOUT_PATH, isPlainClick, isSamePage } from "@/lib/cart/paths";
 import { ALL_ARTICLES_PATH } from "@/lib/catalog/paths";
 import {
@@ -139,13 +140,19 @@ function PanelBody({
         ))}
       </ul>
       {/* One article short of another combo (FER-091): the push for it,
-          under the lines. */}
+          under the lines, then what would complete it (FER-094). */}
       {cart.total ? (
-        <StorePromotionNudge
-          className="px-4 pb-4 md:px-6"
-          currency={cart.total.currency}
-          nudges={cart.nudges}
-        />
+        <div className="px-4 pb-4 md:px-6">
+          <StorePromotionNudge
+            currency={cart.total.currency}
+            nudges={cart.nudges}
+          />
+          <StorePromotionSuggestions
+            cartIds={cart.lines.map((line) => line.item.productId)}
+            currency={cart.total.currency}
+            nudges={cart.nudges}
+          />
+        </div>
       ) : null}
     </>
   );

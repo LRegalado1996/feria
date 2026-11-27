@@ -298,3 +298,70 @@ test.describe("A promotion's mark on its articles (FER-092)", () => {
     await expect(page.getByTestId("store-article-promotion")).toHaveCount(0);
   });
 });
+
+test.describe("Suggestions to complete a promotion in the cart (FER-094)", () => {
+  test("one article short, the checkout offers the rest of the promotion, the cart's category first and never one it holds, and adding one completes the combo", async ({
+    db,
+    page,
+  }) => {
+    const tag = uniqueTag();
+    const rings = await db.seed.createCategory({
+      nameEs: `Anillos ${tag}`,
+      slug: `anillos-${tag}`,
+    });
+    const earrings = await db.seed.createCategory({
+      nameEs: `Aros ${tag}`,
+      slug: `aros-${tag}`,
+    });
+    const [held, ...others] = await Promise.all(
+      ["Anillo sello", "Anillo perla", "Anillo liso"].map(
+        async (title) =>
+          await db.seed.createArticle({
+            categoryId: rings.id,
+            priceAmount: 25_000,
+            title,
+          })
+      )
+    );
+    const earring = await db.seed.createArticle({
+      categoryId: earrings.id,
+      priceAmount: 25_000,
+      title: "Aro perla",
+    });
+    await db.seed.createPromotion({
+      isActive: true,
+      nameEs: `Combo ${tag}`,
+      productIds: [earring.id, held?.id ?? 0, ...others.map((ring) => ring.id)],
+      slug: `combo-${tag}`,
+    });
+
+    await openCheckoutWith(page, [{ productId: held?.id ?? 0, quantity: 2 }]);
+
+    const row = page.getByTestId("store-promotion-suggestions");
+    await expect(
+      row.getByRole("heading", {
+        name: "Completá la promo 3 x $ 600 con uno de estos:",
+      })
+    ).toBeVisible();
+    const names = row.getByTestId("store-promotion-suggestion-name");
+    await expect(names).toHaveCount(3);
+    // The rings first, in the store's order of the day; the earring last.
+    expect((await names.allTextContents()).slice(0, 2)).toEqual(
+      expect.arrayContaining(["Anillo liso", "Anillo perla"])
+    );
+    await expect(names.last()).toHaveText("Aro perla");
+
+    await row.getByRole("button", { name: "Agregar: Aro perla" }).click();
+
+    await expect(page.getByTestId("store-checkout-total")).toHaveText(
+      "Total$ 600"
+    );
+    await expect(page.getByTestId("store-promotion-nudge")).toHaveCount(0);
+    await expect(row).toHaveCount(0);
+    // Its words, and the invisible mark that makes a repeat news to a
+    // screen reader.
+    await expect(
+      page.getByTestId("store-promotion-suggestions-status")
+    ).toHaveText(/^Agregaste Aro perla al carrito\.\u2060?$/u);
+  });
+});

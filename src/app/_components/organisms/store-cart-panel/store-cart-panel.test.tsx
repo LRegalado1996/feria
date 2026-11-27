@@ -206,6 +206,13 @@ describe("StoreCartPanel", () => {
       name: "Armá tu combo",
       slug: "combo",
     };
+    const suggest = vi.fn(async (_input: unknown) => [
+      {
+        articles: [{ ...makeProduct(21), promotion: null }],
+        promotionId: 31,
+      },
+    ]);
+    server.use(createOrpcHandler("catalog.cartSuggestions", suggest));
     const { open, shown, total } = setup({
       cart: [makeLine(4, 5)],
       products: [makeProduct(4, { priceAmount: 25_000, promotions: [combo] })],
@@ -227,6 +234,18 @@ describe("StoreCartPanel", () => {
     ).toEqual([
       "Add one more article to get 2 combos of 3 for UYU 600 See the deal",
     ]);
+    // Then what would complete it, without leaving the panel (FER-094).
+    const row = await within(dialog).findByTestId(
+      "store-promotion-suggestions"
+    );
+    expect(
+      within(row).getByRole("button", { name: "Add: Artículo 21" })
+    ).toBeVisible();
+    expect(suggest).toHaveBeenCalledExactlyOnceWith({
+      cartIds: [4],
+      locale: "en",
+      promotionIds: [31],
+    });
   });
 
   test("is shut at first: the page is there, the panel is not, and the page knows", () => {

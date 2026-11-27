@@ -50,6 +50,40 @@ export const listCartProductsSchema = z.object({
 
 export type ListCartProductsValues = z.infer<typeof listCartProductsSchema>;
 
+/**
+ * How many promotions one ask for suggestions covers (FER-094): those the
+ * cart is one article short of, the few that run at once.
+ */
+export const SUGGESTION_PROMOTIONS_MAX = 5;
+
+/** A list of ids read from the query string, each named once. */
+function idList(max: number, message: string) {
+  return z
+    .array(z.coerce.number().int().positive().max(INT4_MAX))
+    .min(1)
+    .max(max)
+    .refine((ids) => new Set(ids).size === ids.length, message);
+}
+
+/**
+ * The articles that would complete the promotions a cart is one article
+ * short of (FER-094): those promotions, and what the cart holds, which is
+ * never suggested and whose categories go first. Coerced, as the cart's
+ * articles are: the REST surface reads the ids from the query string.
+ */
+export const listPromotionSuggestionsSchema = z.object({
+  cartIds: idList(ORDER_ITEMS_MAX, "Each article is named once"),
+  locale: z.enum(LOCALES),
+  promotionIds: idList(
+    SUGGESTION_PROMOTIONS_MAX,
+    "Each promotion is asked for once"
+  ),
+});
+
+export type ListPromotionSuggestionsValues = z.infer<
+  typeof listPromotionSuggestionsSchema
+>;
+
 export {
   ORDER_ITEMS_MAX as CART_ITEMS_MAX,
   ORDER_QUANTITY_MAX as CART_QUANTITY_MAX,
