@@ -12,6 +12,7 @@ export const ADMIN_SECTIONS = [
   "products",
   "categories",
   "filters",
+  "promotions",
   "pages",
   "settings",
   "users",

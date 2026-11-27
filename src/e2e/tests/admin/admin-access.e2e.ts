@@ -16,6 +16,7 @@ const SECTIONS = [
   ["products", "Artículos"],
   ["categories", "Categorías"],
   ["filters", "Filtros"],
+  ["promotions", "Promociones"],
   ["pages", "Páginas"],
   ["settings", "Ajustes"],
   ["users", "Usuarios"],

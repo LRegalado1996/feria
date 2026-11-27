@@ -10,6 +10,7 @@ import { environment } from "./environment";
 import { errors } from "./errors";
 import { locale } from "./locale";
 import { metadata } from "./metadata";
+import { promotions } from "./promotions";
 import { seo } from "./seo";
 import { storefront } from "./storefront";
 import { theme } from "./theme";
@@ -26,6 +27,7 @@ export const en: Dictionary = {
   errors,
   locale,
   metadata,
+  promotions,
   seo,
   storefront,
   theme,

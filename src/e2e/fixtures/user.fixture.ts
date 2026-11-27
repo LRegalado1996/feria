@@ -49,6 +49,8 @@ export interface CreatedRows {
   orderTokens: string[];
   /** Response bodies still being read when the test ended. */
   pending: Promise<void>[];
+  /** Promotions the promotions screen created (FER-090). */
+  promotionIds: number[];
   /** Why a created row's id could not be read: that row leaks. */
   unreadable: string[];
   /** Logins the users screen created (FER-015), by Better Auth's text id. */
@@ -181,6 +183,7 @@ const CREATING = {
   "/api/orpc/category/create": "categoryIds",
   "/api/orpc/order/create": "orderTokens",
   "/api/orpc/product/create": "articleIds",
+  "/api/orpc/promotion/create": "promotionIds",
   "/api/orpc/user/create": "userIds",
 } as const;
 
@@ -236,7 +239,7 @@ async function recordCreated(
 /**
  * Records the rows any page of `context` creates through the UI (a category,
  * a filter or a value from the admin's forms, a login from the users screen,
- * an order from the checkout)
+ * a promotion from the promotions screen, an order from the checkout)
  * from the responses that created them, so teardown deletes exactly those.
  * A request sent with `page.request` is not a page's and is not seen here:
  * the orders it places hold the test's own articles, which teardown follows.
@@ -305,6 +308,7 @@ export const test = base.extend<UserFixtures, WorkerFixtures>({
       filterValueIds: [],
       orderTokens: [],
       pending: [],
+      promotionIds: [],
       unreadable: [],
       userIds: [],
     });
