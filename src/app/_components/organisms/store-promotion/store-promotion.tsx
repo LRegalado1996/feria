@@ -34,11 +34,13 @@ export interface StorePromotionProps {
     bundleQuantity: number;
     cover: CatalogCover | null;
     currencyCode: Currency;
-    description: string | null;
+    /** Its lead, in the language it has: the page's, else the other. */
+    description: { lang: Locale; text: string } | null;
     /** The language its own texts are in: Spanish when it has none here. */
     lang: Locale;
     name: string;
-    terms: string | null;
+    /** Its terms, in the language they have: the page's, else the other. */
+    terms: { lang: Locale; text: string } | null;
   };
 }
 
@@ -60,7 +62,9 @@ function paragraphsOf(terms: string): string[] {
  * name alone without one), its rule as the store says it ("3 x $ 600") in
  * the accent, its lead, every article of it that is on sale as the
  * catalog's cards, and its terms ("bases y condiciones"), one paragraph
- * per blank line. Its own texts carry the language they are in. Rendered
+ * per blank line. Its own texts carry the language they are in, each its
+ * own: on the English page, terms written only in Spanish show in Spanish,
+ * marked so. Rendered
  * on the server: a crawler that runs no script reads all of it.
  */
 function StorePromotion({
@@ -80,7 +84,7 @@ function StorePromotion({
       {promotion.name}
     </h1>
   );
-  const paragraphs = promotion.terms ? paragraphsOf(promotion.terms) : [];
+  const paragraphs = promotion.terms ? paragraphsOf(promotion.terms.text) : [];
 
   return (
     <div
@@ -109,9 +113,9 @@ function StorePromotion({
             <p
               className="max-w-3xl text-lg"
               data-testid="store-promotion-description"
-              lang={promotion.lang}
+              lang={promotion.description.lang}
             >
-              {promotion.description}
+              {promotion.description.text}
             </p>
           ) : null}
         </div>
@@ -169,7 +173,7 @@ function StorePromotion({
                 className="whitespace-pre-line"
                 // A paragraph's words are its identity: they never repeat.
                 key={paragraph}
-                lang={promotion.lang}
+                lang={promotion.terms?.lang}
               >
                 {paragraph}
               </p>

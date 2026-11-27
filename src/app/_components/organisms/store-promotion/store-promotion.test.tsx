@@ -38,10 +38,13 @@ function makePromotion(
     bundleQuantity: 3,
     cover: null,
     currencyCode: "UYU",
-    description: "Llevá tres por $ 600.",
+    description: { lang: "es", text: "Llevá tres por $ 600." },
     lang: "es",
     name: "Armá tu combo",
-    terms: "Válido en la feria.\n\nNo acumulable.\nHasta agotar stock.",
+    terms: {
+      lang: "es",
+      text: "Válido en la feria.\n\nNo acumulable.\nHasta agotar stock.",
+    },
     ...overrides,
   };
 }
@@ -76,6 +79,10 @@ describe("StorePromotion", () => {
     );
     expect(screen.getByTestId("store-promotion-description")).toHaveTextContent(
       "Llevá tres por $ 600."
+    );
+    expect(screen.getByTestId("store-promotion-description")).toHaveAttribute(
+      "lang",
+      "es"
     );
   });
 
@@ -129,7 +136,7 @@ describe("StorePromotion", () => {
       promotion: makePromotion({
         articles: [],
         description: null,
-        terms: "  \n\n ",
+        terms: { lang: "es", text: "  \n\n " },
       }),
     });
 
@@ -138,6 +145,29 @@ describe("StorePromotion", () => {
     );
     expect(screen.queryByTestId("store-promotion-description")).toBeNull();
     expect(screen.queryByTestId("store-promotion-terms")).toBeNull();
+  });
+
+  test("on the English page, an English name beside a lead and terms only in Spanish shows each in its own language", () => {
+    setup({
+      locale: "en",
+      promotion: makePromotion({ lang: "en", name: "Build your combo" }),
+    });
+
+    expect(screen.getByTestId("store-promotion-name")).toHaveAttribute(
+      "lang",
+      "en"
+    );
+    expect(screen.getByTestId("store-promotion-description")).toHaveAttribute(
+      "lang",
+      "es"
+    );
+    const terms = screen.getByTestId("store-promotion-terms");
+    expect(
+      within(terms).getByRole("heading", { name: "Terms and conditions" })
+    ).toBeVisible();
+    expect(
+      [...terms.querySelectorAll("p")].map((paragraph) => paragraph.lang)
+    ).toEqual(["es", "es"]);
   });
 
   test("in English, the English words, prices and addresses", () => {

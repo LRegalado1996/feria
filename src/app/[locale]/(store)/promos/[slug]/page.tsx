@@ -60,7 +60,11 @@ async function resolve({ params }: PromotionPageProps) {
   return { locale, promotion, store };
 }
 
-/** The page's description: its own lead, else words made from its rule. */
+/**
+ * The page's description: its own lead in the page's language, else words
+ * made from its rule in that language (a lead only in Spanish shows on the
+ * English page, but a search engine is told the English words).
+ */
 function descriptionOf(
   promotion: Promotion,
   store: PublicStore,
@@ -68,8 +72,8 @@ function descriptionOf(
 ): string {
   const copy = getDictionary(locale).storefront;
 
-  if (promotion.description) {
-    return promotion.description;
+  if (promotion.description?.lang === locale) {
+    return promotion.description.text;
   }
 
   return interpolate(copy.promotion.description, {

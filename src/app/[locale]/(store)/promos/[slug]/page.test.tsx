@@ -106,7 +106,7 @@ function makePromotion(overrides: Partial<Promotion> = {}): Promotion {
     bundlePriceAmount: 60_000,
     bundleQuantity: 3,
     cover: null,
-    description: "Llevá tres por menos.",
+    description: { lang: "es", text: "Llevá tres por menos." },
     lang: "es",
     name: "Armá tu combo",
     slug: "combo",
@@ -298,6 +298,19 @@ describe("the promotion page's metadata", () => {
       ).resolves.toMatchObject({ description });
     }
   );
+
+  test("in English, a lead only in Spanish shows on the page, but search engines are told the rule in English", async () => {
+    readStore.mockResolvedValue(makeStore());
+    readPromotionPage.mockResolvedValue(makePromotion());
+
+    await expect(
+      generateMetadata({ params: makeParams("en") })
+    ).resolves.toMatchObject({
+      // Prices keep their no-break space.
+      description:
+        "3 for UYU\u00A0600 at Sample Store: take 3 articles of the promotion for UYU\u00A0600.",
+    });
+  });
 
   test("its cover is its share card", async () => {
     readStore.mockResolvedValue(makeStore());

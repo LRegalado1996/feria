@@ -105,11 +105,11 @@ describe("getPromotionPage", () => {
         computer: { height: 900, url: "/seed/ring-1.jpg", width: 1600 },
         phone: null,
       },
-      description: "Llevá tres.",
+      description: { lang: "es", text: "Llevá tres." },
       lang: "es",
       name: "Armá tu combo",
       slug: "combo",
-      terms: "Bases.",
+      terms: { lang: "es", text: "Bases." },
     });
     expect(renderQuery(db.$["select.where"].mock.calls[0]?.[0])).toEqual({
       params: [STORE_ID, "combo", true, TODAY, TODAY],
@@ -141,6 +141,34 @@ describe("getPromotionPage", () => {
     await expect(read("en")).resolves.toMatchObject({
       lang: "es",
       name: "Armá tu combo",
+    });
+  });
+
+  test("in English with an English name but no English lead or terms, each of those falls back to Spanish on its own", async () => {
+    const { read } = setup({
+      texts: [
+        {
+          coverAlt: null,
+          description: "Llevá tres.",
+          locale: "es",
+          name: "Armá tu combo",
+          terms: "Bases.",
+        },
+        {
+          coverAlt: null,
+          description: "Take three.",
+          locale: "en",
+          name: "Build your combo",
+          terms: null,
+        },
+      ],
+    });
+
+    await expect(read("en")).resolves.toMatchObject({
+      description: { lang: "en", text: "Take three." },
+      lang: "en",
+      name: "Build your combo",
+      terms: { lang: "es", text: "Bases." },
     });
   });
 

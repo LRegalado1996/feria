@@ -19,10 +19,34 @@ interface StoreScope {
 }
 
 /**
+ * One of the promotion's texts in `locale`, else in the language that has
+ * it, with the language it is in: the lead and the terms fall back each on
+ * their own, as a block's words do (FER-059), so an English page of a
+ * promotion whose terms are only in Spanish still shows them.
+ */
+function textIn(
+  texts: readonly {
+    description: string | null;
+    locale: Locale;
+    terms: string | null;
+  }[],
+  field: "description" | "terms",
+  locale: Locale
+): { lang: Locale; text: string } | null {
+  const withText = texts.filter((row) => row[field] !== null);
+  const found =
+    withText.find((row) => row.locale === locale) ?? withText[0] ?? null;
+  const value = found?.[field] ?? null;
+
+  return found && value !== null ? { lang: found.locale, text: value } : null;
+}
+
+/**
  * The page of the store's promotion at `slug` (FER-093), while it runs on
  * `today` (the business day in the store's time zone), or `null`: one
  * paused, not started or over is no page to the public. Its name, lead and
- * terms in `locale` (Spanish when it has none there, `lang` saying which),
+ * terms in `locale`: its name in the language it has there (`lang`), its
+ * lead and terms each in `locale` else the other language, with theirs,
  * its cover described by its own words or its name, its rule, and the
  * cards of its published articles in the store's own order of the day
  * (FER-019: the featured first, then the day's shuffle), as the catalog
@@ -121,11 +145,11 @@ export async function getPromotionPage(
       text?.coverAlt ?? null,
       name
     ),
-    description: text?.description ?? null,
+    description: textIn(texts, "description", locale),
     lang: text?.locale ?? locale,
     name,
     slug: found.slug,
-    terms: text?.terms ?? null,
+    terms: textIn(texts, "terms", locale),
   };
 }
 
