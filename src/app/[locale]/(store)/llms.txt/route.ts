@@ -4,8 +4,10 @@ import { getDictionary } from "@/content";
 import { isLocale } from "@/lib/i18n/config";
 import { buildStoreLlms } from "@/lib/seo/llms";
 import { siteOrigin } from "@/lib/seo/origin";
+import { businessDay } from "@/lib/utils/format";
 import { db } from "@/server/db";
 import { listIndexablePages } from "@/server/services/page-settings";
+import { listRunningPromotionPages } from "@/server/services/promotion-page";
 import {
   findIndexableStore,
   listIndexableArticles,
@@ -44,10 +46,16 @@ export async function GET(_request: Request, { params }: LlmsContext) {
     return notFound();
   }
 
-  const [articles, categories, pages] = await Promise.all([
+  const [articles, categories, pages, promotions] = await Promise.all([
     listIndexableArticles(db, { storeId: store.id }),
     listIndexableCategories(db, { locale, storeId: store.id }),
     listIndexablePages(db, { locale, storeId: store.id }),
+    // The promotions running on the store's day (FER-093).
+    listRunningPromotionPages(db, {
+      locale,
+      storeId: store.id,
+      today: businessDay(new Date()),
+    }),
   ]);
   const body = buildStoreLlms({
     articles,
@@ -57,6 +65,7 @@ export async function GET(_request: Request, { params }: LlmsContext) {
     locale,
     origin: siteOrigin(),
     pages,
+    promotions,
     store,
   });
 

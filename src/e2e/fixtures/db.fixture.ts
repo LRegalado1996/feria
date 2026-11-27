@@ -75,10 +75,14 @@ interface PromotionOptions {
   /** In minor units of the store's currency: 60 000 (600) by default. */
   bundlePriceAmount?: number;
   bundleQuantity?: number;
+  /** Its page's lead in Spanish (FER-093). */
+  descriptionEs?: string;
   isActive?: boolean;
   nameEs: string;
   productIds?: number[];
   slug: string;
+  /** Its page's terms in Spanish, a paragraph per blank line (FER-093). */
+  termsEs?: string;
 }
 
 interface FilterOptions {
@@ -256,10 +260,12 @@ export const test = userTest.extend<DbFixture>({
           createPromotion: async ({
             bundlePriceAmount = 60_000,
             bundleQuantity = 3,
+            descriptionEs,
             isActive = false,
             nameEs,
             productIds = [],
             slug,
+            termsEs,
           }) => {
             const [created] = await db
               .insert(promotion)
@@ -278,9 +284,13 @@ export const test = userTest.extend<DbFixture>({
             }
 
             seeded.promotionIds.push(created.id);
-            await db
-              .insert(promotionTranslation)
-              .values({ locale: "es", name: nameEs, promotionId: created.id });
+            await db.insert(promotionTranslation).values({
+              description: descriptionEs,
+              locale: "es",
+              name: nameEs,
+              promotionId: created.id,
+              terms: termsEs,
+            });
 
             if (productIds.length > 0) {
               await db.insert(promotionProduct).values(

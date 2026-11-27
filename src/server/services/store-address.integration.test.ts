@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { describe, expect, test, vi } from "vitest";
 
 import { type DatabaseClient, db } from "@/server/db";
-import { category, page, store } from "@/server/db/schema";
+import { category, page, promotion, store } from "@/server/db/schema";
 import { theStoreId, uniqueTag } from "@/server/test/one-store";
 
 import { listStoreAddresses } from "./store-address";
@@ -15,6 +15,7 @@ vi.mock("@/env", () => ({
 }));
 
 const ROLLED_BACK = "Rolled back on purpose: this test keeps nothing";
+const TODAY = "2026-12-05";
 
 /** Runs `work` on the store in a transaction that is rolled back. */
 async function rolledBack(
@@ -59,7 +60,7 @@ describe("listStoreAddresses on real rows", () => {
         .set({ homePageId: home?.id })
         .where(eq(store.id, storeId));
 
-      const addresses = await listStoreAddresses(tx);
+      const addresses = await listStoreAddresses(tx, { today: TODAY });
 
       expect(addresses?.categories).toEqual(
         expect.arrayContaining([
@@ -79,6 +80,43 @@ describe("listStoreAddresses on real rows", () => {
         { isHome: true, isPublished: true, slug: `portada-${tag}` },
       ]);
       expect(draft).toBeDefined();
+    });
+  });
+
+  test("lists a promotion while it runs on the day, its last day included, and none paused, ended or not started yet (FER-093)", async () => {
+    await rolledBack(async (tx, storeId) => {
+      const tag = uniqueTag();
+      const rule = {
+        bundlePriceAmount: 60_000,
+        bundleQuantity: 3,
+        kind: "bundle_price",
+        storeId,
+      };
+      await tx.insert(promotion).values([
+        { ...rule, endsOn: TODAY, isActive: true, slug: `corre-${tag}` },
+        { ...rule, isActive: true, slug: `siempre-${tag}` },
+        { ...rule, isActive: false, slug: `pausada-${tag}` },
+        {
+          ...rule,
+          endsOn: "2026-12-04",
+          isActive: true,
+          slug: `termino-${tag}`,
+        },
+        {
+          ...rule,
+          isActive: true,
+          slug: `empieza-${tag}`,
+          startsOn: "2026-12-06",
+        },
+      ]);
+
+      const addresses = await listStoreAddresses(tx, { today: TODAY });
+
+      const listed = addresses?.promotions.filter((slug) => slug.endsWith(tag));
+      expect(listed).toEqual(
+        expect.arrayContaining([`corre-${tag}`, `siempre-${tag}`])
+      );
+      expect(listed).toHaveLength(2);
     });
   });
 });

@@ -223,7 +223,9 @@ describe("StoreCartPanel", () => {
       within(dialog)
         .getAllByTestId("store-promotion-nudge")
         .map((row) => row.textContent?.replaceAll("\u00A0", " "))
-    ).toEqual(["Add one more article to get 2 combos of 3 for UYU 600"]);
+    ).toEqual([
+      "Add one more article to get 2 combos of 3 for UYU 600 See the deal",
+    ]);
   });
 
   test("is shut at first: the page is there, the panel is not, and the page knows", () => {

@@ -63,7 +63,7 @@ export function announcementTag(storeId: number): string {
  * midnight too would turn the read into a dynamic hole in the last minutes
  * before midnight (an accepted decision, FER-020).
  */
-function dayLife(now: Date) {
+export function dayLife(now: Date) {
   return {
     expire: 86_400,
     revalidate: Math.min(3600, secondsUntilNextBusinessDay(now)),

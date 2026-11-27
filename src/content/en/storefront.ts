@@ -110,6 +110,7 @@ export const storefront: Dictionary["storefront"] = {
       discountMany: "{count} combos of {rule}",
       nudge: "Add one more article to get {count} combos of {rule}",
       nudgeOne: "Add one more article to get the {rule} deal",
+      see: "See the deal",
       rule: "{quantity} for {price}",
     },
     quantity: "Quantity of {title}",
@@ -245,6 +246,14 @@ export const storefront: Dictionary["storefront"] = {
     total: "Total",
   },
   // A page of the store built from sections (FER-060).
+  promotion: {
+    articles: "Articles in the promotion",
+    breadcrumb: "Promotion",
+    description:
+      "{rule} at {store}: take {quantity} articles of the promotion for {price}.",
+    empty: "This promotion has no articles for sale yet.",
+    terms: "Terms and conditions",
+  },
   page: {
     // Its description for search engines when the admin wrote none.
     description: "{name} at {store}. See the prices and order online.",

@@ -8,5 +8,6 @@ export const seo: Dictionary["seo"] = {
     contact: "Contact",
     otherLanguage: "Versión en español",
     pages: "Pages",
+    promotions: "Promotions",
   },
 };

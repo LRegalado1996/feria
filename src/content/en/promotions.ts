@@ -77,6 +77,8 @@ export const promotions: Dictionary["promotions"] = {
     "Special prices for taking several articles together, such as 3 for UYU 600. The cart applies them only while the promotion is active.",
   edit: "Edit: {name}",
   editor: {
+    // The promotion's page in the store (FER-093), while it runs.
+    page: "See its page",
     back: "Promotions",
     danger: {
       button: "Delete the promotion",

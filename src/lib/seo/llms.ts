@@ -1,5 +1,5 @@
 import type { Dictionary } from "@/content/es";
-import { articlePath, CONTACT_PATH } from "@/lib/catalog/paths";
+import { articlePath, CONTACT_PATH, promotionPath } from "@/lib/catalog/paths";
 import { catalogHref, EMPTY_CATALOG_QUERY } from "@/lib/catalog/query";
 import type { Locale } from "@/lib/i18n/config";
 import { localizePath } from "@/lib/i18n/paths";
@@ -17,6 +17,8 @@ export interface StoreLlmsInput {
   origin: string;
   /** The published pages built from sections but the home (FER-060). */
   pages: { name: string; path: string }[];
+  /** The promotions running now, each with its page (FER-093). */
+  promotions: { name: string; slug: string }[];
   store: Pick<IndexableStore, "name" | "translations">;
 }
 
@@ -36,8 +38,8 @@ function section(title: string, lines: string[]) {
  * The store's `llms.txt` (llmstxt.org) in `locale`: the store's name as the
  * one H1, its tagline as the blockquote summary, its description, then
  * links to its categories' and groups' pages (FER-043), to its published
- * pages built from sections (FER-060) and to every published article with
- * its price.
+ * pages built from sections (FER-060), to its running promotions' pages
+ * (FER-093) and to every published article with its price.
  * Generated from the same rows as the pages, so it never drifts from them.
  */
 export function buildStoreLlms({
@@ -48,6 +50,7 @@ export function buildStoreLlms({
   locale,
   origin,
   pages,
+  promotions,
   store,
 }: StoreLlmsInput): string {
   const url = (path: string) => absoluteUrl(path, origin);
@@ -73,6 +76,15 @@ export function buildStoreLlms({
       pages.map(
         (entry) =>
           `- [${linkText(entry.name)}](${url(localizePath(entry.path, locale))})`
+      )
+    ),
+    ...section(
+      copy.promotions,
+      promotions.map(
+        (entry) =>
+          `- [${linkText(entry.name)}](${url(
+            localizePath(promotionPath(entry.slug), locale)
+          )})`
       )
     ),
     ...section(

@@ -914,7 +914,7 @@ export async function setArticlePromotions(
 }
 
 /** A promotion that runs on `today`: switched on, between its days. */
-function runsOn(today: string) {
+export function runsOn(today: string) {
   return and(
     eq(promotion.isActive, true),
     or(isNull(promotion.startsOn), lte(promotion.startsOn, today)),

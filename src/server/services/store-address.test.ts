@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 
+import { promotion } from "@/server/db/schema";
 import { createMockDatabase } from "@/server/test/context";
 import { renderQuery } from "@/server/test/render-sql";
 
@@ -11,6 +12,7 @@ import { listStoreAddresses } from "./store-address";
 
 const STORE_ID = 7;
 const HOME_ID = 4;
+const TODAY = "2026-12-05";
 
 function setup() {
   const db = createMockDatabase();
@@ -26,15 +28,18 @@ function setup() {
     { id: HOME_ID, isPublished: true, slug: "home" },
     { id: 9, isPublished: false, slug: "ofertas" },
   ]);
+  db.$["select.where"].mockResolvedValue([{ slug: "combo" }]);
 
   return { db };
 }
 
 describe("listStoreAddresses", () => {
-  test("answers each category at its page's address and each page with whether it is published and the home", async () => {
+  test("answers each category at its page's address, each page with whether it is published and the home, and each promotion running today", async () => {
     const { db } = setup();
 
-    await expect(listStoreAddresses(db as never)).resolves.toEqual({
+    await expect(
+      listStoreAddresses(db as never, { today: TODAY })
+    ).resolves.toEqual({
       categories: [
         { path: "/bijouterie", slug: "bijouterie" },
         { path: "/bijouterie/anillos", slug: "anillos" },
@@ -43,13 +48,14 @@ describe("listStoreAddresses", () => {
         { isHome: true, isPublished: true, slug: "home" },
         { isHome: false, isPublished: false, slug: "ofertas" },
       ],
+      promotions: ["combo"],
     });
   });
 
-  test("reads the store's slugs and its home, then its own pages only", async () => {
+  test("reads the store's slugs and its home, then its own pages only, then its own promotions running on the day only", async () => {
     const { db } = setup();
 
-    await listStoreAddresses(db as never);
+    await listStoreAddresses(db as never, { today: TODAY });
 
     expect(db.query.store.findFirst).toHaveBeenCalledExactlyOnceWith({
       columns: { homePageId: true, id: true },
@@ -69,12 +75,20 @@ describe("listStoreAddresses", () => {
       params: [STORE_ID],
       sql: '"page"."storeId" = $1',
     });
+    expect(db.$["select.from"]).toHaveBeenCalledExactlyOnceWith(promotion);
+    expect(renderQuery(db.$["select.where"].mock.calls[0]?.[0])).toEqual({
+      params: [STORE_ID, true, TODAY, TODAY],
+      sql: '("promotion"."storeId" = $1 and ("promotion"."isActive" = $2 and ("promotion"."startsOn" is null or "promotion"."startsOn" <= $3) and ("promotion"."endsOn" is null or "promotion"."endsOn" >= $4)))',
+    });
   });
 
   test("answers null before the store's row exists, asking nothing more", async () => {
     const db = createMockDatabase();
 
-    await expect(listStoreAddresses(db as never)).resolves.toBeNull();
+    await expect(
+      listStoreAddresses(db as never, { today: TODAY })
+    ).resolves.toBeNull();
     expect(db.query.page.findMany).not.toHaveBeenCalled();
+    expect(db.$.select).not.toHaveBeenCalled();
   });
 });

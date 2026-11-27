@@ -26,6 +26,7 @@ function makeAddresses(
       { isHome: false, isPublished: true, slug: "regalos" },
       { isHome: false, isPublished: false, slug: "ofertas" },
     ],
+    promotions: ["combo"],
     ...overrides,
   };
 }
@@ -131,6 +132,12 @@ describe("decidesAddress", () => {
     ["/opengraph-image", false],
     ["/admin", false],
     ["/admin/orders", false],
+    // A promotion's page is its own route, still decided (FER-093): only
+    // the running ones have a page.
+    ["/promos/combo", true],
+    ["/promos/%63ombo", true],
+    ["/promos", true],
+    ["/promos/a/b", false],
   ])("%s → %s", (pathname, decided) => {
     expect(decidesAddress(pathname)).toBe(decided);
   });
@@ -220,8 +227,21 @@ describe("answerAddress", () => {
   );
 
   test("a store with no category or page knows no address", () => {
-    expect(answerAddress({ categories: [], pages: [] }, "/bijouterie")).toEqual(
-      { kind: "unknown" }
-    );
+    expect(
+      answerAddress(
+        { categories: [], pages: [], promotions: [] },
+        "/bijouterie"
+      )
+    ).toEqual({ kind: "unknown" });
+  });
+
+  test.each([
+    ["/promos/combo", { kind: "page" }],
+    // Escaped as the route reads it.
+    ["/promos/%63ombo", { kind: "page" }],
+    // Paused, not started, over or none: no page, a real 404 (FER-093).
+    ["/promos/pausada", { kind: "unknown" }],
+  ])("a promotion's page %s answers %o", (pathname, answer) => {
+    expect(answerAddress(makeAddresses(), pathname)).toEqual(answer);
   });
 });

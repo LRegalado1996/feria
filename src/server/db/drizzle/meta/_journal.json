@@ -246,6 +246,13 @@
       "when": 1795752602842,
       "tag": "0034_order_promotions",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1795754525086,
+      "tag": "0035_reserve_promos_address",
+      "breakpoints": true
     }
   ]
 }

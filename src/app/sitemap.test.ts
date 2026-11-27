@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   listIndexableArticles: vi.fn(),
   listIndexableCategories: vi.fn(),
   listIndexablePages: vi.fn(),
+  listRunningPromotionPages: vi.fn(),
   readComingSoon: vi.fn(),
 }));
 
@@ -24,6 +25,10 @@ vi.mock("@/server/cache/coming-soon", () => ({
 
 vi.mock("@/server/services/page-settings", () => ({
   listIndexablePages: mocks.listIndexablePages,
+}));
+
+vi.mock("@/server/services/promotion-page", () => ({
+  listRunningPromotionPages: mocks.listRunningPromotionPages,
 }));
 
 vi.mock("@/server/services/seo", () => ({
@@ -38,6 +43,7 @@ const RING_UPDATED = new Date("2026-11-12T10:00:00.000Z");
 const CHAIN_UPDATED = new Date("2026-11-11T10:00:00.000Z");
 const RINGS_PAGE_UPDATED = new Date("2026-11-13T10:00:00.000Z");
 const GIFTS_UPDATED = new Date("2026-11-14T10:00:00.000Z");
+const COMBO_UPDATED = new Date("2026-11-15T10:00:00.000Z");
 
 /** One page in both languages, as the sitemap lists it. */
 function pair(spanish: string, english: string, lastModified: Date) {
@@ -74,9 +80,13 @@ function setup({
     // Changed before the catalog did: dated by the catalog.
     { name: "Viejo", path: "/viejo", updatedAt: STORE_UPDATED },
   ],
+  promotions = [
+    { name: "Armá tu combo", slug: "combo", updatedAt: COMBO_UPDATED },
+  ],
   store = { id: 7, updatedAt: STORE_UPDATED },
 }: {
   pages?: { name: string; path: string; updatedAt: Date }[];
+  promotions?: { name: string; slug: string; updatedAt: Date }[];
   articles?: { slug: string; updatedAt: Date }[];
   categories?: {
     name: string;
@@ -97,10 +107,12 @@ function setup({
   mocks.listIndexableArticles.mockResolvedValue(articles);
   mocks.listIndexableCategories.mockResolvedValue(categories);
   mocks.listIndexablePages.mockResolvedValue(pages);
+  mocks.listRunningPromotionPages.mockResolvedValue(promotions);
 }
 
 describe("sitemap", () => {
   test("lists the store's home, all articles, its group and category pages and its articles in both languages, at request time", async () => {
+    vi.setSystemTime(new Date("2026-12-06T01:00:00.000Z"));
     setup();
 
     await expect(sitemap()).resolves.toEqual([
@@ -120,6 +132,8 @@ describe("sitemap", () => {
       // The published pages built from sections but the home (FER-060).
       ...pair("/regalos", "/en/regalos", GIFTS_UPDATED),
       ...pair("/viejo", "/en/viejo", RING_UPDATED),
+      // Every running promotion's page (FER-093), on the store's day.
+      ...pair("/promos/combo", "/en/promos/combo", COMBO_UPDATED),
       ...pair(
         "/productos/anillo-sello",
         "/en/productos/anillo-sello",
@@ -140,10 +154,15 @@ describe("sitemap", () => {
       locale: "es",
       storeId: 7,
     });
+    // 01:00 UTC on Dec 6 is still Dec 5 in Montevideo: the store's day.
+    expect(mocks.listRunningPromotionPages).toHaveBeenCalledExactlyOnceWith(
+      db,
+      { locale: "es", storeId: 7, today: "2026-12-05" }
+    );
   });
 
   test("dates the catalog of a store with no articles by the store itself", async () => {
-    setup({ articles: [], categories: [], pages: [] });
+    setup({ articles: [], categories: [], pages: [], promotions: [] });
 
     await expect(sitemap()).resolves.toEqual([
       ...pair("/", "/en", STORE_UPDATED),
