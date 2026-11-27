@@ -16,6 +16,7 @@ import {
   addPromotionProducts,
   createPromotion,
   deletePromotion,
+  findPromotionMarks,
   findRunningPromotions,
   getPromotion,
   listArticlePromotions,
@@ -1416,5 +1417,82 @@ describe("findRunningPromotions", () => {
     expect(
       db.$["select.where"].mock.calls.map(([where]) => renderQuery(where))
     ).toEqual(membersOnly);
+  });
+});
+
+describe("findPromotionMarks", () => {
+  const MARKS_SQL =
+    '("promotion"."storeId" = $1 and "promotion_product"."productId" in ($2, $3, $4, $5) and "promotion"."kind" = $6 and ("promotion"."isActive" = $7 and ("promotion"."startsOn" is null or "promotion"."startsOn" <= $8) and ("promotion"."endsOn" is null or "promotion"."endsOn" >= $9)))';
+  // 3 for $ 600 and 4 for $ 800 leave an article at $ 200; 2 for $ 450, at $ 225.
+  const COMBO = { bundlePriceAmount: 60_000, bundleQuantity: 3, slug: "combo" };
+  const PAIRS = { bundlePriceAmount: 45_000, bundleQuantity: 2, slug: "pares" };
+  const FOUR = { bundlePriceAmount: 80_000, bundleQuantity: 4, slug: "cuatro" };
+
+  function setupMarks(rows: unknown[]) {
+    const harness = setup({ reads: { [MARKS_SQL]: rows } });
+
+    return {
+      ...harness,
+      find: async () =>
+        await findPromotionMarks(harness.db as never, {
+          productIds: [20, 21, 22, 23],
+          storeId: STORE_ID,
+          today: TODAY,
+        }),
+    };
+  }
+
+  test("marks each article with the running combo that leaves it cheapest, the oldest on a tie", async () => {
+    // As the database answers them: the oldest promotion first.
+    const { db, find } = setupMarks([
+      { ...COMBO, productId: 20 },
+      { ...COMBO, productId: 21 },
+      { ...COMBO, productId: 23 },
+      { ...PAIRS, productId: 21 },
+      { ...PAIRS, productId: 22 },
+      { ...FOUR, productId: 22 },
+      { ...FOUR, productId: 23 },
+    ]);
+
+    await expect(find()).resolves.toEqual(
+      new Map([
+        [20, COMBO],
+        // $ 200 an article over $ 225.
+        [21, COMBO],
+        // A newer promotion that leaves it cheaper wins.
+        [22, FOUR],
+        // $ 200 both: the older one stays.
+        [23, COMBO],
+      ])
+    );
+    expect(renderQuery(db.$["select.where"].mock.calls[0]?.[0])).toEqual({
+      params: [STORE_ID, 20, 21, 22, 23, "bundle_price", true, TODAY, TODAY],
+      sql: MARKS_SQL,
+    });
+    expect(renderOrderBy(db.$["select.orderBy"].mock.calls[0])).toBe(
+      '"promotion"."id" asc'
+    );
+  });
+
+  test("a combo row without its rule marks nothing", async () => {
+    const { find } = setupMarks([
+      { ...COMBO, bundleQuantity: null, productId: 20 },
+      { ...PAIRS, bundlePriceAmount: null, productId: 21 },
+    ]);
+
+    await expect(find()).resolves.toEqual(new Map());
+  });
+
+  test("no article asks nothing", async () => {
+    const { db } = setup();
+
+    await expect(
+      findPromotionMarks(db as never, {
+        productIds: [],
+        storeId: STORE_ID,
+        today: TODAY,
+      })
+    ).resolves.toEqual(new Map());
+    expect(db.$.select).not.toHaveBeenCalled();
   });
 });

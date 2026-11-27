@@ -230,6 +230,7 @@ function StoreOrder({
                 locale={locale}
                 name={item.title}
                 nameLang={item.lang}
+                promotion={item.promotion}
                 sizes={STORE_CARD_SIZES.row}
                 unavailable={!item.isAvailable}
               />

@@ -1,10 +1,12 @@
-import { MessageCircle } from "lucide-react";
+import { Gift, MessageCircle } from "lucide-react";
+import Link from "next/link";
 
 import { StoreButton } from "@/app/_components/atoms/store-button";
 import { StoreArticleBand } from "@/app/_components/molecules/store-article-band";
 import {
   STORE_CARD_SIZES,
   StoreArticleCard,
+  type StoreArticleCardPromotion,
 } from "@/app/_components/molecules/store-article-card";
 import { StoreArticleMain } from "@/app/_components/molecules/store-article-main";
 import { StoreArticlePurchase } from "@/app/_components/molecules/store-article-purchase";
@@ -12,9 +14,14 @@ import type { StoreGalleryImage } from "@/app/_components/molecules/store-galler
 import { StoreRelatedRow } from "@/app/_components/molecules/store-related-row";
 import { StoreShareButton } from "@/app/_components/molecules/store-share-button";
 import type { Dictionary } from "@/content";
-import { ALL_ARTICLES_PATH, articlePath } from "@/lib/catalog/paths";
+import {
+  ALL_ARTICLES_PATH,
+  articlePath,
+  promotionPath,
+} from "@/lib/catalog/paths";
 import type { Locale } from "@/lib/i18n/config";
 import { localizePath } from "@/lib/i18n/paths";
+import { bundleLabel } from "@/lib/promotion/labels";
 import type { Currency } from "@/lib/utils/format";
 
 /** An article as its page shows it. */
@@ -34,6 +41,11 @@ export interface StoreArticleData {
   /** The language its texts are in (Spanish when it has no English). */
   lang: string;
   priceAmount: number;
+  /**
+   * The running promotion it is in (FER-092): its rule under the price,
+   * leading to its page.
+   */
+  promotion: (StoreArticleCardPromotion & { slug: string }) | null;
   slug: string;
   title: string;
 }
@@ -46,6 +58,8 @@ export interface StoreRelatedArticle {
   isAvailable: boolean;
   lang: string;
   priceAmount: number;
+  /** The running promotion it is in, marked on its photo (FER-092). */
+  promotion: StoreArticleCardPromotion | null;
   slug: string;
   title: string;
 }
@@ -73,9 +87,11 @@ export interface StoreArticleProps {
  * description, quantity and "Agregar al carrito" sit in a column on the
  * left while its photos scroll sideways on the right; on a phone the photos
  * come first; "Compartir" (FER-019) is a small circle on the photos, beside
- * the magnifier. Then a question by WhatsApp, a festive moss band, and the
- * articles beside it in a row. All of it is in the server's HTML, so a
- * search engine or an assistant reads it without running the script.
+ * the magnifier. Under the price, the running promotion it is in, as the
+ * accent pill "3 x $ 600 · Ver la promo" that leads to its page (FER-092).
+ * Then a question by WhatsApp, a festive moss band, and the articles beside
+ * it in a row. All of it is in the server's HTML, so a search engine or an
+ * assistant reads it without running the script.
  */
 function StoreArticle({
   article,
@@ -105,6 +121,7 @@ function StoreArticle({
         // The browser may swap the cards once it draws its own pick: two
         // lines each keep the row's height.
         nameLines="two"
+        promotion={item.promotion}
         sizes={STORE_CARD_SIZES.row}
         unavailable={!item.isAvailable}
       />
@@ -125,6 +142,30 @@ function StoreArticle({
           <StoreShareButton title={article.title} url={shareUrl} />
         }
         locale={locale}
+        priceNote={
+          article.promotion ? (
+            <Link
+              className="mt-3 inline-flex w-fit items-center gap-2 rounded-full bg-store-accent px-4 py-2 text-sm font-semibold text-store-foreground hover:brightness-95 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-store-foreground"
+              data-testid="store-article-promotion"
+              href={localizePath(promotionPath(article.promotion.slug), locale)}
+            >
+              <Gift aria-hidden="true" className="size-4 shrink-0" />
+              <span>
+                <span className="font-display font-extrabold uppercase">
+                  {bundleLabel(article.promotion, {
+                    currency: article.currencyCode,
+                    locale,
+                    template: copy.articleCard.promotionRule,
+                  })}
+                </span>
+                {" · "}
+                <span className="underline underline-offset-2">
+                  {copy.article.promotion}
+                </span>
+              </span>
+            </Link>
+          ) : null
+        }
       >
         {article.isAvailable ? (
           <StoreArticlePurchase

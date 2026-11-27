@@ -76,6 +76,7 @@ function makeItem(
     isAvailable: true,
     lang: "es",
     priceAmount: id * 1000,
+    promotion: null,
     slug: `articulo-${id}`,
     title: `Artículo ${id}`,
     ...overrides,
@@ -256,6 +257,30 @@ describe("StoreCatalog", () => {
     expect(screen.queryByRole("button", { name: "Compartir" })).toBeNull();
     // Without a cover, the plain title: no photo.
     expect(screen.queryByTestId("store-catalog-cover")).toBeNull();
+  });
+
+  test("marks an article of a running promotion with its rule on its photo (FER-092)", () => {
+    setup({
+      firstPage: makePage([
+        makeItem(1, {
+          promotion: {
+            bundlePriceAmount: 60_000,
+            bundleQuantity: 3,
+            slug: "combo",
+          },
+        }),
+        makeItem(2),
+      ]),
+    });
+
+    expect(
+      screen
+        .getAllByTestId("store-article-card-promotion")
+        .map((mark) => [
+          mark.closest("article")?.querySelector("a")?.textContent,
+          mark.textContent,
+        ])
+    ).toEqual([["Artículo 1", "En promo: 3 x $\u00A0600"]]);
   });
 
   test("leads home from a house named Home, then each step a link but the page itself (FER-043, FER-044)", () => {

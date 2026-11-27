@@ -35,6 +35,7 @@ function makeArticle(
     isAvailable: true,
     lang: "es",
     priceAmount: 129_000,
+    promotion: null,
     slug: "anillo-sello",
     title: "Anillo sello",
     ...overrides,
@@ -208,6 +209,31 @@ describe("StorePageSections", () => {
     expect(
       screen.getByRole("link", { name: "Aro perla" }).closest("article")
     ).toHaveTextContent("Sold out");
+  });
+
+  test("marks a row's article of a running promotion with its rule on its photo (FER-092)", () => {
+    setup({
+      locale: "en",
+      sections: [
+        categorySection({
+          articles: [
+            makeArticle({
+              promotion: { bundlePriceAmount: 60_000, bundleQuantity: 3 },
+            }),
+            makeArticle({ id: 24, title: "Aro perla" }),
+          ],
+        }),
+      ],
+    });
+
+    expect(
+      screen
+        .getAllByTestId("store-article-card-promotion")
+        .map((mark) => mark.textContent)
+    ).toEqual(["On offer: 3 for UYU\u00A0600"]);
+    expect(
+      screen.getByRole("link", { name: "Aro perla" }).closest("article")
+    ).not.toContainElement(screen.getByTestId("store-article-card-promotion"));
   });
 
   test("a banner between rows leads where it was set, with its phone crop and its own words in its language", () => {

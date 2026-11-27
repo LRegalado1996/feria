@@ -32,6 +32,7 @@ function makeArticle(
     isAvailable: true,
     lang: "es",
     priceAmount: 129_000,
+    promotion: null,
     slug: "anillo-sello",
     title: "Anillo sello",
     ...overrides,

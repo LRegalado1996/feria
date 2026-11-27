@@ -130,6 +130,8 @@ export async function getPromotionPage(
       currencyCode,
       ids: members.map((member) => member.id),
       locale,
+      storeId,
+      today,
     }),
     bundlePriceAmount: found.bundlePriceAmount,
     bundleQuantity: found.bundleQuantity,

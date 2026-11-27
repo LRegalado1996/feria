@@ -20,6 +20,7 @@ function makeArticle(
     isAvailable: true,
     lang: "es",
     priceAmount: 25_000,
+    promotion: null,
     slug: "anillo-sello",
     title: "Anillo sello",
     ...overrides,
@@ -98,6 +99,30 @@ describe("StorePromotion", () => {
     expect(
       within(grid).getByRole("heading", { level: 3, name: "Anillo sello" })
     ).toBeVisible();
+  });
+
+  test("an article's card carries the mark of the promotion that leaves it cheapest, this one or another (FER-092)", () => {
+    setup({
+      promotion: makePromotion({
+        articles: [
+          makeArticle({
+            promotion: { bundlePriceAmount: 60_000, bundleQuantity: 3 },
+          }),
+          makeArticle({
+            id: 21,
+            promotion: { bundlePriceAmount: 70_000, bundleQuantity: 4 },
+            slug: "aros",
+            title: "Aros",
+          }),
+        ],
+      }),
+    });
+
+    expect(
+      within(screen.getByTestId("store-promotion-grid"))
+        .getAllByTestId("store-article-card-promotion")
+        .map((mark) => mark.textContent)
+    ).toEqual(["En promo: 3 x $\u00A0600", "En promo: 4 x $\u00A0700"]);
   });
 
   test("its terms are a paragraph per blank line, each line kept", () => {

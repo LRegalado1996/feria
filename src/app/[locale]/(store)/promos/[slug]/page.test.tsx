@@ -99,6 +99,7 @@ function makePromotion(overrides: Partial<Promotion> = {}): Promotion {
         isAvailable: true,
         lang: "es",
         priceAmount: 25_000,
+        promotion: null,
         slug: "anillo-sello",
         title: "Anillo sello",
       },

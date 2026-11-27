@@ -1,5 +1,6 @@
 import { screen, within } from "@testing-library/react";
 import useEmblaCarousel from "embla-carousel-react";
+import type { ReactNode } from "react";
 import { describe, expect, test, vi } from "vitest";
 
 import type { Locale } from "@/lib/i18n/config";
@@ -47,7 +48,12 @@ function makeArticle(
 function setup({
   article = makeArticle(),
   locale = "en",
-}: { article?: ReturnType<typeof makeArticle>; locale?: Locale } = {}) {
+  priceNote,
+}: {
+  article?: ReturnType<typeof makeArticle>;
+  locale?: Locale;
+  priceNote?: ReactNode;
+} = {}) {
   stubReducedMotion(false);
   vi.mocked(useEmblaCarousel).mockReturnValue(
     createFakeEmbla({ snaps: 1 }).hook
@@ -57,6 +63,7 @@ function setup({
       article={article}
       copy={DICTIONARIES[locale].storefront}
       locale={locale}
+      priceNote={priceNote}
     >
       <p data-testid="after-description">The purchase</p>
     </StoreArticleMain>,
@@ -125,6 +132,29 @@ describe("StoreArticleMain", () => {
 
     expect(screen.queryByText("UYU 1,290")).toBeNull();
     expect(screen.getByText("Sold out for now")).toBeVisible();
+  });
+
+  test("puts what the page notes about the price right under it, before the description (FER-092)", () => {
+    setup({ priceNote: <p data-testid="price-note">3 x $ 600</p> });
+
+    const note = screen.getByTestId("price-note");
+    const price = screen.getByText("UYU 1,290");
+    const description = screen.getByTestId("store-article-description");
+    expect(price.compareDocumentPosition(note)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    );
+    expect(note.compareDocumentPosition(description)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    );
+  });
+
+  test("leaves the price's note out while the article cannot be bought", () => {
+    setup({
+      article: makeArticle({ isAvailable: false }),
+      priceNote: <p data-testid="price-note">3 x $ 600</p>,
+    });
+
+    expect(screen.queryByTestId("price-note")).toBeNull();
   });
 
   test("shows no description block for an article without one", () => {

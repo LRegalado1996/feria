@@ -1,4 +1,4 @@
-import { ImageOff } from "lucide-react";
+import { Gift, ImageOff } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -8,7 +8,14 @@ import {
   type StorePriceTagProps,
 } from "@/app/_components/atoms/store-price-tag";
 import type { Dictionary } from "@/content";
+import { bundleLabel } from "@/lib/promotion/labels";
 import { cn } from "@/lib/utils";
+
+/** A promotion's rule, as an article's mark shows it (FER-092). */
+export interface StoreArticleCardPromotion {
+  bundlePriceAmount: number;
+  bundleQuantity: number;
+}
 
 export type StoreArticleCardProps = Pick<
   StorePriceTagProps,
@@ -46,6 +53,11 @@ export type StoreArticleCardProps = Pick<
    */
   nameLang?: string;
   /**
+   * The rule of the running promotion the article is in (FER-092), marked
+   * on its tile ("3 x $ 600") unless it is sold out; `null` in none.
+   */
+  promotion?: StoreArticleCardPromotion | null;
+  /**
    * The photo's widths for the browser to pick from, as the caller lays
    * cards out: one of `STORE_CARD_SIZES`.
    */
@@ -67,11 +79,13 @@ export const STORE_CARD_SIZES = {
 
 /**
  * An article in a grid or a row (FER-039): its photo on a grey tile, cropped
- * square, an optional "Nuevo" label on the tile's corner, the name in the
- * display face and the price in regular type. Sold out, the name dims and
- * the price line says so. The whole card is one link, named after the
- * article: the name is the anchor and its hit area is stretched over the
- * card, so there is one tab stop and no interactive element inside another.
+ * square, an optional "Nuevo" label on the tile's corner and, under it, the
+ * mark of a promotion it is in, "3 x $ 600" in the accent (FER-092); the
+ * name in the display face and the price in regular type. Sold out, the
+ * name dims, the price line says so and neither label shows. The whole card
+ * is one link, named after the article: the name is the anchor and its hit
+ * area is stretched over the card, so there is one tab stop and no
+ * interactive element inside another.
  */
 function StoreArticleCard({
   amount,
@@ -87,10 +101,20 @@ function StoreArticleCard({
   nameLang,
   nameLines = "auto",
   previousAmount = null,
+  promotion = null,
   sizes = STORE_CARD_SIZES.grid,
   unavailable = false,
 }: StoreArticleCardProps) {
   const articleCard = labels.card;
+  const showsNew = isNew && !unavailable;
+  const mark =
+    promotion && !unavailable
+      ? bundleLabel(promotion, {
+          currency,
+          locale,
+          template: articleCard.promotionRule,
+        })
+      : null;
 
   return (
     <article
@@ -126,10 +150,20 @@ function StoreArticleCard({
             {articleCard.noImage}
           </div>
         )}
-        {isNew && !unavailable ? (
-          <StoreBadge className="absolute top-2.5 left-2.5">
-            {articleCard.badgeNew}
-          </StoreBadge>
+        {showsNew || mark ? (
+          <div className="absolute top-2.5 left-2.5 flex flex-col items-start gap-1.5">
+            {showsNew ? <StoreBadge>{articleCard.badgeNew}</StoreBadge> : null}
+            {mark ? (
+              <StoreBadge
+                data-testid="store-article-card-promotion"
+                tone="accent"
+              >
+                <Gift aria-hidden="true" />
+                <span className="sr-only">{articleCard.promotion} </span>
+                {mark}
+              </StoreBadge>
+            ) : null}
+          </div>
         ) : null}
       </div>
       <Heading

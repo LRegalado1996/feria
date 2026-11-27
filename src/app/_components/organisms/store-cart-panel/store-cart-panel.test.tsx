@@ -72,6 +72,7 @@ function makeProduct(
     isAvailable: true,
     lang: "es",
     priceAmount: id * 10_000,
+    promotion: null,
     promotions: [],
     slug: `articulo-${id}`,
     title: `Artículo ${id}`,

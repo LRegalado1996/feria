@@ -3,7 +3,8 @@ import { cacheLife, cacheTag, revalidateTag } from "next/cache";
 
 import type { Locale } from "@/lib/i18n/config";
 import { catalogSlugSchema } from "@/lib/schemas/catalog";
-import type { Currency } from "@/lib/utils/format";
+import { businessDay, type Currency } from "@/lib/utils/format";
+import { dayLife } from "@/server/cache/day-life";
 import { db } from "@/server/db";
 import {
   countPublishedByCategory,
@@ -53,8 +54,10 @@ async function readCachedArticle(
   locale: Locale
 ) {
   "use cache";
-  // A safety net only: a write invalidates the entry at once.
-  cacheLife("hours");
+  const now = new Date();
+  // A safety net only: a write invalidates the entry at once. Fresh by the
+  // next business day too, when a promotion's mark may come or go (FER-092).
+  cacheLife(dayLife(now));
   cacheTag(catalogTag(store.id));
 
   try {
@@ -63,6 +66,7 @@ async function readCachedArticle(
       locale,
       slug,
       storeId: store.id,
+      today: businessDay(now),
     });
   } catch (error) {
     if (error instanceof ORPCError && error.code === "NOT_FOUND") {
@@ -76,7 +80,9 @@ async function readCachedArticle(
 /**
  * What the suggestions under an article are picked from (its category, and
  * the rest of the store when the category is small), cached with the
- * store's catalog. The browser draws from it per visit (FER-039).
+ * store's catalog and fresh by the next business day, when a promotion's
+ * mark may come or go (FER-092). The browser draws from it per visit
+ * (FER-039).
  */
 export async function readRelatedArticles(
   store: { currencyCode: Currency; id: number },
@@ -84,7 +90,8 @@ export async function readRelatedArticles(
   locale: Locale
 ) {
   "use cache";
-  cacheLife("hours");
+  const now = new Date();
+  cacheLife(dayLife(now));
   cacheTag(catalogTag(store.id));
 
   return await listRelatedPool(db, {
@@ -93,6 +100,7 @@ export async function readRelatedArticles(
     locale,
     productId: article.id,
     storeId: store.id,
+    today: businessDay(now),
   });
 }
 
@@ -110,7 +118,9 @@ export async function readCategoryCounts(store: { id: number }) {
 
 /**
  * A category's newest published articles in `locale`, cached with the
- * catalog: the order page's row once its category is drawn (FER-051).
+ * catalog and fresh by the next business day, when a promotion's mark may
+ * come or go (FER-092): the order page's row once its category is drawn
+ * (FER-051).
  */
 export async function readCategoryArticles(
   store: { currencyCode: Currency; id: number },
@@ -118,7 +128,8 @@ export async function readCategoryArticles(
   locale: Locale
 ) {
   "use cache";
-  cacheLife("hours");
+  const now = new Date();
+  cacheLife(dayLife(now));
   cacheTag(catalogTag(store.id));
 
   return await listCategoryArticles(db, {
@@ -126,6 +137,7 @@ export async function readCategoryArticles(
     currencyCode: store.currencyCode,
     locale,
     storeId: store.id,
+    today: businessDay(now),
   });
 }
 

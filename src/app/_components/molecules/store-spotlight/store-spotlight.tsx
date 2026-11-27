@@ -1,11 +1,14 @@
-import { ImageOff } from "lucide-react";
+import { Gift, ImageOff } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 
+import { StoreBadge } from "@/app/_components/atoms/store-badge";
 import { StorePriceTag } from "@/app/_components/atoms/store-price-tag";
+import type { StoreArticleCardPromotion } from "@/app/_components/molecules/store-article-card";
 import { StoreSpotlightButton } from "@/app/_components/molecules/store-spotlight-button";
 import type { Dictionary } from "@/content";
 import type { Locale } from "@/lib/i18n/config";
+import { bundleLabel } from "@/lib/promotion/labels";
 import { cn } from "@/lib/utils";
 import type { Currency } from "@/lib/utils/format";
 
@@ -24,6 +27,11 @@ export interface StoreSpotlightProps {
     /** The language of its name, which may differ from the page's. */
     lang: string;
     priceAmount: number;
+    /**
+     * The running promotion it is in, marked on its photo as on its card
+     * (FER-092). A spotlight shows only an article that can be bought.
+     */
+    promotion: StoreArticleCardPromotion | null;
     title: string;
   };
   className?: string;
@@ -52,7 +60,8 @@ export interface StoreSpotlightProps {
  * words on the left (an optional lime pill, the name huge in lime in the
  * display face, the price in white, an optional phrase in the moss's soft
  * tone, the lime "Agregar al carrito") and the photo on the right on the
- * grey tile; on a phone the photo first.
+ * grey tile; on a phone the photo first. A running promotion it is in is
+ * marked on the photo's corner, as on its card (FER-092).
  *
  * Both follow the block's own width, never the window's: the admin's
  * preview is a narrow column on a computer, where the window's breakpoints
@@ -122,6 +131,21 @@ function StoreSpotlight({
               {copy.articleCard.noImage}
             </div>
           )}
+          {article.promotion ? (
+            <StoreBadge
+              className="absolute top-3 left-3"
+              data-testid="store-spotlight-promotion"
+              tone="accent"
+            >
+              <Gift aria-hidden="true" />
+              <span className="sr-only">{copy.articleCard.promotion} </span>
+              {bundleLabel(article.promotion, {
+                currency: article.currencyCode,
+                locale,
+                template: copy.articleCard.promotionRule,
+              })}
+            </StoreBadge>
+          ) : null}
         </div>
         <div
           className="flex min-w-0 flex-col items-start gap-4 @3xl:gap-5"

@@ -41,6 +41,7 @@ const ROW: PageContentSection<StorePageArticle> = {
       isAvailable: true,
       lang: "es",
       priceAmount: 79_000,
+      promotion: null,
       slug: "burbujero-pez",
       title: "Burbujero pez",
     },

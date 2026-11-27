@@ -18,7 +18,7 @@ import {
 } from "./catalog";
 
 const { cacheLife, cacheTag, revalidateTag } = vi.hoisted(() => ({
-  cacheLife: vi.fn<(profile: string) => void>(),
+  cacheLife: vi.fn<(profile: unknown) => void>(),
   cacheTag: vi.fn<(...tags: string[]) => void>(),
   revalidateTag: vi.fn<(tag: string, profile: unknown) => void>(),
 }));
@@ -57,6 +57,13 @@ vi.mock("@/server/services/catalog", () => ({
   listRelatedPool,
 }));
 
+/**
+ * 23:30 on December 5 in Montevideo, already the 6th in UTC: half an hour
+ * before the store's day turns.
+ */
+const LATE_EVENING = new Date("2026-12-06T02:30:00.000Z");
+const TODAY = "2026-12-05";
+
 function makeStore(): { currencyCode: Currency; id: number } {
   return { currencyCode: "USD", id: 7 };
 }
@@ -76,6 +83,7 @@ function makeArticle(overrides: Record<string, unknown> = {}) {
  * list beside it, and both reads on store 7.
  */
 function setup({ error }: { error?: Error } = {}) {
+  vi.setSystemTime(LATE_EVENING);
   const article = makeArticle();
   const categories = [
     { id: 3, lang: "en", name: "Rings", position: 0, slug: "anillos" },
@@ -117,7 +125,7 @@ function setup({ error }: { error?: Error } = {}) {
 }
 
 describe("readPublishedArticle", () => {
-  test("answers the store's published article at that address, in that language and currency", async () => {
+  test("answers the store's published article at that address, in that language and currency, marked by the promotions of the store's day", async () => {
     const { article, readArticle } = setup();
 
     await expect(readArticle({ locale: "en" })).resolves.toBe(article);
@@ -127,6 +135,7 @@ describe("readPublishedArticle", () => {
       locale: "en",
       slug: "cadena",
       storeId: 7,
+      today: TODAY,
     });
   });
 
@@ -186,7 +195,7 @@ describe("readPublishedArticle", () => {
 });
 
 describe("readRelatedArticles", () => {
-  test("hands over the pool to pick the suggestions from, by its category, in that language and currency", async () => {
+  test("hands over the pool to pick the suggestions from, by its category, in that language and currency, marked by the promotions of the store's day", async () => {
     const { readRelated, related } = setup();
 
     await expect(readRelated({ categoryId: 3, id: 11 }, "en")).resolves.toBe(
@@ -199,6 +208,7 @@ describe("readRelatedArticles", () => {
       locale: "en",
       productId: 11,
       storeId: 7,
+      today: TODAY,
     });
   });
 });
@@ -228,7 +238,7 @@ describe("readCategoryCounts", () => {
 });
 
 describe("readCategoryArticles", () => {
-  test("lists a category's articles in that language and the store's currency", async () => {
+  test("lists a category's articles in that language and the store's currency, marked by the promotions of the store's day", async () => {
     const { cards } = setup();
 
     await expect(readCategoryArticles(makeStore(), 3, "en")).resolves.toBe(
@@ -239,6 +249,7 @@ describe("readCategoryArticles", () => {
       currencyCode: "USD",
       locale: "en",
       storeId: 7,
+      today: TODAY,
     });
   });
 });
@@ -301,6 +312,25 @@ describe("cached reads", () => {
         await readRelated({ categoryId: null, id: 11 }),
     ],
     [
+      "a category's articles",
+      async () => await readCategoryArticles(makeStore(), 3, "es"),
+    ],
+  ])(
+    "tag %s with the store's catalog and keep it fresh until the store's day turns, a promotion's mark with it (FER-092)",
+    async (_case, read) => {
+      await read(setup());
+
+      expect(cacheTag).toHaveBeenCalledExactlyOnceWith("catalog:7");
+      // Half an hour to midnight in Montevideo.
+      expect(cacheLife).toHaveBeenCalledExactlyOnceWith({
+        expire: 86_400,
+        revalidate: 1800,
+      });
+    }
+  );
+
+  test.each([
+    [
       "the categories",
       async ({ readCategories: read }: ReturnType<typeof setup>) =>
         await read(),
@@ -308,10 +338,6 @@ describe("cached reads", () => {
     [
       "the counts per category",
       async () => await readCategoryCounts({ id: 7 }),
-    ],
-    [
-      "a category's articles",
-      async () => await readCategoryArticles(makeStore(), 3, "es"),
     ],
     [
       "a category's page",

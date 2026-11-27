@@ -247,6 +247,7 @@ describe("public catalog", () => {
         locale: "es",
         slug,
         storeId,
+        today: "2026-12-05",
       });
 
     await expect(get(published.slug)).resolves.toMatchObject({
@@ -690,6 +691,7 @@ describe("public catalog", () => {
       locale: "es",
       productId: main.id,
       storeId,
+      today: "2026-12-05",
     });
 
     expect(related.map((item) => item.slug)).toEqual([sibling.slug]);

@@ -1,6 +1,9 @@
 import { Gift } from "lucide-react";
 
-import { StoreArticleCard } from "@/app/_components/molecules/store-article-card";
+import {
+  StoreArticleCard,
+  type StoreArticleCardPromotion,
+} from "@/app/_components/molecules/store-article-card";
 import { StoreCatalogCover } from "@/app/_components/molecules/store-catalog-cover";
 import type { Dictionary } from "@/content";
 import type { CatalogCover } from "@/lib/catalog/cover";
@@ -19,6 +22,11 @@ export interface StorePromotionArticle {
   isAvailable: boolean;
   lang: Locale;
   priceAmount: number;
+  /**
+   * The running promotion it is marked with (FER-092): this one, or another
+   * that leaves it cheaper.
+   */
+  promotion: StoreArticleCardPromotion | null;
   slug: string;
   title: string;
 }
@@ -151,6 +159,7 @@ function StorePromotion({
                     locale={locale}
                     name={article.title}
                     nameLang={article.lang}
+                    promotion={article.promotion}
                     sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw"
                     unavailable={!article.isAvailable}
                   />

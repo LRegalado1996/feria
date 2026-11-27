@@ -128,10 +128,13 @@ describe("getPromotionPage", () => {
     expect(renderOrderBy(db.$["select.orderBy"].mock.calls[0])).toBe(
       `${STORE_ORDER_SQL} asc, "product"."id" asc`
     );
+    // Marked by the promotions of the day too (FER-092).
     expect(loadCards).toHaveBeenCalledExactlyOnceWith(db, {
       currencyCode: "UYU",
       ids: [20, 21],
       locale: "es",
+      storeId: STORE_ID,
+      today: TODAY,
     });
   });
 
