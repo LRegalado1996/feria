@@ -2,7 +2,7 @@
 
 - **Milestone:** M4 Storefront and orders
 - **Priority:** P0
-- **Status:** todo
+- **Status:** done
 - **Depends on:** FER-090
 
 ## Goal
@@ -17,12 +17,25 @@ A shopper who takes three articles of the "3 x $ 600" pays $ 600, sees what they
 - An article in two running promotions takes the one that is best for the shopper.
 - The message shows only when one article is missing to complete a combo: with 2, "Agregá un artículo más y aprovechá la promo de 3 x $ 600"; with 5, "Agregá un artículo más y aprovechá 2 promos de 3 x $ 600", and so on. The saving always shows in the total ("3 x $ 600: −$ 150").
 
+Taken while building, for Lucas to confirm:
+
+- With several running promotions over the same articles, every way of sharing them is weighed and the cheapest for the shopper wins; past 5000 ways (a cart no shopper puts together within the caps) each article goes whole to the oldest promotion. Today there is one promotion, so this never comes up.
+- A combo that would cost more than its articles, or the same, is never made, and the message never pushes toward one.
+- The checkout sends the total the shopper was shown. When the shop makes it another amount (a promotion ended at midnight, a price changed), the order is refused with "Algo cambió en tu carrito…" and the cart is read again, instead of charging what nobody saw. A tab opened before this deploy sends no total and is charged as before.
+- The saving shows as one line per promotion above the total ("Promo 3 x $ 600 −$ 150", "2 promos de 3 x $ 600 −$ 300") in the cart, the checkout, the order's page and the admin's order, and as "Ahorrás $ 150" in the confirmation. The message is lime, never red, with a gift icon.
+
 ## Scope
 
-- One pure function prices a cart against the running promotions: the cart's preview and `order.create` both call it, and the server's answer is what is charged.
-- An order keeps one row per promotion it applied: its name and rule as they were, how many combos and the amount taken off; `customer_order.totalAmount` is what is charged. Deleting or editing a promotion never changes a past order.
-- The cart panel, the checkout page and its confirmation, the order's page and the admin's order show the saving.
-- `order.create` reads the running promotions inside its transaction, held against an edit until the order is written, on the database's business day.
+- `src/lib/promotion/price-cart.ts` (`priceCart`): the one resolver the cart's preview and `order.create` both call; the server's answer is what is charged.
+- Table `order_promotion` (migration `0034`): `docs/project/data-model.md` § Orders.
+- `findRunningPromotions` (`src/server/services/promotion.ts`), read by `listCartProducts` (each cart card names its running promotions) and by `createOrder`, which holds them `FOR SHARE` after the articles and checks `expectedTotalAmount` (`createOrderSchema`, optional for older tabs).
+- `getOrderByToken` and `getOrder` answer the order's `promotions`.
+- `useCartLines` answers `discounts` and `nudges`; `molecules/store-cart-discounts`, `molecules/store-promotion-nudge`; the cart panel, the checkout and its confirmation, the order's page and the admin's order show them. Copy in `src/content/{es,en}/storefront.ts` (`cart.promotions`, `cart.confirm.saving`) and `admin.ts` (`orders.detail.promotion`).
+- E2E: `src/e2e/tests/store/promotions.e2e.ts`.
+
+## Deploy
+
+The migration only creates `order_promotion`. Switch the "3 x $ 600" promotion on once this is live: from then on the cart and the orders apply it.
 
 ## Acceptance criteria
 

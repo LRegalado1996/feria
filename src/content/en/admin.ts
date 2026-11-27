@@ -311,6 +311,8 @@ export const admin: Dictionary["admin"] = {
       note: "Customer's note",
       phone: "Phone",
       placed: "Placed {time} · {date}",
+      promotion: "Promo {rule}",
+      promotionMany: "{count} combos of {rule}",
       status: "Status",
       title: "Order {code}",
       total: "Total",

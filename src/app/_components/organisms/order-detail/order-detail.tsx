@@ -23,6 +23,7 @@ import {
 import { useNow } from "@/lib/hooks/ui";
 import { interpolate } from "@/lib/i18n/interpolate";
 import { localizePath } from "@/lib/i18n/paths";
+import { bundleLabel } from "@/lib/promotion/labels";
 import type { OrderStatus } from "@/lib/schemas/order";
 import { cn } from "@/lib/utils";
 import {
@@ -76,7 +77,7 @@ function DetailCard({
  * how to reach them, and who moved it when.
  */
 function OrderDetail({ from, id, renderedAt }: OrderDetailProps) {
-  const { admin, common, storefront } = useDictionary();
+  const { admin, common, promotions, storefront } = useDictionary();
   const copy = admin.orders;
   const locale = useLocale();
   const order = useOrder(id);
@@ -257,6 +258,56 @@ function OrderDetail({ from, id, renderedAt }: OrderDetailProps) {
                   </li>
                 ))}
               </ul>
+              {found.promotions.length > 0 ? (
+                // What its promotions took off, as it was charged (FER-091).
+                <ul className="border-t pt-2" data-testid="order-promotions">
+                  {found.promotions.map((promotion) => {
+                    const rule = bundleLabel(promotion, {
+                      currency: found.currencyCode,
+                      locale,
+                      template: promotions.bundle,
+                    });
+
+                    return (
+                      <li
+                        className="flex items-baseline gap-3 py-1 text-sm"
+                        // Each promotion once per order, its words fixed.
+                        key={`${promotion.name}|${String(promotion.bundleQuantity)}|${String(promotion.bundlePriceAmount)}`}
+                      >
+                        <span className="min-w-0 flex-1">
+                          {promotion.bundleCount > 1
+                            ? interpolate(copy.detail.promotionMany, {
+                                count: formatInteger(
+                                  promotion.bundleCount,
+                                  locale
+                                ),
+                                rule,
+                              })
+                            : interpolate(copy.detail.promotion, { rule })}
+                          {promotion.name ? (
+                            <span className="text-muted-foreground">
+                              {" · "}
+                              {promotion.name}
+                            </span>
+                          ) : null}
+                        </span>
+                        <span className="tabular-nums">
+                          {interpolate(
+                            storefront.cart.promotions.discountAmount,
+                            {
+                              amount: formatPrice(
+                                promotion.discountAmount,
+                                found.currencyCode,
+                                locale
+                              ),
+                            }
+                          )}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : null}
               <p
                 className="flex items-baseline justify-between gap-3 border-t pt-3 text-sm"
                 data-testid="order-total"

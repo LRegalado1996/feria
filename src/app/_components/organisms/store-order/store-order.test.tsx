@@ -42,6 +42,7 @@ function makeOrder(
       { quantity: 1, title: "Aros dorados", unitPriceAmount: 50_050 },
     ],
     note: null,
+    promotions: [],
     status: "received",
     totalAmount: 300_050,
     ...overrides,
@@ -89,6 +90,39 @@ function setup({
 }
 
 describe("StoreOrder", () => {
+  test("says what each of its promotions took off, as it was charged, before the total (FER-091)", () => {
+    setup({
+      order: makeOrder({
+        items: [{ quantity: 3, title: "Anillo", unitPriceAmount: 25_000 }],
+        promotions: [
+          {
+            bundleCount: 1,
+            bundlePriceAmount: 60_000,
+            bundleQuantity: 3,
+            discountAmount: 15_000,
+            name: "Armá tu combo",
+          },
+        ],
+        totalAmount: 60_000,
+      }),
+    });
+
+    expect(
+      screen
+        .getAllByTestId("store-cart-discount")
+        .map((row) => row.textContent?.replaceAll("\u00A0", " "))
+    ).toEqual(["Promo 3 for UYU 600−UYU 150"]);
+    expect(screen.getByTestId("store-order-total")).toHaveTextContent(
+      "TotalUYU 600"
+    );
+  });
+
+  test("an order priced with no promotion lists none", () => {
+    setup();
+
+    expect(screen.queryByTestId("store-cart-discounts")).toBeNull();
+  });
+
   test("says the order was received, with its code to say at the stall", () => {
     setup();
 

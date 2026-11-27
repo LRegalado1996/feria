@@ -184,6 +184,7 @@ describe("database client", () => {
         "homeSection",
         "metricRateLimit",
         "orderItem",
+        "orderPromotion",
         "orderStatusEvent",
         "page",
         "pageCoverBanner",

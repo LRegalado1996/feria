@@ -42,6 +42,7 @@ import {
   productTranslation,
   store,
 } from "@/server/db/schema";
+import { findRunningPromotions } from "@/server/services/promotion";
 
 /** The store a catalog read or write is about, already resolved and trusted. */
 interface StoreScope {
@@ -493,7 +494,10 @@ export type ProductCard = Awaited<ReturnType<typeof loadCards>>[number];
  * The cart's articles as the shop has them now (FER-026): the cards of the
  * ones still published in this store, in the order asked; an id of another
  * store, a draft or a deleted article is left out, which the cart shows as
- * gone. Prices are the shop's, never the cart's.
+ * gone. Prices are the shop's, never the cart's. Each card names the
+ * promotions running on `today` that hold it (FER-091), with their rule,
+ * address and name in `locale`, for the cart to price itself as an order
+ * will be.
  */
 export async function listCartProducts(
   db: DatabaseClient,
@@ -502,7 +506,13 @@ export async function listCartProducts(
     ids,
     locale,
     storeId,
-  }: StoreScope & { currencyCode: Currency; ids: number[]; locale: Locale }
+    today,
+  }: StoreScope & {
+    currencyCode: Currency;
+    ids: number[];
+    locale: Locale;
+    today: string;
+  }
 ) {
   const owned = await db
     .select({ id: product.id })
@@ -515,12 +525,34 @@ export async function listCartProducts(
       )
     );
   const ownIds = new Set(owned.map((row) => row.id));
-
-  return await loadCards(db, {
+  const cards = await loadCards(db, {
     currencyCode,
     ids: ids.filter((id) => ownIds.has(id)),
     locale,
   });
+  const promotions = await findRunningPromotions(db, {
+    locale,
+    productIds: cards.map((card) => card.id),
+    storeId,
+    today,
+  });
+
+  return cards.map((card) => ({
+    ...card,
+    promotions: promotions.flatMap(({ productIds, ...promotion }) =>
+      productIds.includes(card.id)
+        ? [
+            {
+              bundlePriceAmount: promotion.bundlePriceAmount,
+              bundleQuantity: promotion.bundleQuantity,
+              id: promotion.id,
+              name: promotion.name,
+              slug: promotion.slug,
+            },
+          ]
+        : []
+    ),
+  }));
 }
 
 /**

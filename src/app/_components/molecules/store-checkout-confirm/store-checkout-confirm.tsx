@@ -19,6 +19,8 @@ export interface StoreCheckoutConfirmProps {
   phone: string;
   /** Where focus goes once the dialog closes: the form's submit button. */
   returnFocus: RefObject<HTMLElement | null>;
+  /** What the promotions take off the order (FER-091); 0 without one. */
+  saving: number;
   /**
    * The order is on its way: "Confirmar pedido" says so and holds, and the
    * dialog stays until the page moves on or the order fails.
@@ -52,6 +54,7 @@ function StoreCheckoutConfirm({
   open,
   phone,
   returnFocus,
+  saving,
   sending,
   total,
   units,
@@ -62,6 +65,15 @@ function StoreCheckoutConfirm({
   const back = useRef<HTMLButtonElement>(null);
   const rows: { key: string; label: string; value: string }[] = [
     { key: "units", label: copy.units, value: formatInteger(units, locale) },
+    ...(total && saving > 0
+      ? [
+          {
+            key: "saving",
+            label: copy.saving,
+            value: formatPrice(saving, total.currency, locale),
+          },
+        ]
+      : []),
     ...(total
       ? [
           {
