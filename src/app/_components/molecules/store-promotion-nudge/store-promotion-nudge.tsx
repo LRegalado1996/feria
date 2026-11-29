@@ -57,7 +57,7 @@ function StorePromotionNudge({
 
         return (
           <p
-            className="flex items-start gap-2 bg-store-accent px-3 py-2.5 text-sm font-semibold text-store-contrast"
+            className="flex items-start gap-2 bg-store-accent px-3 py-2.5 text-sm font-semibold text-store-foreground"
             data-testid="store-promotion-nudge"
             key={promotion.id}
           >
