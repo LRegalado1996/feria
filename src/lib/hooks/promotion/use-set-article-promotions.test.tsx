@@ -5,6 +5,7 @@ import { orpc } from "@/lib/orpc/client";
 import { createOrpcErrorHandler, createOrpcHandler, server } from "@/test/msw";
 import { createQueryWrapper } from "@/test/setup-helpers";
 
+import type { ArticlePromotion } from "./use-article-promotions";
 import { promotionsKey } from "./use-promotions";
 import { useSetArticlePromotions } from "./use-set-article-promotions";
 
@@ -14,6 +15,24 @@ vi.mock("@/lib/orpc/client", async () => {
 });
 
 const INPUT = { productId: 9, promotionIds: [31] };
+
+/** One row of the article's list of promotions, as `forArticle` reads it. */
+function makeRow(overrides: Partial<ArticlePromotion> = {}): ArticlePromotion {
+  return {
+    bundlePriceAmount: 60_000,
+    bundleQuantity: 3,
+    endsOn: null,
+    id: 31,
+    included: false,
+    isActive: true,
+    kind: "bundle_price",
+    nameEn: null,
+    nameEs: "Combo",
+    startsOn: null,
+    state: "running",
+    ...overrides,
+  };
+}
 
 // Every promotion screen: the list, each editor and each article's list.
 const REREAD = [
@@ -45,7 +64,13 @@ function setup({ fails = false }: { fails?: boolean } = {}) {
       .getAll()
       .map((mutation) => mutation.meta);
 
-  return { invalidateQueries, metas, result, write };
+  return {
+    invalidateQueries,
+    metas,
+    queryClient: wrapper.queryClient,
+    result,
+    write,
+  };
 }
 
 describe("useSetArticlePromotions", () => {
@@ -59,6 +84,30 @@ describe("useSetArticlePromotions", () => {
 
     expect(write).toHaveBeenCalledExactlyOnceWith(INPUT);
     expect(invalidateQueries.mock.calls).toEqual(REREAD);
+  });
+
+  test("puts the saved set in the article's list before reading it again, so a re-read that fails keeps it", async () => {
+    const { queryClient, result } = setup();
+    const key = orpc.promotion.forArticle.queryKey({
+      input: { productId: 9 },
+    });
+    queryClient.setQueryData(key, {
+      currencyCode: "UYU",
+      promotions: [
+        makeRow({ id: 31, included: false }),
+        makeRow({ id: 8, included: true }),
+      ],
+    });
+
+    await result.current.mutateAsync(INPUT);
+
+    expect(queryClient.getQueryData(key)).toEqual({
+      currencyCode: "UYU",
+      promotions: [
+        makeRow({ id: 31, included: true }),
+        makeRow({ id: 8, included: false }),
+      ],
+    });
   });
 
   test("after a refusal reads them again too, and leaves the report to the screen", async () => {

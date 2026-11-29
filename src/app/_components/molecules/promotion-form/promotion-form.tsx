@@ -217,6 +217,8 @@ function PromotionForm({
     setFailed(false);
     setSaving(true);
     const stored = received.current;
+    // The fields as sent: the form is shut while the save travels.
+    const sent = form.getValues();
     let outcome: PromotionFormOutcome;
 
     try {
@@ -257,9 +259,12 @@ function PromotionForm({
     }
 
     // What was saved is no longer this admin's edit: the clean start is
-    // the promotion as last read (the save's own answer once it is back).
+    // what was sent, until the save's own read comes back and the effect
+    // above takes it. Never the promotion as last read: the read after the
+    // save has not landed yet, and if it fails, a later save would write
+    // the values from before this one back.
     if (outcome === "saved") {
-      form.reset(fieldsOf(received.current), { keepDirtyValues: false });
+      form.reset(sent, { keepDirtyValues: false });
     }
 
     setFailed(outcome === "failed");

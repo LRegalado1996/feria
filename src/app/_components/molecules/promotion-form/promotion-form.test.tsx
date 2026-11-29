@@ -445,6 +445,41 @@ describe("PromotionForm", () => {
     });
   });
 
+  test("after a save starts from what was saved, before the promotion is read again, so a second save sends it again", async () => {
+    const { field, onSave, save, user } = setup();
+    const sent = { ...UNCHANGED, nameEs: "Mío" };
+    let finish: (outcome: PromotionFormOutcome) => void = () => undefined;
+    onSave.mockImplementationOnce(
+      async () =>
+        await new Promise<PromotionFormOutcome>((resolve) => {
+          finish = resolve;
+        })
+    );
+
+    await user.clear(field("Name in Spanish"));
+    await user.type(field("Name in Spanish"), "Mío");
+    await save();
+    await waitFor(() => {
+      expect(onSave.mock.calls).toEqual([[sent]]);
+    });
+    act(() => {
+      finish("saved");
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId("promotion-form-submit")).toBeEnabled();
+    });
+
+    // No read came back: the form stays on what was saved, never on the
+    // promotion as it was before the save.
+    expect(field("Name in Spanish")).toHaveValue("Mío");
+
+    await save();
+
+    await waitFor(() => {
+      expect(onSave.mock.calls).toEqual([[sent], [sent]]);
+    });
+  });
+
   test("follows a newer read, keeping what this admin is typing", async () => {
     const { field, reread, user } = setup();
 
