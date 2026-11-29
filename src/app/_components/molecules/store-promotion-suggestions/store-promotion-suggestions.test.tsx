@@ -242,7 +242,15 @@ describe("StorePromotionSuggestions", () => {
       ],
       nudges: [
         { bundles: 1, promotion: makePromotion(8) },
-        { bundles: 1, promotion: makePromotion(9) },
+        // Another rule, so its row would read apart from 8's.
+        {
+          bundles: 1,
+          promotion: {
+            ...makePromotion(9),
+            bundlePriceAmount: 45_000,
+            bundleQuantity: 2,
+          },
+        },
       ],
     });
 
@@ -251,6 +259,13 @@ describe("StorePromotionSuggestions", () => {
         1
       );
     });
+    const [row] = screen.getAllByTestId("store-promotion-suggestions");
+    // The one row is promotion 8's, with its article.
+    expect(
+      within(row ?? document.body).getByRole("heading", { level: 3 })
+        .textContent
+    ).toBe(`Complete the 3 for UYU${NBSP}600 deal with one of these:`);
+    expect(row).toContainElement(screen.getByText("Artículo 21"));
     expect(screen.queryByText("Artículo 30")).toBeNull();
   });
 
