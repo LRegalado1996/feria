@@ -581,6 +581,99 @@ describe("promotion writes under two writers", () => {
     });
   });
 
+  test("two saves of an article's promotions at once leave the last set, never both merged", async () => {
+    const storeId = await theStoreId(db);
+    const tag = uniqueTag();
+    const rings = await addCategory(storeId, `Anillos ${tag}`);
+    const ring = await addArticle(storeId, rings.id, `Anillo ${tag}`);
+    const combo = await addPromotion(storeId, `Combo ${tag}`);
+    const other = await addPromotion(storeId, `Otra ${tag}`);
+    const held = deferred();
+    const locked = deferred<number>();
+    const first = db.transaction(async (tx) => {
+      const saved = await setArticlePromotions(tx, {
+        productId: ring.id,
+        promotionIds: [combo.id],
+        storeId,
+      });
+      locked.resolve(await backendPid(tx));
+      await held.promise;
+
+      return saved;
+    });
+    releaseOnTeardown(
+      () => {
+        held.resolve(undefined);
+      },
+      async () => await first
+    );
+    const holder = await readyOrFailed(locked.promise, first);
+    const waiting = deferred<number>();
+    const second = db.transaction(async (tx) => {
+      waiting.resolve(await backendPid(tx));
+
+      return await setArticlePromotions(tx, {
+        productId: ring.id,
+        promotionIds: [other.id],
+        storeId,
+      });
+    });
+
+    try {
+      // The second save waits on the article until the first ends, then
+      // reads what it wrote. Without that hold, neither would see the
+      // other's row: each would delete nothing, and the article would end
+      // in both promotions.
+      await waitUntilBlockedBy(db, await waiting.promise, holder);
+    } finally {
+      held.resolve(undefined);
+    }
+
+    await Promise.all([first, second]);
+
+    expect(
+      (
+        await listArticlePromotions(db, {
+          productId: ring.id,
+          storeId,
+          today: TODAY,
+        })
+      ).promotions.flatMap((row) => (row.included ? [row.id] : []))
+    ).toEqual([other.id]);
+  });
+
+  test("control: two saves of an article's promotions one after the other leave the last set", async () => {
+    const storeId = await theStoreId(db);
+    const tag = uniqueTag();
+    const rings = await addCategory(storeId, `Anillos ${tag}`);
+    const ring = await addArticle(storeId, rings.id, `Anillo ${tag}`);
+    const combo = await addPromotion(storeId, `Combo ${tag}`);
+    const other = await addPromotion(storeId, `Otra ${tag}`);
+
+    const save = async (promotionIds: number[]) =>
+      await db.transaction(
+        async (tx) =>
+          await setArticlePromotions(tx, {
+            productId: ring.id,
+            promotionIds,
+            storeId,
+          })
+      );
+
+    await save([combo.id]);
+    await save([other.id]);
+
+    expect(
+      (
+        await listArticlePromotions(db, {
+          productId: ring.id,
+          storeId,
+          today: TODAY,
+        })
+      ).promotions.flatMap((row) => (row.included ? [row.id] : []))
+    ).toEqual([other.id]);
+  });
+
   test("control: an article added before the delete holds the row is deleted with the promotion", async () => {
     const storeId = await theStoreId(db);
     const tag = uniqueTag();

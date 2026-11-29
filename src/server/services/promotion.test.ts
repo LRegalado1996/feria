@@ -1150,7 +1150,7 @@ describe("setArticlePromotions", () => {
       })
     ).resolves.toEqual({ productId: 9, promotionIds: [6, 8] });
 
-    expect(locks()).toEqual([["key share"], ["key share"]]);
+    expect(locks()).toEqual([["key share"], ["no key update"]]);
     expect(renderQuery(db.$["select.where"].mock.calls[0]?.[0])).toEqual({
       params: [STORE_ID, 8, 6],
       sql: HELD_SQL,
@@ -1168,7 +1168,7 @@ describe("setArticlePromotions", () => {
   });
 
   test("no promotion named takes the article out of all of them, and adds none", async () => {
-    const { db } = setup({ reads: { [ARTICLE_SQL]: [{ id: 9 }] } });
+    const { db, locks } = setup({ reads: { [ARTICLE_SQL]: [{ id: 9 }] } });
 
     await expect(
       setArticlePromotions(db as never, {
@@ -1177,6 +1177,7 @@ describe("setArticlePromotions", () => {
         storeId: STORE_ID,
       })
     ).resolves.toEqual({ productId: 9, promotionIds: [] });
+    expect(locks()).toEqual([["no key update"]]);
     expect(renderQuery(db.$["delete.where"].mock.calls[0]?.[0])).toEqual({
       params: [9],
       sql: '"promotion_product"."productId" = $1',

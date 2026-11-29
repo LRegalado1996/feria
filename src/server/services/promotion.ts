@@ -843,7 +843,11 @@ export async function listArticlePromotions(
  * the ones named are added, every other promotion of the store lets it go.
  * The promotions are held first, in id order, then the article, as
  * `addPromotionProducts` holds them; a promotion or an article that is not
- * the store's is NOT_FOUND, and nothing changes.
+ * the store's is NOT_FOUND, and nothing changes. The article is held
+ * `FOR NO KEY UPDATE`, which two of these take only one at a time: the
+ * second reads what the first wrote, so two tabs saving two sets leave the
+ * last one, never both merged. Pairing writers hold it `FOR KEY SHARE`,
+ * which that lock lets through.
  */
 export async function setArticlePromotions(
   tx: DatabaseClient,
@@ -876,7 +880,7 @@ export async function setArticlePromotions(
     .select({ id: product.id })
     .from(product)
     .where(and(eq(product.id, productId), eq(product.storeId, storeId)))
-    .for("key share");
+    .for("no key update");
 
   if (!article) {
     throw new ORPCError("NOT_FOUND", { message: "Article not found" });
