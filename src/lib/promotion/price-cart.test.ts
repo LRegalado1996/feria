@@ -401,6 +401,31 @@ describe("priceCart: several promotions", () => {
     ).toEqual([{ bundles: 19, discountAmount: 244_000, promotionId: 8 }]);
   });
 
+  test.each([
+    ["in one order", [line(1), line(2)]],
+    ["in the other", [line(2), line(1)]],
+  ])(
+    "names every promotion one more article would complete, %s of the cart",
+    (_order, cart) => {
+      // One more of 1 completes "2 x 300", which only 1 is in; one more of 2
+      // completes "3 x 600". Both are said, whichever comes first.
+      expect(
+        priceCart(cart, [
+          makeRule({ id: 5, productIds: [1, 2] }),
+          makeRule({
+            bundlePriceAmount: 30_000,
+            bundleQuantity: 2,
+            id: 7,
+            productIds: [1],
+          }),
+        ]).nudges
+      ).toEqual([
+        { bundles: 1, promotionId: 5 },
+        { bundles: 1, promotionId: 7 },
+      ]);
+    }
+  );
+
   test("a promotion's articles outside the cart never change the price", () => {
     const cart = [line(4, 2), line(5)];
     const price = priceCart(cart, [makeRule({ productIds: [4, 5] })]);

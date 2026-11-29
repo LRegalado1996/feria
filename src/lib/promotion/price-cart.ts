@@ -431,34 +431,48 @@ function bestApplied(
   });
 }
 
-/** The dearest of `rule`'s articles in `lines`, the first of equal ones. */
-function dearestOf(
-  rule: BundleRule,
-  lines: readonly PricedLine[]
-): PricedLine | null {
-  let dearest: PricedLine | null = null;
+/**
+ * The lines one more of which is priced for the message: for each set of
+ * promotions an article of the cart is in, the dearest such article (the
+ * first of equal ones). One more of a cheaper article of the same set never
+ * makes a combo the dearer one would not; an article of another set may
+ * complete another promotion, so every set is tried, whatever the order of
+ * the cart.
+ */
+function nudgeCandidates(
+  lines: readonly PricedLine[],
+  rules: readonly BundleRule[]
+): PricedLine[] {
+  const dearest = new Map<string, PricedLine>();
 
   for (const line of lines) {
+    const key = rules
+      .flatMap((rule) =>
+        rule.productIds.includes(line.productId) ? [rule.id] : []
+      )
+      .join(",");
+    const current = dearest.get(key);
+
     if (
-      rule.productIds.includes(line.productId) &&
-      (dearest === null || line.unitPriceAmount > dearest.unitPriceAmount)
+      key !== "" &&
+      (current === undefined || line.unitPriceAmount > current.unitPriceAmount)
     ) {
-      dearest = line;
+      dearest.set(key, line);
     }
   }
 
-  return dearest;
+  return [...dearest.values()];
 }
 
 /**
  * The promotions one more article would give another combo of (FER-091's
- * message), as the best price would then apply them. For each promotion the
- * cart holds an article of, one more of its dearest such article is priced;
- * when that saves more than the cart does now, every promotion that then
- * makes more combos is a nudge, with how many it would make. So an article
- * two promotions hold points at the one that would really take it, never
- * at the one that happens to hold the units today, and a combo that would
- * cost its articles' price or more is never pushed.
+ * message), as the best price would then apply them. One more of each
+ * candidate (`nudgeCandidates`) is priced; when that saves more than the
+ * cart does now, every promotion that then makes more combos is a nudge,
+ * with how many it would make. So an article two promotions hold points at
+ * the one that would really take it, never at the one that happens to hold
+ * the units today, and a combo that would cost its articles' price or more
+ * is never pushed.
  */
 function nudgesFor(
   lines: readonly PricedLine[],
@@ -471,28 +485,21 @@ function nudgesFor(
   );
   const nudges = new Map<number, number>();
 
-  for (const rule of rules) {
-    const dearest = dearestOf(rule, lines);
+  for (const candidate of nudgeCandidates(lines, rules)) {
+    const more = bestApplied(
+      lines.map((line) =>
+        line === candidate ? { ...line, quantity: line.quantity + 1 } : line
+      ),
+      rules
+    );
 
-    if (dearest !== null) {
-      const more = bestApplied(
-        lines.map((line) =>
-          line === dearest ? { ...line, quantity: line.quantity + 1 } : line
-        ),
-        rules
-      );
-
-      if (savedBy(more) > saved) {
-        for (const promotion of more) {
-          if (promotion.bundles > (before.get(promotion.promotionId) ?? 0)) {
-            nudges.set(
-              promotion.promotionId,
-              Math.max(
-                promotion.bundles,
-                nudges.get(promotion.promotionId) ?? 0
-              )
-            );
-          }
+    if (savedBy(more) > saved) {
+      for (const promotion of more) {
+        if (promotion.bundles > (before.get(promotion.promotionId) ?? 0)) {
+          nudges.set(
+            promotion.promotionId,
+            Math.max(promotion.bundles, nudges.get(promotion.promotionId) ?? 0)
+          );
         }
       }
     }
