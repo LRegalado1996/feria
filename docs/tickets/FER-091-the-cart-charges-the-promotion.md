@@ -19,7 +19,7 @@ A shopper who takes three articles of the "3 x $ 600" pays $ 600, sees what they
 
 Taken while building, for Lucas to confirm:
 
-- With several running promotions over the same articles, every way of sharing them is weighed and the cheapest for the shopper wins; past 5000 ways (a cart no shopper puts together within the caps) each article goes whole to the oldest promotion. Today there is one promotion, so this never comes up.
+- With several running promotions over the same articles, every way of sharing them is weighed and the cheapest for the shopper wins. Past 5000 ways (reachable within the caps, a review found on 2026-11-29: four prices of ten units each in two promotions), a promotion another one beats for the cart is left out first (the same quantity, at its price or less, holding every article of the cart it holds), which never changes the price; if that is still too many, each kind of article goes whole to one promotion, the one cheapest per article or the oldest, whichever saves the shopper more. Only then can a cart pay more than the very best, and only with promotions that overlap and differ in quantity. Today there is one promotion, so this never comes up.
 - A combo that would cost more than its articles, or the same, is never made, and the message never pushes toward one.
 - The message is decided by pricing the cart with one more article: for each promotion, one more of its dearest article in the cart. It names the promotion that would then make another combo, so an article in two promotions points at the one that would really charge it (found trying it in the browser on 2026-11-27: two earrings in "3 x $ 1.000" and "3 x $ 600" were pushed toward the dearer one).
 - The checkout sends the total the shopper was shown. When the shop makes it another amount (a promotion ended at midnight, a price changed), the order is refused with "Algo cambió en tu carrito…" and the cart is read again, instead of charging what nobody saw. A tab opened before this deploy sends no total and is charged as before.
@@ -29,7 +29,7 @@ Taken while building, for Lucas to confirm:
 
 - `src/lib/promotion/price-cart.ts` (`priceCart`): the one resolver the cart's preview and `order.create` both call; the server's answer is what is charged.
 - Table `order_promotion` (migration `0034`): `docs/project/data-model.md` § Orders.
-- `findRunningPromotions` (`src/server/services/promotion.ts`), read by `listCartProducts` (each cart card names its running promotions) and by `createOrder`, which holds them `FOR SHARE` after the articles and checks `expectedTotalAmount` (`createOrderSchema`, optional for older tabs).
+- `findRunningPromotions` (`src/server/services/promotion.ts`), read by `listCartProducts` (each cart card names its running promotions) and by `createOrder`, which holds them `FOR SHARE` after the articles, reads again which of the cart's articles each holds once they are held (an edit that committed while the order waited never pairs the old articles with the new rule) and checks `expectedTotalAmount` (`createOrderSchema`, optional for older tabs).
 - `getOrderByToken` and `getOrder` answer the order's `promotions`.
 - `useCartLines` answers `discounts` and `nudges`; `molecules/store-cart-discounts`, `molecules/store-promotion-nudge`; the cart panel, the checkout and its confirmation, the order's page and the admin's order show them. Copy in `src/content/{es,en}/storefront.ts` (`cart.promotions`, `cart.confirm.saving`) and `admin.ts` (`orders.detail.promotion`).
 - E2E: `src/e2e/tests/store/promotions.e2e.ts`.
