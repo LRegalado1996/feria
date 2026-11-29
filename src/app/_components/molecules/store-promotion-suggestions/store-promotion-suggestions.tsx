@@ -167,7 +167,12 @@ function StorePromotionSuggestions({
       })}
       <output
         aria-live="polite"
-        className={cn("block text-sm outline-none", status.text && "mt-2")}
+        // Focus lands here after an add: a keyboard sees where, as on the
+        // checkout's title.
+        className={cn(
+          "block text-sm focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-store-foreground",
+          status.text && "mt-2"
+        )}
         data-testid="store-promotion-suggestions-status"
         ref={said}
         tabIndex={-1}

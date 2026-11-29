@@ -71,18 +71,25 @@ function setup({
   );
   server.use(createOrpcHandler("catalog.cartSuggestions", cartSuggestions));
   const user = userEvent.setup();
-  renderWithI18n(
+  const view = (shown: { cartIds: number[]; nudges: CartNudge[] }) => (
     <StorePromotionSuggestions
-      cartIds={cart.map((item) => item.productId)}
+      cartIds={shown.cartIds}
       className="custom"
       currency="UYU"
-      nudges={nudges}
-    />,
+      nudges={shown.nudges}
+    />
+  );
+  const { rerender } = renderWithI18n(
+    view({ cartIds: cart.map((item) => item.productId), nudges }),
     { locale, wrapper: createQueryWrapper() }
   );
 
   return {
     cartSuggestions,
+    /** Shows the component for another cart, as the panel would. */
+    reread: (shown: { cartIds: number[]; nudges: CartNudge[] }) => {
+      rerender(view(shown));
+    },
     /** The rows' articles, by name, once they arrive. */
     names: async () => {
       await screen.findAllByTestId("store-promotion-suggestion");
@@ -171,7 +178,7 @@ describe("StorePromotionSuggestions", () => {
   });
 
   test("adds one unit at the price shown, says so, and keeps focus there as the row leaves", async () => {
-    const { said, stored, user } = setup();
+    const { reread, said, stored, user } = setup();
 
     await user.click(
       await screen.findByRole("button", { name: "Add: Artículo 21" })
@@ -182,9 +189,20 @@ describe("StorePromotionSuggestions", () => {
       { productId: 21, quantity: 1, seenPriceAmount: 25_000 },
     ]);
     expect(said()).toBe("You added Artículo 21 to your cart.");
-    expect(
-      screen.getByTestId("store-promotion-suggestions-status")
-    ).toHaveFocus();
+    const status = screen.getByTestId("store-promotion-suggestions-status");
+    expect(status).toHaveFocus();
+    // Focus that lands here shows where it is.
+    expect(status).toHaveClass(
+      "focus-visible:outline-3",
+      "focus-visible:outline-store-foreground"
+    );
+
+    // The combo is complete: the cart is short of nothing, and the row goes.
+    reread({ cartIds: [4, 21], nudges: [] });
+
+    expect(screen.queryByTestId("store-promotion-suggestions")).toBeNull();
+    expect(status).toHaveFocus();
+    expect(said()).toBe("You added Artículo 21 to your cart.");
   });
 
   test("says why adding could not happen, and leaves focus on the button", async () => {
