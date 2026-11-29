@@ -928,7 +928,8 @@ function runsOn(today: string) {
  * rule, its address, its name in `locale` (Spanish when it has none) and
  * which of those articles it holds, in id order. With `lock`, each is held
  * `FOR SHARE` until the caller's transaction ends, so an order is priced
- * by rules no edit changes before it is written.
+ * by rules no edit changes before it is written, and which articles each
+ * holds is read again once they are held.
  */
 export async function findRunningPromotions(
   db: DatabaseClient,
@@ -982,16 +983,45 @@ export async function findRunningPromotions(
     .where(and(inArray(promotion.id, ids), runsOn(today)))
     .orderBy(asc(promotion.id));
   const rows = lock ? await query.for("share") : await query;
+  // Under the lock, which of the articles each holds is read again: read
+  // only before it, an edit committing between the two reads would pair
+  // the articles it took out with the rule it saved. The rules cannot
+  // change now until the order is written; an article added or taken out
+  // meanwhile counts as this read finds it.
+  const held =
+    lock && rows.length > 0
+      ? await db
+          .select({
+            productId: promotionProduct.productId,
+            promotionId: promotionProduct.promotionId,
+          })
+          .from(promotionProduct)
+          .where(
+            and(
+              inArray(
+                promotionProduct.promotionId,
+                rows.map((row) => row.id)
+              ),
+              inArray(promotionProduct.productId, productIds)
+            )
+          )
+      : members;
   const textOf = await readTexts(
     db,
     rows.map((row) => row.id)
   );
 
-  return rows.flatMap((row) =>
+  return rows.flatMap((row) => {
+    const articles = held
+      .filter((member) => member.promotionId === row.id)
+      .map((member) => member.productId);
+
     // Only the combo kind runs today; another would be priced its own way.
-    row.kind === "bundle_price" &&
-    row.bundleQuantity !== null &&
-    row.bundlePriceAmount !== null
+    // One that holds none of the articles any more prices nothing.
+    return row.kind === "bundle_price" &&
+      row.bundleQuantity !== null &&
+      row.bundlePriceAmount !== null &&
+      articles.length > 0
       ? [
           {
             bundlePriceAmount: row.bundlePriceAmount,
@@ -1002,14 +1032,12 @@ export async function findRunningPromotions(
               textOf(row.id, locale) ??
               textOf(row.id, "es") ?? { name: "" }
             ).name,
-            productIds: members
-              .filter((member) => member.promotionId === row.id)
-              .map((member) => member.productId),
+            productIds: articles,
             slug: row.slug,
           },
         ]
-      : []
-  );
+      : [];
+  });
 }
 
 export type RunningPromotion = Awaited<
