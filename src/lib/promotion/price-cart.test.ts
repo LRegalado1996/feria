@@ -249,9 +249,10 @@ describe("priceCart: several promotions", () => {
     ]);
   });
 
-  test("past the search's cap, each article goes whole to the first promotion it could join", () => {
+  test("past the search's cap, of two promotions alike the older one takes the articles", () => {
     // Four prices in both promotions, ten units each: 11^4 shares, past
-    // the cap, so all go to the promotion of the lower id.
+    // the cap. The newer is alike (same quantity, price and articles), so
+    // it is left out and the older takes them all.
     const lines = [
       line(1, 10, 25_000),
       line(2, 10, 26_000),
@@ -273,7 +274,7 @@ describe("priceCart: several promotions", () => {
     ]);
   });
 
-  test("one heap of the same article in three promotions past the cap goes whole to the lowest id", () => {
+  test("one heap of the same article in three promotions alike, past the cap, goes whole to the oldest", () => {
     // 200 units of one price that three promotions hold: C(202, 2) shares.
     const lines = Array.from({ length: 20 }, (_, index) => line(index + 1, 10));
     const all = lines.map((each) => each.productId);
@@ -290,6 +291,129 @@ describe("priceCart: several promotions", () => {
       subtotalAmount: 5_000_000,
       totalAmount: 4_010_000,
     });
+  });
+
+  // Four prices, ten units each, in two promotions: 11^4 shares, past the
+  // search's cap (found in review, 2026-11-29).
+  const fourPrices = [
+    line(1, 10, 25_000),
+    line(2, 10, 26_000),
+    line(3, 10, 27_000),
+    line(4, 10, 28_000),
+  ];
+
+  test("past the search's cap, an older promotion that charges more for the same articles never takes them", () => {
+    // "3 x 700" (older) loses to "3 x 600" over the same articles: it is
+    // left out, and the cheaper takes 39 of the 40 units in 13 combos, for
+    // 1 035 000 minus 13 x 60 000, as the search would have found.
+    expect(11 ** 4).toBeGreaterThan(PRICING_SEARCH_MAX);
+    expect(
+      priceCart(fourPrices, [
+        makeRule({
+          bundlePriceAmount: 70_000,
+          id: 8,
+          productIds: [1, 2, 3, 4],
+        }),
+        makeRule({ id: 9, productIds: [1, 2, 3, 4] }),
+      ])
+    ).toEqual({
+      applied: [{ bundles: 13, discountAmount: 255_000, promotionId: 9 }],
+      // One more makes 41 units: still 13 combos.
+      nudges: [],
+      subtotalAmount: 1_060_000,
+      totalAmount: 805_000,
+    });
+  });
+
+  test("past the search's cap, a promotion another beats is left out, and the rest are shared as the search would", () => {
+    // 14 units in "3 x 700", "3 x 600" and "2 x 400": 21 x 21 x 15 shares,
+    // past the cap. "3 x 700" loses to "3 x 600" on every article and
+    // goes; the other two leave 6 x 6 x 5 shares, all weighed: twelve in
+    // "3 x 600" and the two cheapest in "2 x 400" use every unit, which
+    // giving them all to either promotion never does.
+    const lines = [line(1, 5, 27_000), line(2, 5, 26_000), line(3, 4, 25_000)];
+
+    expect(21 * 21 * 15).toBeGreaterThan(PRICING_SEARCH_MAX);
+    expect(
+      priceCart(lines, [
+        makeRule({ bundlePriceAmount: 70_000, id: 7, productIds: [1, 2, 3] }),
+        makeRule({ id: 8, productIds: [1, 2, 3] }),
+        makeRule({
+          bundlePriceAmount: 40_000,
+          bundleQuantity: 2,
+          id: 9,
+          productIds: [1, 2, 3],
+        }),
+      ])
+    ).toEqual({
+      applied: [
+        { bundles: 4, discountAmount: 75_000, promotionId: 8 },
+        { bundles: 1, discountAmount: 10_000, promotionId: 9 },
+      ],
+      nudges: [{ bundles: 5, promotionId: 8 }],
+      subtotalAmount: 365_000,
+      totalAmount: 280_000,
+    });
+  });
+
+  test("past the search's cap, the articles go whole to the promotion cheapest per article when it saves more", () => {
+    // "2 x 450" (older, 225 each) or "3 x 600" (200 each): all in "3 x 600"
+    // save 255 000; all in "2 x 450", 20 pairs, 160 000.
+    expect(
+      priceCart(fourPrices, [
+        makeRule({
+          bundlePriceAmount: 45_000,
+          bundleQuantity: 2,
+          id: 8,
+          productIds: [1, 2, 3, 4],
+        }),
+        makeRule({ id: 9, productIds: [1, 2, 3, 4] }),
+      ]).applied
+    ).toEqual([{ bundles: 13, discountAmount: 255_000, promotionId: 9 }]);
+  });
+
+  test("past the search's cap, the articles go whole to the oldest promotion when it saves more", () => {
+    // 38 units: "3 x 595" (newer, 198,33 each) makes 12 combos and leaves
+    // the two cheapest out, saving 240 000; "2 x 400" (older, 200 each)
+    // pairs all 38 and saves 244 000.
+    const lines = [
+      line(1, 10, 25_000),
+      line(2, 10, 26_000),
+      line(3, 10, 27_000),
+      line(4, 8, 28_000),
+    ];
+
+    expect(11 * 11 * 11 * 9).toBeGreaterThan(PRICING_SEARCH_MAX);
+    expect(
+      priceCart(lines, [
+        makeRule({
+          bundlePriceAmount: 40_000,
+          bundleQuantity: 2,
+          id: 8,
+          productIds: [1, 2, 3, 4],
+        }),
+        makeRule({
+          bundlePriceAmount: 59_500,
+          id: 9,
+          productIds: [1, 2, 3, 4],
+        }),
+      ]).applied
+    ).toEqual([{ bundles: 19, discountAmount: 244_000, promotionId: 8 }]);
+  });
+
+  test("a promotion's articles outside the cart never change the price", () => {
+    const cart = [line(4, 2), line(5)];
+    const price = priceCart(cart, [makeRule({ productIds: [4, 5] })]);
+
+    expect(price).toEqual({
+      applied: [{ bundles: 1, discountAmount: 15_000, promotionId: 8 }],
+      nudges: [],
+      subtotalAmount: 75_000,
+      totalAmount: 60_000,
+    });
+    expect(priceCart(cart, [makeRule({ productIds: [4, 5, 6] })])).toEqual(
+      price
+    );
   });
 
   test("the same cart prices the same whatever order the promotions come in", () => {

@@ -49,8 +49,10 @@ export interface CartPrice {
 
 /**
  * How many ways of sharing the units several promotions could each take
- * are weighed before giving up on the best one: far past any cart the caps
- * allow in practice (`ORDER_ITEMS_MAX`, `ORDER_QUANTITY_MAX`).
+ * are weighed, at most, to find the best one. Past it, the promotions
+ * another one beats for the cart are left out first (`withoutBeaten`),
+ * which never changes the price; when that is not enough, each kind of
+ * article goes whole to one promotion (`bestShares`).
  */
 export const PRICING_SEARCH_MAX = 5000;
 
@@ -131,6 +133,21 @@ function pricesByRule(
   return prices;
 }
 
+/** What the shopper saves when the rules take `shares` of the groups. */
+function savingOf(
+  rules: readonly BundleRule[],
+  groups: readonly UnitGroup[],
+  shares: readonly (readonly number[])[]
+): number {
+  const prices = pricesByRule(rules, groups, shares);
+
+  return rules.reduce(
+    (sum, rule, position) =>
+      sum + ruleOutcome(rule, prices[position] ?? []).discountAmount,
+    0
+  );
+}
+
 /** Every way to share `count` units among `ways` promotions. */
 function splits(count: number, ways: number): number[][] {
   if (ways === 1) {
@@ -164,27 +181,88 @@ function splitCount(count: number, ways: number, cap: number): number {
   return total;
 }
 
-/**
- * The share of every group's units among the promotions it could join that
- * saves the shopper most (Lucas, 2026-11-26: an article in two promotions
- * takes the best one). Every share is weighed while there are at most
- * `PRICING_SEARCH_MAX`; past that, each group goes whole to the first
- * promotion it could join, by id: a cart no shopper puts together.
- */
-function bestShares(
-  rules: readonly BundleRule[],
-  groups: readonly UnitGroup[]
-): number[][] {
+/** How many shares of `groups` the search would weigh, capped. */
+function shareCount(groups: readonly UnitGroup[]): number {
   let ways = 1;
 
   for (const group of groups) {
     ways *= splitCount(group.count, group.eligible.length, PRICING_SEARCH_MAX);
 
     if (ways > PRICING_SEARCH_MAX) {
-      return groups.map((group) =>
-        group.eligible.map((_, position) => (position === 0 ? group.count : 0))
-      );
+      return PRICING_SEARCH_MAX + 1;
     }
+  }
+
+  return ways;
+}
+
+/** Whether one article costs less in `rule` than in `other` (price over quantity). */
+function cheaperPerArticle(rule: BundleRule, other: BundleRule): boolean {
+  return (
+    rule.bundlePriceAmount * other.bundleQuantity <
+    other.bundlePriceAmount * rule.bundleQuantity
+  );
+}
+
+/**
+ * Where in `group.eligible` the promotion that leaves each article cheapest
+ * is (its price over its quantity, as FER-092's mark reads it), the oldest
+ * on a tie.
+ */
+function cheapestPosition(
+  rules: readonly BundleRule[],
+  group: UnitGroup
+): number {
+  let best = 0;
+
+  for (const [position, index] of group.eligible.entries()) {
+    const rule = rules[index];
+    const current = rules[group.eligible[best] ?? index];
+
+    if (rule && current && cheaperPerArticle(rule, current)) {
+      best = position;
+    }
+  }
+
+  return best;
+}
+
+/** Every group's units whole to the promotion `pick` names in its `eligible`. */
+function wholeShares(
+  groups: readonly UnitGroup[],
+  pick: (group: UnitGroup) => number
+): number[][] {
+  return groups.map((group) => {
+    const chosen = pick(group);
+
+    return group.eligible.map((_, position) =>
+      position === chosen ? group.count : 0
+    );
+  });
+}
+
+/**
+ * The share of every group's units among the promotions it could join that
+ * saves the shopper most (Lucas, 2026-11-26: an article in two promotions
+ * takes the best one). Every share is weighed while there are at most
+ * `PRICING_SEARCH_MAX`. Past that, each group goes whole to one promotion,
+ * to the one cheapest per article or to the oldest, whichever saves more
+ * (the oldest on a tie): a cart that big in promotions that overlap and
+ * differ in quantity may then pay more than the very best.
+ */
+function bestShares(
+  rules: readonly BundleRule[],
+  groups: readonly UnitGroup[]
+): number[][] {
+  if (shareCount(groups) > PRICING_SEARCH_MAX) {
+    const cheapest = wholeShares(groups, (group) =>
+      cheapestPosition(rules, group)
+    );
+    const oldest = wholeShares(groups, () => 0);
+
+    return savingOf(rules, groups, cheapest) > savingOf(rules, groups, oldest)
+      ? cheapest
+      : oldest;
   }
 
   const options = groups.map((group) =>
@@ -196,12 +274,7 @@ function bestShares(
 
   const visit = (index: number) => {
     if (index === groups.length) {
-      const prices = pricesByRule(rules, groups, chosen);
-      const discount = rules.reduce(
-        (sum, rule, position) =>
-          sum + ruleOutcome(rule, prices[position] ?? []).discountAmount,
-        0
-      );
+      const discount = savingOf(rules, groups, chosen);
 
       // The first of equal savings stays: the same cart always prices the
       // same way.
@@ -229,27 +302,15 @@ function savedBy(applied: readonly AppliedPromotion[]): number {
   return applied.reduce((sum, promotion) => sum + promotion.discountAmount, 0);
 }
 
-/**
- * The best price of `lines` under `rules`: what each promotion applied, by
- * id. Each promotion makes combos of its quantity from the dearest of its
- * articles in the cart, mixed as they come, the same article repeated too,
- * while a combo costs less than its units; whatever is left over pays its
- * own price. An article several promotions hold goes where it saves most.
- */
-function bestApplied(
+/** The cart's units the rules hold, by price and by the rules each could join. */
+function unitGroupsOf(
   lines: readonly PricedLine[],
   rules: readonly BundleRule[]
-): AppliedPromotion[] {
-  const held = rules.filter((rule) =>
-    lines.some((line) => rule.productIds.includes(line.productId))
-  );
-  // By id, so a cart past the search's cap always prices the same way.
-  // oxlint-disable-next-line unicorn/no-array-sort -- a fresh array of our own; `toSorted` is missing from the Safari of the older iPhones shoppers carry (3 here)
-  const usable = held.sort((a, b) => a.id - b.id);
+): UnitGroup[] {
   const groups = new Map<string, UnitGroup>();
 
   for (const line of lines) {
-    const eligible = usable.flatMap((rule, index) =>
+    const eligible = rules.flatMap((rule, index) =>
       rule.productIds.includes(line.productId) ? [index] : []
     );
 
@@ -269,7 +330,86 @@ function bestApplied(
     }
   }
 
-  const unitGroups = [...groups.values()];
+  return [...groups.values()];
+}
+
+/** A rule, with the articles of the cart it holds. */
+interface HeldRule {
+  held: ReadonlySet<number>;
+  rule: BundleRule;
+}
+
+/**
+ * Whether `other` beats `entry` for the cart: the same quantity, at its
+ * price or less, holding every article of the cart `entry` holds. Two alike
+ * (the same quantity, price and articles) beat each other: the older stays.
+ */
+function beats(other: HeldRule, entry: HeldRule): boolean {
+  if (
+    other === entry ||
+    other.rule.bundleQuantity !== entry.rule.bundleQuantity ||
+    other.rule.bundlePriceAmount > entry.rule.bundlePriceAmount ||
+    ![...entry.held].every((productId) => other.held.has(productId))
+  ) {
+    return false;
+  }
+
+  const alike =
+    other.rule.bundlePriceAmount === entry.rule.bundlePriceAmount &&
+    other.held.size === entry.held.size;
+
+  return !alike || other.rule.id < entry.rule.id;
+}
+
+/**
+ * `rules` less those another one beats for the cart (`beats`). The units a
+ * beaten rule would take make the same combos in the rule that beats it,
+ * each as cheap or cheaper, so the best price never needs it, and the
+ * search weighs fewer shares. Only the cart's articles count: what a rule
+ * holds outside the cart never changes its price.
+ */
+function withoutBeaten(
+  rules: readonly BundleRule[],
+  lines: readonly PricedLine[]
+): BundleRule[] {
+  const entries = rules.map((rule) => ({
+    held: new Set(
+      lines.flatMap((line) =>
+        rule.productIds.includes(line.productId) ? [line.productId] : []
+      )
+    ),
+    rule,
+  }));
+
+  return entries
+    .filter((entry) => !entries.some((other) => beats(other, entry)))
+    .map((entry) => entry.rule);
+}
+
+/**
+ * The best price of `lines` under `rules`: what each promotion applied, by
+ * id. Each promotion makes combos of its quantity from the dearest of its
+ * articles in the cart, mixed as they come, the same article repeated too,
+ * while a combo costs less than its units; whatever is left over pays its
+ * own price. An article several promotions hold goes where it saves most.
+ */
+function bestApplied(
+  lines: readonly PricedLine[],
+  rules: readonly BundleRule[]
+): AppliedPromotion[] {
+  const held = rules.filter((rule) =>
+    lines.some((line) => rule.productIds.includes(line.productId))
+  );
+  // By id, so a cart past the search's cap always prices the same way.
+  // oxlint-disable-next-line unicorn/no-array-sort -- a fresh array of our own; `toSorted` is missing from the Safari of the older iPhones shoppers carry (3 here)
+  const sorted = held.sort((a, b) => a.id - b.id);
+  // Too many shares to weigh them all: the promotions another one beats go
+  // first, which never changes the price.
+  const usable =
+    shareCount(unitGroupsOf(lines, sorted)) > PRICING_SEARCH_MAX
+      ? withoutBeaten(sorted, lines)
+      : sorted;
+  const unitGroups = unitGroupsOf(lines, usable);
   const prices = pricesByRule(
     usable,
     unitGroups,
