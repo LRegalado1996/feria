@@ -3,7 +3,7 @@
 - **Milestone:** M4 Storefront and orders
 - **Priority:** P0
 - **Status:** todo
-- **Depends on:** FER-090
+- **Depends on:** FER-090, FER-093 (the mark leads to its page)
 
 ## Goal
 

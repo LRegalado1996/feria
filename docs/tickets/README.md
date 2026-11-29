@@ -168,5 +168,5 @@ One markdown file per ticket, key `FER`. Read [the project overview](../project/
 024 → 029 → 030
 everything P0 → 031 → 032
 019, 043 → 090 → 091 → 094
-090 → 092, 093
+090 → 093 → 092
 ```
