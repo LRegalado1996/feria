@@ -80,6 +80,9 @@ const MEMBERS_SQL =
 const RUNNING_SQL =
   '("promotion"."id" in ($1) and ("promotion"."isActive" = $2 and ("promotion"."startsOn" is null or "promotion"."startsOn" <= $3) and ("promotion"."endsOn" is null or "promotion"."endsOn" >= $4)))';
 const PROMOTION_TEXTS_SQL = '"promotion_translation"."promotionId" in ($1)';
+// Which of the articles the held promotion holds, read again under its hold.
+const HELD_SQL =
+  '("promotion_product"."promotionId" in ($1) and "promotion_product"."productId" in ($2, $3))';
 
 /** `minutes` after an hour ago: an order still inside the window. */
 function minutesIntoWindow(minutes: number) {
@@ -159,7 +162,11 @@ function setup({
       return await Promise.resolve(titles);
     }
 
-    if (sql === MEMBERS_SQL && params[0] === STORE_ID && promotion) {
+    if (
+      ((sql === MEMBERS_SQL && params[0] === STORE_ID) ||
+        (sql === HELD_SQL && params[0] === 31)) &&
+      promotion
+    ) {
       return await Promise.resolve(
         promotion.productIds.map((productId) => ({
           productId,
@@ -763,6 +770,11 @@ describe("createOrder", () => {
     expect(selectWheres()).toContainEqual({
       params: [STORE_ID, 11, 12, true, RUNNING_DAY, RUNNING_DAY],
       sql: MEMBERS_SQL,
+    });
+    // Its articles read again once it is held.
+    expect(selectWheres()).toContainEqual({
+      params: [31, 11, 12],
+      sql: HELD_SQL,
     });
     // The store, the articles, then the promotion: all held to share.
     expect(db.$["select.for"].mock.calls).toEqual([

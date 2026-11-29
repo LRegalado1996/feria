@@ -1271,14 +1271,26 @@ describe("findRunningPromotions", () => {
     },
   ];
 
-  function setupRunning({ rows = RUNNING_ROWS }: { rows?: unknown[] } = {}) {
+  // Which of the articles the held promotions hold, read under the lock.
+  const HELD_SQL =
+    '("promotion_product"."promotionId" in ($1, $2) and "promotion_product"."productId" in ($3, $4))';
+  const MEMBERS = [
+    { productId: 20, promotionId: 8 },
+    { productId: 21, promotionId: 8 },
+    { productId: 21, promotionId: 9 },
+  ];
+
+  function setupRunning({
+    held = MEMBERS,
+    rows = RUNNING_ROWS,
+  }: {
+    held?: unknown[];
+    rows?: unknown[];
+  } = {}) {
     const harness = setup({
       reads: {
-        [MEMBERS_SQL]: [
-          { productId: 20, promotionId: 8 },
-          { productId: 21, promotionId: 8 },
-          { productId: 21, promotionId: 9 },
-        ],
+        [MEMBERS_SQL]: MEMBERS,
+        [HELD_SQL]: held,
         [RUNNING_SQL]: rows,
         [TEXTS_SQL.replace("($1)", "($1, $2)")]: [
           { locale: "es", name: "Armá tu combo", promotionId: 8 },
@@ -1339,11 +1351,32 @@ describe("findRunningPromotions", () => {
     expect(locks()).toEqual([]);
   });
 
-  test("with the lock, holds the promotions to share", async () => {
-    const { find, locks } = setupRunning();
+  test("with the lock, holds the promotions to share, then reads again which of the articles each holds", async () => {
+    const { db, find, locks } = setupRunning();
 
-    await expect(find(true)).resolves.toHaveLength(2);
+    expect(
+      (await find(true)).map(({ id, productIds }) => ({ id, productIds }))
+    ).toEqual([
+      { id: 8, productIds: [20, 21] },
+      { id: 9, productIds: [21] },
+    ]);
     expect(locks()).toEqual([["share"]]);
+    expect(renderQuery(db.$["select.where"].mock.calls[2]?.[0])).toEqual({
+      params: [8, 9, 20, 21],
+      sql: HELD_SQL,
+    });
+  });
+
+  test("with the lock, an article taken out before the hold counts no more, and a promotion left with none prices nothing", async () => {
+    // Read before the hold, 21 was in both; an edit that committed while
+    // the order waited for the lock took it out of both.
+    const { find } = setupRunning({
+      held: [{ productId: 20, promotionId: 8 }],
+    });
+
+    expect(
+      (await find(true)).map(({ id, productIds }) => ({ id, productIds }))
+    ).toEqual([{ id: 8, productIds: [20] }]);
   });
 
   test("leaves out a promotion of another kind", async () => {

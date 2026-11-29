@@ -1,6 +1,6 @@
 import { randomInt, randomUUID } from "node:crypto";
 
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 import {
@@ -1374,5 +1374,89 @@ describe("promotions in an order (FER-091)", () => {
       .from(promotion)
       .where(eq(promotion.id, combo.id));
     expect(after?.bundlePriceAmount).toBe(50_000);
+  });
+
+  test("an order that waits on an edit of the promotion is priced by the edit's rule with the edit's articles, never a mix", async () => {
+    const shop = await makeShop("UYU");
+    const ring = await makeArticle(shop.id, {
+      priceAmount: 25_000,
+      title: "Anillo",
+    });
+    const chain = await makeArticle(shop.id, {
+      priceAmount: 25_000,
+      title: "Cadena",
+    });
+    const combo = await makePromotion(shop.id, {
+      productIds: [ring.id, chain.id],
+    });
+    // A tab from before FER-091: no total to compare, charged as priced.
+    const values = orderValues({
+      items: [
+        { productId: ring.id, quantity: 2 },
+        { productId: chain.id, quantity: 1 },
+      ],
+    });
+    const held = deferred();
+    const editPid = deferred<number>();
+    const orderPid = deferred<number>();
+    const writers: Promise<unknown>[] = [];
+    releaseOnTeardown(
+      () => {
+        held.resolve(undefined);
+      },
+      async () => await Promise.allSettled(writers)
+    );
+
+    // The edit takes the chain out and lowers the price, and holds both
+    // until the order is waiting on it.
+    const edit = db.transaction(async (tx) => {
+      await tx
+        .delete(promotionProduct)
+        .where(
+          and(
+            eq(promotionProduct.promotionId, combo.id),
+            eq(promotionProduct.productId, chain.id)
+          )
+        );
+      await tx
+        .update(promotion)
+        .set({ bundlePriceAmount: 50_000 })
+        .where(eq(promotion.id, combo.id));
+      editPid.resolve(await backendPid(tx));
+      await held.promise;
+    });
+    writers.push(edit);
+    const holder = await readyOrFailed(editPid.promise, edit);
+    const order = db.transaction(async (tx) => {
+      orderPid.resolve(await backendPid(tx));
+
+      return await createOrder(tx, {
+        clientKey: null,
+        now: FAIR_NOON,
+        storeId: shop.id,
+        values,
+      });
+    });
+    writers.push(order);
+
+    try {
+      // The order read the chain in the promotion, then waits to hold it.
+      await waitUntilBlockedBy(
+        db,
+        await readyOrFailed(orderPid.promise, order),
+        holder
+      );
+    } finally {
+      held.resolve(undefined);
+      await Promise.allSettled([edit, order]);
+    }
+
+    // Read again under the hold, the promotion holds the ring alone: two
+    // rings make no combo. Priced with the articles read before it, the
+    // order would have paid 50 000 for a combo the promotion no longer
+    // offers on these articles.
+    const { token } = await order;
+    created.codes.add((await orderRow(token)).code);
+    expect((await orderRow(token)).totalAmount).toBe(75_000);
   });
 });
