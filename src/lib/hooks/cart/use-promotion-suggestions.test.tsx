@@ -73,6 +73,23 @@ describe("usePromotionSuggestions", () => {
     });
   });
 
+  test("asks for the first five promotions at most, the most one ask takes", async () => {
+    const { cartSuggestions, result } = setup({
+      promotionIds: [3, 4, 5, 6, 7, 8],
+    });
+
+    await waitFor(() => {
+      expect(result.current.data).toEqual(
+        [3, 4, 5, 6, 7].map((id) => makeSuggestion(id))
+      );
+    });
+    expect(cartSuggestions).toHaveBeenCalledExactlyOnceWith({
+      cartIds: [4, 5],
+      locale: "es",
+      promotionIds: [3, 4, 5, 6, 7],
+    });
+  });
+
   test.each([
     ["no promotion is short", { promotionIds: [] }],
     ["the cart is empty", { cartIds: [] }],
