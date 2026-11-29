@@ -231,6 +231,11 @@ describe("listRunningPromotionPages", () => {
       params: [STORE_ID, true, TODAY, TODAY],
       sql: `("promotion"."storeId" = $1 and ${running(2)})`,
     });
+    // Newest first is the query's own order: the rows above come back as
+    // they were asked for.
+    expect(renderOrderBy(db.$["select.orderBy"].mock.calls[0])).toBe(
+      '"promotion"."id" desc'
+    );
     expect(renderQuery(db.$["select.where"].mock.calls[1]?.[0])).toEqual({
       params: [9, 8],
       sql: '"promotion_translation"."promotionId" in ($1, $2)',
