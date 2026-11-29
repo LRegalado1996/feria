@@ -1,11 +1,19 @@
 import { readFileSync } from "node:fs";
 
 import { inArray, sql } from "drizzle-orm";
-import { describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { type DatabaseClient, db } from "@/server/db";
 import { category, page } from "@/server/db/schema";
 import { theStoreId, uniqueTag } from "@/server/test/one-store";
+import {
+  backendPid,
+  deferred,
+  readyOrFailed,
+  releaseHeldWriters,
+  releaseOnTeardown,
+  waitUntilAdvisoryBlocked,
+} from "@/server/test/two-writers";
 
 vi.mock("@/env", () => ({
   env: {
@@ -26,6 +34,17 @@ const MIGRATION = readFileSync(
 );
 
 const ROLLED_BACK = "Rolled back on purpose: this test keeps nothing";
+
+// The two-writer test commits its rows: deleted by id after it.
+const created = { categoryIds: [] as number[], pageIds: [] as number[] };
+
+afterEach(async () => {
+  await releaseHeldWriters();
+  await db
+    .delete(category)
+    .where(inArray(category.id, created.categoryIds.splice(0)));
+  await db.delete(page).where(inArray(page.id, created.pageIds.splice(0)));
+});
 
 /** Every statement of the migration, in order, as the migrator runs them. */
 async function applyMigration(tx: DatabaseClient) {
@@ -159,5 +178,54 @@ describe("migration 0035: no category or page at the promotions' pages' address"
 
       expect(await categoryLockIsFree(storeId)).toBe(false);
     });
+  });
+
+  test("a category whose address was picked before the migration started is written first, and the renamed page skips it", async () => {
+    const storeId = await theStoreId(db);
+    const clash = await addPage(db, storeId, "promos");
+    created.pageIds.push(clash);
+    const held = deferred();
+    const locked = deferred<number>();
+    // A build before 0035 creating a category named "Promos": under the
+    // store's category lock it has read `promos-2` as free, and has not
+    // written it yet.
+    const writer = db.transaction(async (tx) => {
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtext(${`category:${storeId}`}))`
+      );
+      locked.resolve(await backendPid(tx));
+      await held.promise;
+      const id = await addCategory(tx, storeId, "promos-2");
+      created.categoryIds.push(id);
+
+      return id;
+    });
+    releaseOnTeardown(
+      () => {
+        held.resolve(undefined);
+      },
+      async () => await writer
+    );
+    const holder = await readyOrFailed(locked.promise, writer);
+    const waiting = deferred<number>();
+    const migration = db.transaction(async (tx) => {
+      waiting.resolve(await backendPid(tx));
+      await applyMigration(tx);
+    });
+
+    try {
+      // The migration waits on the lock before it looks at any address.
+      // Took the table lock first instead, it would rename the page to
+      // `promos-2` while the writer still waited to write its category
+      // there (or the two would deadlock).
+      await waitUntilAdvisoryBlocked(db, await waiting.promise, holder);
+    } finally {
+      held.resolve(undefined);
+    }
+
+    const [kept] = await Promise.all([writer, migration]);
+
+    expect(await categorySlugs(db, [kept])).toEqual(["promos-2"]);
+    expect(await pageSlugs(db, [clash])).toEqual(["promos-3"]);
   });
 });
