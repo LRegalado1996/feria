@@ -125,8 +125,20 @@ function setup({
   const user = userEvent.setup();
   renderWithI18n(<PromotionManager />, { locale, wrapper: Providers });
   const rows = async () => await screen.findAllByTestId("promotion-row");
+  // The button shows at once but stays shut until the list has told the
+  // currency: a click before that is lost, so the sheet opens only once it
+  // can be pressed.
+  const openSheet = async () => {
+    const add = await screen.findByTestId("promotion-add");
+    await waitFor(() => {
+      expect(add).toBeEnabled();
+    });
+    await user.click(add);
 
-  return { rows, spies, user };
+    return { add, sheet: await screen.findByTestId("promotion-sheet") };
+  };
+
+  return { openSheet, rows, spies, user };
 }
 
 describe("PromotionManager: the list", () => {
@@ -228,9 +240,8 @@ describe("PromotionManager: the list", () => {
 
 describe("PromotionManager: creating", () => {
   test("creates the promotion from the sheet in minor units, says so and opens its editor", async () => {
-    const { spies, user } = setup();
-    await user.click(await screen.findByTestId("promotion-add"));
-    const sheet = await screen.findByTestId("promotion-sheet");
+    const { openSheet, spies, user } = setup();
+    const { sheet } = await openSheet();
 
     await user.type(
       within(sheet).getByRole("textbox", { name: "Name in Spanish" }),
@@ -267,9 +278,8 @@ describe("PromotionManager: creating", () => {
   });
 
   test("a failed creation keeps what was typed, says so and reports it", async () => {
-    const { user } = setup({ writes: { create: "fail" } });
-    await user.click(await screen.findByTestId("promotion-add"));
-    const sheet = await screen.findByTestId("promotion-sheet");
+    const { openSheet, user } = setup({ writes: { create: "fail" } });
+    const { sheet } = await openSheet();
 
     await user.type(
       within(sheet).getByRole("textbox", { name: "Name in Spanish" }),
@@ -295,10 +305,8 @@ describe("PromotionManager: creating", () => {
   });
 
   test("Cancel closes the sheet and gives focus back to the button", async () => {
-    const { spies, user } = setup();
-    const add = await screen.findByTestId("promotion-add");
-    await user.click(add);
-    const sheet = await screen.findByTestId("promotion-sheet");
+    const { openSheet, spies, user } = setup();
+    const { add, sheet } = await openSheet();
 
     await user.click(within(sheet).getByRole("button", { name: "Cancel" }));
 
@@ -312,10 +320,8 @@ describe("PromotionManager: creating", () => {
 
 describe("PromotionManager: closing", () => {
   test("the sheet's own close button closes it, creating nothing", async () => {
-    const { spies, user } = setup();
-    const add = await screen.findByTestId("promotion-add");
-    await user.click(add);
-    const sheet = await screen.findByTestId("promotion-sheet");
+    const { openSheet, spies, user } = setup();
+    const { add, sheet } = await openSheet();
 
     await user.click(within(sheet).getByRole("button", { name: "Close" }));
 
