@@ -6,8 +6,10 @@ import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 
 import { StoreButton } from "@/app/_components/atoms/store-button";
+import { StoreCartDiscounts } from "@/app/_components/molecules/store-cart-discounts";
 import { StoreCartLine } from "@/app/_components/molecules/store-cart-line";
 import { StoreCheckoutForm } from "@/app/_components/molecules/store-checkout-form";
+import { StorePromotionNudge } from "@/app/_components/molecules/store-promotion-nudge";
 import type { Dictionary } from "@/content";
 import { ALL_ARTICLES_PATH } from "@/lib/catalog/paths";
 import { type CartHold, useCartLines, useCartPanel } from "@/lib/hooks/cart";
@@ -141,6 +143,28 @@ function CheckoutBody() {
             />
           ))}
         </ul>
+        {/* One article short of another combo (FER-091). There from the
+            first line, so the first message is announced too. */}
+        <StorePromotionNudge
+          className="pt-4"
+          currency={cart.total?.currency}
+          nudges={cart.nudges}
+        />
+        {cart.total ? (
+          <StoreCartDiscounts
+            className="pt-4"
+            copy={copy.promotions}
+            currency={cart.total.currency}
+            discounts={cart.discounts.map((discount) => ({
+              bundlePriceAmount: discount.promotion.bundlePriceAmount,
+              bundleQuantity: discount.promotion.bundleQuantity,
+              bundles: discount.bundles,
+              discountAmount: discount.discountAmount,
+              id: String(discount.promotion.id),
+            }))}
+            locale={locale}
+          />
+        ) : null}
         {cart.total ? (
           <p
             className="flex items-baseline justify-between gap-4 py-5"
@@ -170,6 +194,10 @@ function CheckoutBody() {
         onStale={() => {
           cart.refetch();
         }}
+        saving={cart.discounts.reduce(
+          (sum, discount) => sum + discount.discountAmount,
+          0
+        )}
         total={cart.total}
       />
     </div>

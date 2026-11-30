@@ -64,6 +64,8 @@ export const storefront = {
         "Revisá que esté todo bien: te escribimos a ese celular por WhatsApp.",
       name: "Nombre",
       phone: "Celular",
+      // What the promotions take off the order (FER-091).
+      saving: "Ahorrás",
       title: "¿Confirmás el pedido?",
       total: "Total",
       units: "Unidades",
@@ -106,6 +108,16 @@ export const storefront = {
       // The title's name for a screen reader, which hears the units.
       units: "Tu carrito, {count} unidades",
       unitsOne: "Tu carrito, 1 unidad",
+    },
+    // What the cart's promotions take off, and the push for one more
+    // article (FER-091): {rule} is the promotion's own words, "3 x $ 600".
+    promotions: {
+      discount: "Promo {rule}",
+      discountAmount: "−{amount}",
+      discountMany: "{count} promos de {rule}",
+      nudge: "Agregá un artículo más y aprovechá {count} promos de {rule}",
+      nudgeOne: "Agregá un artículo más y aprovechá la promo de {rule}",
+      rule: "{quantity} x {price}",
     },
     quantity: "Cantidad de {title}",
     remove: "Quitar {title}",

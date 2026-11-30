@@ -6,10 +6,13 @@ export {
   useCart,
 } from "./use-cart";
 export {
+  type CartDiscount,
   type CartHold,
   type CartLine,
   type CartLineFlag,
   type CartLinesStatus,
+  type CartNudge,
+  type CartPromotion,
   useCartLines,
 } from "./use-cart-lines";
 export {

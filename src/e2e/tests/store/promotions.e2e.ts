@@ -1,0 +1,152 @@
+import type { Page } from "@playwright/test";
+
+import {
+  type DbFixture,
+  expect,
+  ordersHolding,
+  test,
+  uniquePhone,
+  uniqueTag,
+} from "../../fixtures";
+import { completeRpcAction } from "../../fixtures/complete-rpc-action";
+import { StorePage } from "../../page-objects/store.page";
+
+// FER-091: the cart charges a running promotion and says when one more
+// article completes a combo. Each test seeds its own category, articles and
+// promotion, and orders from a phone of its own; the db fixture deletes the
+// orders holding its articles, then the promotion and the articles.
+test.use({ storageState: { cookies: [], origins: [] } });
+
+const ORDER_CREATE = "/api/orpc/order/create";
+const CART_KEY = "feria:cart";
+
+/** Three rings of $ 250 in a running "3 x $ 600" of the test's own. */
+async function setup({ db }: { db: DbFixture["db"] }) {
+  const tag = uniqueTag();
+  const rings = await db.seed.createCategory({
+    nameEs: `Anillos ${tag}`,
+    slug: `anillos-${tag}`,
+  });
+  const articles = await Promise.all(
+    ["Anillo sello", "Anillo perla", "Anillo liso"].map(
+      async (title) =>
+        await db.seed.createArticle({
+          categoryId: rings.id,
+          priceAmount: 25_000,
+          title,
+        })
+    )
+  );
+  const combo = await db.seed.createPromotion({
+    isActive: true,
+    nameEs: `Combo ${tag}`,
+    productIds: articles.map((article) => article.id),
+    slug: `combo-${tag}`,
+  });
+
+  return {
+    articles,
+    combo,
+    orders: async () =>
+      await ordersHolding(
+        db.drizzle,
+        articles.map((article) => article.id)
+      ),
+    phone: uniquePhone(),
+  };
+}
+
+/** Puts a cart in the browser, as adding would have, then opens the checkout. */
+async function openCheckoutWith(
+  page: Page,
+  items: { productId: number; quantity: number }[]
+) {
+  // On the store's origin first: storage belongs to it.
+  await new StorePage(page).goto();
+  await page.evaluate(
+    ([key, value]) => {
+      window.localStorage.setItem(key, value);
+    },
+    [CART_KEY, JSON.stringify(items)] as const
+  );
+  await page.goto("/cart");
+  await expect(page.getByTestId("store-checkout-total")).toBeVisible();
+}
+
+test.describe("Promotions in the cart", () => {
+  test("two articles of a running 3 x $ 600 say one more completes it, and pay their price", async ({
+    db,
+    page,
+  }) => {
+    const { articles } = await setup({ db });
+    const [first] = articles;
+
+    await openCheckoutWith(page, [{ productId: first?.id ?? 0, quantity: 2 }]);
+
+    await expect(page.getByTestId("store-promotion-nudge")).toHaveText(
+      "Agregá un artículo más y aprovechá la promo de 3 x $ 600"
+    );
+    await expect(page.getByTestId("store-cart-discount")).toHaveCount(0);
+    await expect(page.getByTestId("store-checkout-total")).toHaveText(
+      "Total$ 500"
+    );
+  });
+
+  test("three mixed articles are charged $ 600, and the order and the admin keep the saving", async ({
+    authenticatedPage,
+    db,
+    page,
+  }) => {
+    const { articles, orders, phone } = await setup({ db });
+    const [first, second] = articles;
+
+    await openCheckoutWith(page, [
+      { productId: first?.id ?? 0, quantity: 2 },
+      { productId: second?.id ?? 0, quantity: 1 },
+    ]);
+    await expect(page.getByTestId("store-cart-discount")).toHaveText(
+      "Promo 3 x $ 600−$ 150"
+    );
+    await expect(page.getByTestId("store-checkout-total")).toHaveText(
+      "Total$ 600"
+    );
+    await expect(page.getByTestId("store-promotion-nudge")).toHaveCount(0);
+
+    // Enabled only once React owns the form: a value typed before is lost.
+    await expect(page.getByTestId("store-checkout-submit")).toBeEnabled();
+    await page.getByLabel("Tu nombre").fill("Ana Prueba");
+    await page.getByLabel("Tu celular").fill(phone.local);
+    await completeRpcAction(
+      page,
+      ORDER_CREATE,
+      async () => {
+        const storePage = new StorePage(page);
+        const dialog = await storePage.askToConfirmOrder();
+        await expect(
+          dialog.getByTestId("store-checkout-confirm-saving")
+        ).toHaveText("Ahorrás$ 150");
+        await dialog.getByTestId("store-checkout-confirm-submit").click();
+      },
+      // What the shopper saw goes with the order.
+      { input: { expectedTotalAmount: 60_000 } }
+    );
+
+    const [placed] = await orders();
+    await expect(page).toHaveURL(`/orders/${placed?.token ?? ""}`);
+    const order = page.getByTestId("store-order-page");
+    await expect(order.getByTestId("store-cart-discount")).toHaveText(
+      "Promo 3 x $ 600−$ 150"
+    );
+    await expect(order.getByTestId("store-order-total")).toHaveText(
+      "Total$ 600"
+    );
+
+    await authenticatedPage.goto(`/admin/orders/${String(placed?.id ?? 0)}`);
+    await expect(
+      authenticatedPage.getByTestId("order-promotions").getByRole("listitem")
+    ).toContainText("Promo 3 x $ 600");
+    await expect(authenticatedPage.getByTestId("order-total")).toHaveText(
+      "Total$ 600"
+    );
+  });
+});

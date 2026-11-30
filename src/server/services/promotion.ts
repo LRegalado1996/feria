@@ -5,7 +5,10 @@ import {
   count,
   desc,
   eq,
+  gte,
   inArray,
+  isNull,
+  lte,
   ne,
   notInArray,
   or,
@@ -938,3 +941,134 @@ export async function setArticlePromotions(
 
   return { productId: article.id, promotionIds: keep };
 }
+
+/** A promotion that runs on `today`: switched on, between its days. */
+function runsOn(today: string) {
+  return and(
+    eq(promotion.isActive, true),
+    or(isNull(promotion.startsOn), lte(promotion.startsOn, today)),
+    or(isNull(promotion.endsOn), gte(promotion.endsOn, today))
+  );
+}
+
+/**
+ * The store's promotions that run on `today` (the business day in the
+ * store's time zone) and hold any of `productIds` (FER-091): each with its
+ * rule, its address, its name in `locale` (Spanish when it has none) and
+ * which of those articles it holds, in id order. With `lock`, each is held
+ * `FOR SHARE` until the caller's transaction ends, so an order is priced
+ * by rules no edit changes before it is written, and which articles each
+ * holds is read again once they are held.
+ */
+export async function findRunningPromotions(
+  db: DatabaseClient,
+  {
+    lock = false,
+    locale,
+    productIds,
+    storeId,
+    today,
+  }: StoreScope & {
+    lock?: boolean;
+    locale: Locale;
+    productIds: readonly number[];
+    today: string;
+  }
+) {
+  const members =
+    productIds.length === 0
+      ? []
+      : await db
+          .select({
+            productId: promotionProduct.productId,
+            promotionId: promotionProduct.promotionId,
+          })
+          .from(promotionProduct)
+          .innerJoin(promotion, eq(promotion.id, promotionProduct.promotionId))
+          .where(
+            and(
+              eq(promotion.storeId, storeId),
+              inArray(promotionProduct.productId, productIds),
+              runsOn(today)
+            )
+          );
+  const ids = [...new Set(members.map((member) => member.promotionId))];
+
+  if (ids.length === 0) {
+    return [];
+  }
+
+  const query = db
+    .select({
+      bundlePriceAmount: promotion.bundlePriceAmount,
+      bundleQuantity: promotion.bundleQuantity,
+      id: promotion.id,
+      kind: promotion.kind,
+      slug: promotion.slug,
+    })
+    .from(promotion)
+    // Read again under the lock: an edit committed meanwhile is the one that
+    // counts, and one that stopped it running leaves it out.
+    .where(and(inArray(promotion.id, ids), runsOn(today)))
+    .orderBy(asc(promotion.id));
+  const rows = lock ? await query.for("share") : await query;
+  // Under the lock, which of the articles each holds is read again: read
+  // only before it, an edit committing between the two reads would pair
+  // the articles it took out with the rule it saved. The rules cannot
+  // change now until the order is written; an article added or taken out
+  // meanwhile counts as this read finds it.
+  const held =
+    lock && rows.length > 0
+      ? await db
+          .select({
+            productId: promotionProduct.productId,
+            promotionId: promotionProduct.promotionId,
+          })
+          .from(promotionProduct)
+          .where(
+            and(
+              inArray(
+                promotionProduct.promotionId,
+                rows.map((row) => row.id)
+              ),
+              inArray(promotionProduct.productId, productIds)
+            )
+          )
+      : members;
+  const textOf = await readTexts(
+    db,
+    rows.map((row) => row.id)
+  );
+
+  return rows.flatMap((row) => {
+    const articles = held
+      .filter((member) => member.promotionId === row.id)
+      .map((member) => member.productId);
+
+    // Only the combo kind runs today; another would be priced its own way.
+    // One that holds none of the articles any more prices nothing.
+    return row.kind === "bundle_price" &&
+      row.bundleQuantity !== null &&
+      row.bundlePriceAmount !== null &&
+      articles.length > 0
+      ? [
+          {
+            bundlePriceAmount: row.bundlePriceAmount,
+            bundleQuantity: row.bundleQuantity,
+            id: row.id,
+            kind: row.kind,
+            name: (
+              textOf(row.id, locale) ??
+              textOf(row.id, "es") ?? { name: "" }
+            ).name,
+            productIds: articles,
+            slug: row.slug,
+          },
+        ]
+      : [];
+  });
+}
+
+export type RunningPromotion = Awaited<
+  ReturnType<typeof findRunningPromotions>
+>[number];

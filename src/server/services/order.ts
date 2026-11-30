@@ -5,6 +5,7 @@ import { and, asc, desc, eq, gt, inArray, lt, or, sql } from "drizzle-orm";
 
 import type { Locale } from "@/lib/i18n/config";
 import { pickTranslation } from "@/lib/i18n/pick-translation";
+import { chargeCart } from "@/lib/promotion/price-cart";
 import { INT4_MAX } from "@/lib/schemas/catalog";
 import {
   type CreateOrderValues,
@@ -16,16 +17,19 @@ import {
   ORDERS_PER_PHONE_PER_HOUR,
   type OrderStatus,
 } from "@/lib/schemas/order";
+import { businessDay } from "@/lib/utils/format";
 import type { DatabaseClient } from "@/server/db";
 import {
   customerOrder,
   orderItem,
+  orderPromotion,
   orderStatusEvent,
   product,
   productTranslation,
   store,
   user,
 } from "@/server/db/schema";
+import { findRunningPromotions } from "@/server/services/promotion";
 
 interface StoreScope {
   storeId: number;
@@ -281,13 +285,29 @@ export async function createOrder(
         unitPriceAmount: article.priceAmount,
       };
     });
-    const totalAmount = lines.reduce(
-      (sum, line) => sum + line.unitPriceAmount * line.quantity,
-      0
-    );
+    // The promotions running on the business day the order is taken, held
+    // until it is written (FER-091): an edit committing meanwhile waits.
+    const promotions = await findRunningPromotions(tx, {
+      lock: true,
+      locale: values.locale,
+      productIds: lines.map((line) => line.productId),
+      storeId,
+      today: businessDay(now),
+    });
+    const price = chargeCart(lines, promotions);
+    const { totalAmount } = price;
 
-    if (totalAmount > INT4_MAX) {
+    if (price.subtotalAmount > INT4_MAX) {
       throw new ORPCError("BAD_REQUEST", { message: "Order total too large" });
+    }
+
+    // The checkout says what the shopper agreed to pay: a promotion that
+    // ended or a price that changed since is theirs to see first.
+    if (
+      values.expectedTotalAmount !== undefined &&
+      values.expectedTotalAmount !== totalAmount
+    ) {
+      throw new ORPCError("CONFLICT", { message: "Order total changed" });
     }
 
     const code = await freeOrderCode(tx, storeId);
@@ -320,6 +340,27 @@ export async function createOrder(
     await tx
       .insert(orderItem)
       .values(lines.map((line) => ({ ...line, orderId: created.id })));
+
+    if (price.applied.length > 0) {
+      const byId = new Map(promotions.map((promo) => [promo.id, promo]));
+
+      await tx.insert(orderPromotion).values(
+        price.applied.map((applied) => {
+          const promo = byId.get(applied.promotionId);
+
+          return {
+            bundleCount: applied.bundles,
+            bundlePriceAmount: promo?.bundlePriceAmount ?? null,
+            bundleQuantity: promo?.bundleQuantity ?? null,
+            discountAmount: applied.discountAmount,
+            kind: promo?.kind ?? "bundle_price",
+            name: promo?.name ?? "",
+            orderId: created.id,
+            promotionId: applied.promotionId,
+          };
+        })
+      );
+    }
     await tx.insert(orderStatusEvent).values({
       changedById: null,
       createdAt: now,
@@ -379,6 +420,24 @@ async function orderItems(db: DatabaseClient, orderId: number) {
 }
 
 /**
+ * The promotions an order was priced with (FER-091), as it was charged:
+ * each one's name and rule as they were, its combos and what it took off.
+ */
+async function orderPromotions(db: DatabaseClient, orderId: number) {
+  return await db
+    .select({
+      bundleCount: orderPromotion.bundleCount,
+      bundlePriceAmount: orderPromotion.bundlePriceAmount,
+      bundleQuantity: orderPromotion.bundleQuantity,
+      discountAmount: orderPromotion.discountAmount,
+      name: orderPromotion.name,
+    })
+    .from(orderPromotion)
+    .where(eq(orderPromotion.orderId, orderId))
+    .orderBy(asc(orderPromotion.id));
+}
+
+/**
  * What the shopper's order page shows (FER-026), found by its link's token
  * in that store: never the internal id, and the phone masked, since anyone
  * holding the link can open it.
@@ -417,6 +476,7 @@ export async function getOrderByToken(
     customerPhone: maskPhone(customerPhone),
     items: items.map(({ productId: _productId, ...item }) => item),
     phoneVerified: phoneVerifiedAt !== null,
+    promotions: await orderPromotions(db, id),
   };
 }
 
@@ -605,6 +665,7 @@ export async function getOrder(
         history,
         items: await orderItems(tx, id),
         phoneVerified: phoneVerifiedAt !== null,
+        promotions: await orderPromotions(tx, id),
       };
     },
     { accessMode: "read only", isolationLevel: "repeatable read" }
