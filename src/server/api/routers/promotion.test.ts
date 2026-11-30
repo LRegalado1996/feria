@@ -263,10 +263,60 @@ describe("promotion router: writes", () => {
     expect(services.discardBlobs).toHaveBeenCalledExactlyOnceWith(db, [
       OLD_COVER,
     ]);
-    // Only once the write committed: a failed save keeps its files.
-    expect(services.discardBlobs.mock.invocationCallOrder[0]).toBeGreaterThan(
-      services.withAdmin.mock.invocationCallOrder[0] ?? Infinity
-    );
+  });
+
+  /**
+   * The next write's transaction, held once its work is done until `end`,
+   * then committed or failed.
+   */
+  function holdCommit(commits: boolean) {
+    const state = { end: (): void => undefined, written: false };
+    services.withAdmin.mockImplementationOnce(async (_db, _userId, write) => {
+      const result = await write(TX);
+      state.written = true;
+      await new Promise<void>((resolve) => {
+        state.end = resolve;
+      });
+
+      if (!commits) {
+        throw new Error("could not serialize access");
+      }
+
+      return result;
+    });
+
+    return state;
+  }
+
+  test("deletes the replaced cover's file once the write commits, never before", async () => {
+    const { db, run } = setup();
+    const commit = holdCommit(true);
+
+    const saving = run("update", makeUpdateInput());
+    await vi.waitFor(() => {
+      expect(commit.written).toBe(true);
+    });
+
+    expect(services.discardBlobs).not.toHaveBeenCalled();
+    commit.end();
+    await expect(saving).resolves.toEqual({ id: 37, slug: "combo" });
+    expect(services.discardBlobs).toHaveBeenCalledExactlyOnceWith(db, [
+      OLD_COVER,
+    ]);
+  });
+
+  test("keeps the replaced cover's file when the write fails to commit", async () => {
+    const { run } = setup();
+    const commit = holdCommit(false);
+
+    const saving = run("update", makeUpdateInput());
+    await vi.waitFor(() => {
+      expect(commit.written).toBe(true);
+    });
+    commit.end();
+
+    await expect(saving).rejects.toThrow("could not serialize access");
+    expect(services.discardBlobs).not.toHaveBeenCalled();
   });
 
   test("a save the service refuses deletes no file and keeps the cache", async () => {

@@ -734,24 +734,41 @@ describe("updatePromotion", () => {
     );
   });
 
-  test("keeps the stored cover when the edit leaves it out, and the one it holds when sent back", async () => {
-    const { db } = setup({
-      reads: { [FIND_SQL]: [makeStored({ coverUrl: OLD_COMPUTER })] },
-    });
+  test.each([
+    ["leaves both out: neither slot is written", {}, {}],
+    [
+      "sends the computer one back: only its slot is written, as sent",
+      { cover: { height: 900, url: OLD_COMPUTER, width: 1600 } },
+      { coverHeight: 900, coverUrl: OLD_COMPUTER, coverWidth: 1600 },
+    ],
+  ])(
+    "with both covers stored, an edit that %s",
+    async (_case, cover, written) => {
+      const { db } = setup({
+        reads: {
+          [FIND_SQL]: [
+            makeStored({ coverPhoneUrl: OLD_PHONE, coverUrl: OLD_COMPUTER }),
+          ],
+        },
+      });
 
-    await expect(
-      updatePromotion(db as never, {
-        blobStore: null,
-        storeId: STORE_ID,
-        values: makeUpdate({
-          cover: { height: 900, url: OLD_COMPUTER, width: 1600 },
-        }),
-      })
-    ).resolves.toMatchObject({ discardedImageUrls: [] });
-    expect(db.$["update.set"]).toHaveBeenCalledExactlyOnceWith(
-      expect.not.objectContaining({ coverPhoneUrl: expect.anything() })
-    );
-  });
+      await expect(
+        updatePromotion(db as never, {
+          blobStore: null,
+          storeId: STORE_ID,
+          values: makeUpdate(cover),
+        })
+      ).resolves.toMatchObject({ discardedImageUrls: [] });
+      const set: unknown = db.$["update.set"].mock.calls[0]?.[0];
+      expect(
+        Object.fromEntries(
+          Object.entries(set ?? {}).filter(([column]) =>
+            column.startsWith("cover")
+          )
+        )
+      ).toEqual(written);
+    }
+  );
 
   test.each([
     [
