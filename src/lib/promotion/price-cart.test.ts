@@ -2,9 +2,10 @@ import { describe, expect, test } from "vitest";
 
 import {
   type BundleRule,
+  chargeCart,
+  priceCart,
   type PricedLine,
   PRICING_SEARCH_MAX,
-  priceCart,
 } from "./price-cart";
 
 /** 3 x $ 600 on the rings (1, 2) and the chains (3), in minor units. */
@@ -25,6 +26,30 @@ function line(
 ): PricedLine {
   return { productId, quantity, unitPriceAmount };
 }
+
+describe("chargeCart", () => {
+  test.each([
+    // Two of three: the cart would say one more completes it; the order
+    // has no use for that, and is charged their price alone.
+    [2, { applied: [], subtotalAmount: 50_000, totalAmount: 50_000 }],
+    [
+      3,
+      {
+        applied: [{ bundles: 1, discountAmount: 15_000, promotionId: 8 }],
+        subtotalAmount: 75_000,
+        totalAmount: 60_000,
+      },
+    ],
+  ])(
+    "charges %i of the promotion's articles as the cart does, with no nudge searched",
+    (units, charge) => {
+      const lines = [line(1, units)];
+
+      expect(chargeCart(lines, [makeRule()])).toEqual(charge);
+      expect(priceCart(lines, [makeRule()])).toMatchObject(charge);
+    }
+  );
+});
 
 describe("priceCart: one promotion", () => {
   // Lucas's table (2026-11-26): combos of three at $ 600, the rest at $ 250.

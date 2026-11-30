@@ -5,7 +5,7 @@ import { and, asc, desc, eq, gt, inArray, lt, or, sql } from "drizzle-orm";
 
 import type { Locale } from "@/lib/i18n/config";
 import { pickTranslation } from "@/lib/i18n/pick-translation";
-import { priceCart } from "@/lib/promotion/price-cart";
+import { chargeCart } from "@/lib/promotion/price-cart";
 import { INT4_MAX } from "@/lib/schemas/catalog";
 import {
   type CreateOrderValues,
@@ -294,7 +294,7 @@ export async function createOrder(
       storeId,
       today: businessDay(now),
     });
-    const price = priceCart(lines, promotions);
+    const price = chargeCart(lines, promotions);
     const { totalAmount } = price;
 
     if (price.subtotalAmount > INT4_MAX) {
