@@ -9,7 +9,12 @@ import {
   type StorePromotionNudgeItem,
 } from "./store-promotion-nudge";
 
-const COMBO = { bundlePriceAmount: 60_000, bundleQuantity: 3, id: 31 };
+const COMBO = {
+  bundlePriceAmount: 60_000,
+  bundleQuantity: 3,
+  id: 31,
+  slug: "combo",
+};
 
 function setup({
   locale = "en",
@@ -40,10 +45,26 @@ function setup({
 
 describe("StorePromotionNudge", () => {
   test.each([
-    ["es", 1, "Agregá un artículo más y aprovechá la promo de 3 x $ 600"],
-    ["es", 2, "Agregá un artículo más y aprovechá 2 promos de 3 x $ 600"],
-    ["en", 1, "Add one more article to get the 3 for UYU 600 deal"],
-    ["en", 3, "Add one more article to get 3 combos of 3 for UYU 600"],
+    [
+      "es",
+      1,
+      "Agregá un artículo más y aprovechá la promo de 3 x $ 600 Ver la promo",
+    ],
+    [
+      "es",
+      2,
+      "Agregá un artículo más y aprovechá 2 promos de 3 x $ 600 Ver la promo",
+    ],
+    [
+      "en",
+      1,
+      "Add one more article to get the 3 for UYU 600 deal See the deal",
+    ],
+    [
+      "en",
+      3,
+      "Add one more article to get 3 combos of 3 for UYU 600 See the deal",
+    ],
   ] as const)(
     "in %s, with %i combos to come, says %j",
     (locale, bundles, message) => {
@@ -53,6 +74,18 @@ describe("StorePromotionNudge", () => {
       });
 
       expect(messages()).toEqual([message]);
+    }
+  );
+
+  test.each([
+    ["es", "Ver la promo", "/promos/combo"],
+    ["en", "See the deal", "/en/promos/combo"],
+  ] as const)(
+    "in %s, leads to the promotion's page to choose the one that completes it",
+    (locale, name, href) => {
+      setup({ locale });
+
+      expect(screen.getByRole("link", { name })).toHaveAttribute("href", href);
     }
   );
 

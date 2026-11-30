@@ -117,6 +117,7 @@ export const storefront = {
       discountMany: "{count} promos de {rule}",
       nudge: "Agregá un artículo más y aprovechá {count} promos de {rule}",
       nudgeOne: "Agregá un artículo más y aprovechá la promo de {rule}",
+      see: "Ver la promo",
       rule: "{quantity} x {price}",
     },
     quantity: "Cantidad de {title}",
@@ -265,6 +266,15 @@ export const storefront = {
     },
     title: "Pedido {code}",
     total: "Total",
+  },
+  // A promotion's page (FER-093), at `/promos/<slug>`.
+  promotion: {
+    articles: "Artículos de la promo",
+    // Its description for search engines when the admin wrote none.
+    description:
+      "{rule} en {store}: llevá {quantity} artículos de la promo por {price}.",
+    empty: "Esta promo todavía no tiene artículos a la venta.",
+    terms: "Bases y condiciones",
   },
   // A page of the store built from sections (FER-060).
   page: {

@@ -214,7 +214,9 @@ describe("StoreCheckout", () => {
       screen
         .getAllByTestId("store-promotion-nudge")
         .map((row) => row.textContent?.replaceAll("\u00A0", " "))
-    ).toEqual(["Add one more article to get 2 combos of 3 for UYU 600"]);
+    ).toEqual([
+      "Add one more article to get 2 combos of 3 for UYU 600 See the deal",
+    ]);
   });
 
   test("sums up the stored articles at the shop's prices now, read only, with the total", async () => {

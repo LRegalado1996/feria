@@ -192,6 +192,33 @@ describe("PromotionEditor", () => {
     expect(screen.getAllByTestId("promotion-article")).toHaveLength(1);
   });
 
+  test("while it runs, leads to its page in the store, in a new tab", async () => {
+    const { form } = setup();
+    await form();
+
+    expect(screen.getByTestId("promotion-page-link")).toHaveAttribute(
+      "href",
+      "/en/promos/combo"
+    );
+    expect(screen.getByTestId("promotion-page-link")).toHaveAttribute(
+      "target",
+      "_blank"
+    );
+  });
+
+  test("paused, it has no page to lead to", async () => {
+    const { form, spies } = setup();
+    spies.get.mockReturnValue(
+      makePromotion({ isActive: false, state: "paused" })
+    );
+    await form();
+
+    await waitFor(() => {
+      expect(screen.getByTestId("promotion-state")).toHaveTextContent("Paused");
+    });
+    expect(screen.queryByTestId("promotion-page-link")).not.toBeInTheDocument();
+  });
+
   test("in Spanish, the Spanish name and the way back", async () => {
     const { form } = setup({ locale: "es" });
 

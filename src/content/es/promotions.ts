@@ -77,6 +77,8 @@ export const promotions = {
     "Precios especiales por llevar varios artículos juntos, como 3 x $ 600. El carrito los aplica solo mientras la promo está activa.",
   edit: "Editar: {name}",
   editor: {
+    // The promotion's page in the store (FER-093), while it runs.
+    page: "Ver su página",
     back: "Promociones",
     danger: {
       button: "Borrar la promo",

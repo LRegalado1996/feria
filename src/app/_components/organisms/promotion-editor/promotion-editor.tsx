@@ -1,7 +1,7 @@
 "use client";
 
 import { ORPCError } from "@orpc/client";
-import { ArrowLeft, Trash2 } from "lucide-react";
+import { ArrowLeft, ExternalLink, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -21,6 +21,7 @@ import {
   type PromotionFormOutcome,
 } from "@/app/_components/molecules/promotion-form";
 import { PromotionStateChip } from "@/app/_components/molecules/promotion-state-chip";
+import { promotionPath } from "@/lib/catalog/paths";
 import { reportError } from "@/lib/errors/client";
 import { useStoreCategories } from "@/lib/hooks/category/use-store-categories";
 import { useDictionary, useLocale } from "@/lib/hooks/i18n";
@@ -57,7 +58,7 @@ const CARD = "rounded-lg border bg-card p-4 text-card-foreground md:p-6";
  * says how it ended in a toast; the form says its own failures under it.
  */
 function PromotionEditor({ promotionId }: PromotionEditorProps) {
-  const { common, promotions: copy } = useDictionary();
+  const { common, promotions: copy, storefront } = useDictionary();
   const locale = useLocale();
   const router = useRouter();
   const promotion = usePromotion(promotionId);
@@ -174,7 +175,29 @@ function PromotionEditor({ promotionId }: PromotionEditorProps) {
   return (
     <section data-slot="promotion-editor" data-testid="promotion-editor">
       <AdminPage
-        actions={data ? <PromotionStateChip state={data.state} /> : null}
+        actions={
+          data ? (
+            <>
+              <PromotionStateChip state={data.state} />
+              {/* Its page is there only while it runs (FER-093). */}
+              {data.state === "running" ? (
+                <Button asChild size="sm" variant="outline">
+                  <a
+                    data-testid="promotion-page-link"
+                    href={localizePath(promotionPath(data.slug), locale)}
+                    rel="noopener"
+                    target="_blank"
+                  >
+                    <ExternalLink aria-hidden="true" />
+                    {copy.editor.page}
+                    {/* Its name says the tab it opens, as the storefront's do. */}
+                    <span className="sr-only"> {storefront.shell.newTab}</span>
+                  </a>
+                </Button>
+              ) : null}
+            </>
+          ) : null
+        }
         title={name}
       >
         <Button asChild className="w-fit" size="sm" variant="ghost">

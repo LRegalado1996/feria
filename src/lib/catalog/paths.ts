@@ -15,6 +15,19 @@ export const ALL_ARTICLES_PATH = "/productos";
 export const CONTACT_PATH = "/contacto";
 
 /**
+ * Where the store's promotions' pages live (FER-093), on the same Spanish
+ * path in both languages: `/promos/<slug>`. No category, group or page
+ * built from sections can be `promos` (`RESERVED_CATEGORY_SLUGS`), so none
+ * is ever shadowed by them.
+ */
+export const PROMOTIONS_PATH = "/promos";
+
+/** A promotion's page (FER-093): `/promos/arma-tu-combo`. */
+export function promotionPath(slug: string): string {
+  return `${PROMOTIONS_PATH}/${slug}`;
+}
+
+/**
  * An article's page, under all articles' (`/productos/anillo-sello`): a
  * category can never be `productos` (`RESERVED_CATEGORY_SLUGS`), so the two
  * never meet.

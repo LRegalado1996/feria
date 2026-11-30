@@ -52,12 +52,32 @@ function build(overrides: Partial<StoreLlmsInput> = {}) {
     locale,
     origin: ORIGIN,
     pages: [{ name: "Regalos de Navidad", path: "/regalos" }],
+    promotions: [],
     store: makeStore(),
     ...overrides,
   });
 }
 
 describe("buildStoreLlms", () => {
+  test.each([
+    ["es", "## Promociones", "https://lrmarket.example/promos/arma-tu-combo"],
+    ["en", "## Promotions", "https://lrmarket.example/en/promos/arma-tu-combo"],
+  ] as const)(
+    "in %s, links each running promotion's page under its own heading (FER-093)",
+    (locale, heading, link) => {
+      const text = build({
+        locale,
+        promotions: [{ name: "Armá tu combo", slug: "arma-tu-combo" }],
+      });
+
+      expect(text).toContain(`${heading}\n\n- [Armá tu combo](${link})\n`);
+    }
+  );
+
+  test("with no running promotion, has no promotions' section", () => {
+    expect(build()).not.toContain("## Promociones");
+  });
+
   test("writes the store in Spanish: H1, summary, description, categories, articles and the optional links", () => {
     expect(build()).toBe(
       [

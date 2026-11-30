@@ -7,11 +7,18 @@ import {
   articlePath,
   CONTACT_PATH,
   categoryPath,
+  PROMOTIONS_PATH,
+  promotionPath,
 } from "./paths";
 
 test("the contact page is /contacto, an address no category or page can take (FER-080)", () => {
   expect(CONTACT_PATH).toBe("/contacto");
   expect(RESERVED_CATEGORY_SLUGS).toContain(CONTACT_PATH.slice(1));
+});
+
+test("a promotion's page is under /promos, an address no category or page can take (FER-093)", () => {
+  expect(promotionPath("combo")).toBe("/promos/combo");
+  expect(RESERVED_CATEGORY_SLUGS).toContain(PROMOTIONS_PATH.slice(1));
 });
 
 test("the page of all articles is /productos, in either language", () => {

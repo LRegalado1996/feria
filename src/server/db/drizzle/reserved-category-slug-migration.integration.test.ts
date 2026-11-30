@@ -78,9 +78,11 @@ async function rolledBack(
 }
 
 // The paths the site answered when 0015 was written: `contacto` was
-// reserved later, by 0030 (FER-080), which renames its own.
+// reserved later, by 0030 (FER-080), and `promos` by 0035 (FER-093), each
+// of which renames its own.
+const RESERVED_LATER: ReadonlySet<string> = new Set(["contacto", "promos"]);
 const RESERVED_BY_0015 = RESERVED_CATEGORY_SLUGS.filter(
-  (slug) => slug !== "contacto"
+  (slug) => !RESERVED_LATER.has(slug)
 );
 
 describe("migration 0015: no category on a reserved path", () => {

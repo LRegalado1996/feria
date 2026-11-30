@@ -1,19 +1,23 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import { categoryPath } from "@/lib/catalog/paths";
 import type { StoreAddresses } from "@/lib/catalog/store-address";
 import type { DatabaseClient } from "@/server/db";
-import { page } from "@/server/db/schema";
+import { page, promotion } from "@/server/db/schema";
+import { runsOn } from "@/server/services/promotion";
 
 /**
  * Every address of the store that a one- or two-segment route answers
  * (FER-069): each category and group at its page's address, shown or not,
  * and each page built from sections, drafts included, with which one is
- * the home. `null` before the store's row exists. Slugs and published
- * flags only: the proxy reads it on its way to a page, and keeps it.
+ * the home, and the promotions running on `today` (FER-093), the only
+ * ones with a page. `null` before the store's row exists. Slugs and
+ * published flags only: the proxy reads it on its way to a page, and
+ * keeps it.
  */
 export async function listStoreAddresses(
-  db: DatabaseClient
+  db: DatabaseClient,
+  { today }: { today: string }
 ): Promise<StoreAddresses | null> {
   const found = await db.query.store.findFirst({
     columns: { homePageId: true, id: true },
@@ -33,6 +37,10 @@ export async function listStoreAddresses(
     columns: { id: true, isPublished: true, slug: true },
     where: eq(page.storeId, found.id),
   });
+  const promotions = await db
+    .select({ slug: promotion.slug })
+    .from(promotion)
+    .where(and(eq(promotion.storeId, found.id), runsOn(today)));
 
   return {
     categories: found.categories.map((entry) => ({
@@ -47,5 +55,6 @@ export async function listStoreAddresses(
       isPublished: entry.isPublished,
       slug: entry.slug,
     })),
+    promotions: promotions.map((entry) => entry.slug),
   };
 }

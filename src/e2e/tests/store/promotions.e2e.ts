@@ -9,6 +9,7 @@ import {
   uniqueTag,
 } from "../../fixtures";
 import { completeRpcAction } from "../../fixtures/complete-rpc-action";
+import { expectInPlace } from "../../fixtures/expect-in-place";
 import { StorePage } from "../../page-objects/store.page";
 
 // FER-091: the cart charges a running promotion and says when one more
@@ -38,10 +39,12 @@ async function setup({ db }: { db: DbFixture["db"] }) {
     )
   );
   const combo = await db.seed.createPromotion({
+    descriptionEs: "Llevá tres anillos por $ 600.",
     isActive: true,
     nameEs: `Combo ${tag}`,
     productIds: articles.map((article) => article.id),
     slug: `combo-${tag}`,
+    termsEs: "Válido en la feria.\n\nNo acumulable con otras promos.",
   });
 
   return {
@@ -83,8 +86,9 @@ test.describe("Promotions in the cart", () => {
 
     await openCheckoutWith(page, [{ productId: first?.id ?? 0, quantity: 2 }]);
 
+    // The message, then the link to the promotion's page (FER-093).
     await expect(page.getByTestId("store-promotion-nudge")).toHaveText(
-      "Agregá un artículo más y aprovechá la promo de 3 x $ 600"
+      "Agregá un artículo más y aprovechá la promo de 3 x $ 600 Ver la promo"
     );
     await expect(page.getByTestId("store-cart-discount")).toHaveCount(0);
     await expect(page.getByTestId("store-checkout-total")).toHaveText(
@@ -148,5 +152,65 @@ test.describe("Promotions in the cart", () => {
     await expect(authenticatedPage.getByTestId("order-total")).toHaveText(
       "Total$ 600"
     );
+  });
+});
+
+test.describe("A promotion's page (FER-093)", () => {
+  test("shows a running promotion's name, rule, lead, articles and terms", async ({
+    db,
+    page,
+  }) => {
+    const { articles, combo } = await setup({ db });
+
+    const response = await page.goto(`/promos/${combo.slug}`);
+
+    expect(response?.status()).toBe(200);
+    const shown = page.getByTestId("store-promotion");
+    await expect(shown.getByRole("heading", { level: 1 })).toHaveText(
+      combo.slug.replace("combo-", "Combo ")
+    );
+    await expect(shown.getByTestId("store-promotion-rule")).toHaveText(
+      "3 x $ 600"
+    );
+    await expect(shown.getByTestId("store-promotion-description")).toHaveText(
+      "Llevá tres anillos por $ 600."
+    );
+    await expect(
+      shown.getByTestId("store-promotion-grid").getByRole("listitem")
+    ).toHaveCount(articles.length);
+    await expect(
+      shown.getByTestId("store-promotion-terms").locator("p")
+    ).toHaveText(["Válido en la feria.", "No acumulable con otras promos."]);
+  });
+
+  test("a paused promotion has no page: a real 404", async ({ db, page }) => {
+    const tag = uniqueTag();
+    const paused = await db.seed.createPromotion({
+      nameEs: `Pausada ${tag}`,
+      slug: `pausada-${tag}`,
+    });
+
+    const response = await page.goto(`/promos/${paused.slug}`);
+
+    expect(response?.status()).toBe(404);
+  });
+
+  test("the cart's message leads to the promotion's page, in place", async ({
+    db,
+    page,
+  }) => {
+    const { articles, combo } = await setup({ db });
+    const [first] = articles;
+    await openCheckoutWith(page, [{ productId: first?.id ?? 0, quantity: 2 }]);
+    const link = page
+      .getByTestId("store-promotion-nudge")
+      .getByRole("link", { name: "Ver la promo" });
+    await expect(link).toHaveAttribute("href", `/promos/${combo.slug}`);
+
+    await expectInPlace(page, async () => {
+      await link.click();
+      await expect(page).toHaveURL(`/promos/${combo.slug}`);
+      await expect(page.getByTestId("store-promotion")).toBeVisible();
+    });
   });
 });
