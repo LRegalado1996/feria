@@ -24,7 +24,8 @@ export interface StorePromotionNudgeItem {
 
 export interface StorePromotionNudgeProps {
   className?: string;
-  currency: Currency;
+  /** The cart's currency, once its prices are known; until then, no message. */
+  currency: Currency | undefined;
   nudges: readonly StorePromotionNudgeItem[];
 }
 
@@ -34,8 +35,9 @@ export interface StorePromotionNudgeProps {
  * artículo más y aprovechá la promo de 3 x $ 600", or "… 2 promos de 3 x
  * $ 600" once there is one already, with a link to the promotion's page
  * (FER-093) to choose the one that completes it. In the store's accent,
- * never red. The region is always there, empty without a message, so a
- * message that appears as the cart changes is announced.
+ * never red. The region is always there, empty without a message (and
+ * before the cart's prices are known), so a message that appears as the
+ * cart changes, the first one too, is announced.
  */
 function StorePromotionNudge({
   className,
@@ -54,38 +56,41 @@ function StorePromotionNudge({
       data-slot="store-promotion-nudge"
       data-testid="store-promotion-nudges"
     >
-      {nudges.map(({ bundles, promotion }) => {
-        const rule = bundleLabel(promotion, {
-          currency,
-          locale,
-          template: copy.rule,
-        });
+      {currency === undefined
+        ? null
+        : nudges.map(({ bundles, promotion }) => {
+            const rule = bundleLabel(promotion, {
+              currency,
+              locale,
+              template: copy.rule,
+            });
 
-        return (
-          <p
-            className="flex items-start gap-2 bg-store-accent px-3 py-2.5 text-sm font-semibold text-store-foreground"
-            data-testid="store-promotion-nudge"
-            key={promotion.id}
-          >
-            <Gift aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-            <span className="min-w-0 flex-1">
-              {bundles > 1
-                ? interpolate(copy.nudge, {
-                    count: formatInteger(bundles, locale),
-                    rule,
-                  })
-                : interpolate(copy.nudgeOne, { rule })}{" "}
-              {/* Its articles to choose the one that completes it. */}
-              <Link
-                className="underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-store-contrast"
-                href={localizePath(promotionPath(promotion.slug), locale)}
+            return (
+              <p
+                className="flex items-start gap-2 bg-store-accent px-3 py-2.5 text-sm font-semibold text-store-foreground"
+                data-testid="store-promotion-nudge"
+                key={promotion.id}
               >
-                {copy.see}
-              </Link>
-            </span>
-          </p>
-        );
-      })}
+                <Gift aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                <span className="min-w-0 flex-1">
+                  {bundles > 1
+                    ? interpolate(copy.nudge, {
+                        count: formatInteger(bundles, locale),
+                        rule,
+                      })
+                    : interpolate(copy.nudgeOne, { rule })}{" "}
+                  {/* The message names no article: its page shows which
+                      ones complete the combo. */}
+                  <Link
+                    className="underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-store-contrast"
+                    href={localizePath(promotionPath(promotion.slug), locale)}
+                  >
+                    {copy.see}
+                  </Link>
+                </span>
+              </p>
+            );
+          })}
     </div>
   );
 }

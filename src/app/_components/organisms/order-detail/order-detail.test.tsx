@@ -285,6 +285,28 @@ describe("OrderDetail", () => {
     );
   });
 
+  test("two promotions of one name and rule each keep their line, sharing no key", async () => {
+    // React says so when two rows share a key, and may then drop one.
+    const error = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    const combo = {
+      bundleCount: 1,
+      bundlePriceAmount: 60_000,
+      bundleQuantity: 3,
+      discountAmount: 15_000,
+      name: "Combo",
+    };
+    setup({ gets: [makeOrder({ promotions: [combo, { ...combo }] })] });
+    await screen.findByTestId("order-detail");
+
+    expect(
+      within(screen.getByTestId("order-promotions")).getAllByRole("listitem")
+    ).toHaveLength(2);
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
+  });
+
   test("an order priced with no promotion lists none", async () => {
     setup();
     await screen.findByTestId("order-detail");

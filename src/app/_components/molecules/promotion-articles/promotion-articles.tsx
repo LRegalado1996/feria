@@ -43,8 +43,11 @@ export interface PromotionArticlesProps {
   currency: Currency;
   /** Adds one article; resolves once the screen said how it ended. */
   onAdd: (article: PromotionArticlesCandidate) => Promise<unknown>;
-  /** Adds a category's articles; resolves once the screen said how it ended. */
-  onAddCategory: (categoryId: number) => Promise<unknown>;
+  /**
+   * Adds a category's articles; resolves once the screen said how it
+   * ended: `true` when they were added.
+   */
+  onAddCategory: (categoryId: number) => Promise<boolean>;
   /** Takes an article out; resolves once the screen said how it ended. */
   onRemove: (article: PromotionArticlesItem) => Promise<unknown>;
 }
@@ -210,8 +213,10 @@ function PromotionArticles({
             disabled={categoryId === "" || busy.has("category")}
             onClick={() => {
               void run("category", async () => {
-                await onAddCategory(Number(categoryId));
-                setCategoryId("");
+                // A failed add keeps the choice, to send again as it is.
+                if (await onAddCategory(Number(categoryId))) {
+                  setCategoryId("");
+                }
               });
             }}
             type="button"

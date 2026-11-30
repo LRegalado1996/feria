@@ -5,6 +5,7 @@ export const promotions = {
     description: "En qué promos entra este artículo. Se guarda al tocar.",
     empty: "Todavía no hay promos. Creá una en Promociones.",
     failed: "No pudimos guardar las promos del artículo. Probá de nuevo.",
+    full: "Un artículo entra en {count} promos como mucho: sacalo de una para sumarlo a otra.",
     heading: "Promociones",
     manage: "Ir a Promociones",
     saved: "Promos del artículo guardadas.",

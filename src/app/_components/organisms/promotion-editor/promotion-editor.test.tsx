@@ -346,19 +346,21 @@ describe("PromotionEditor", () => {
         categoryId: 3,
         id: 4,
       });
+      // Added: the choice is cleared for the next one.
+      await waitFor(() => {
+        expect(select).toHaveValue("");
+      });
     }
   );
 
-  test("a failed category add says so and reports it", async () => {
+  test("a failed category add says so, reports it and keeps the category chosen", async () => {
     const { articles, user } = setup({ writes: { addCategory: "fail" } });
     const card = await articles();
+    const select = within(card).getByRole("combobox", {
+      name: "Add every article of a category",
+    });
 
-    await user.selectOptions(
-      within(card).getByRole("combobox", {
-        name: "Add every article of a category",
-      }),
-      "5"
-    );
+    await user.selectOptions(select, "5");
     await user.click(within(card).getByTestId("promotion-add-category"));
 
     expect(
@@ -368,6 +370,11 @@ describe("PromotionEditor", () => {
       expect.objectContaining({ code: "INTERNAL_SERVER_ERROR" }),
       { action: "Promotions.add_category" }
     );
+    // Kept, to send again as it is.
+    await waitFor(() => {
+      expect(within(card).getByTestId("promotion-add-category")).toBeEnabled();
+    });
+    expect(select).toHaveValue("5");
   });
 
   test("takes an article out and says which", async () => {

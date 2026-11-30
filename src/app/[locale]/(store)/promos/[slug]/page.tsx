@@ -17,7 +17,7 @@ import { absoluteUrl } from "@/lib/seo/origin";
 import { defaultShareImage } from "@/lib/seo/share-card";
 import { storeTitle } from "@/lib/seo/store-metadata";
 import { breadcrumbList, collectionPage } from "@/lib/seo/structured-data";
-import { formatPrice } from "@/lib/utils/format";
+import { businessDay, formatPrice } from "@/lib/utils/format";
 import { readPromotionPage } from "@/server/cache/promotion";
 import { readStore } from "@/server/cache/store";
 import type { PromotionPage as Promotion } from "@/server/services/promotion-page";
@@ -51,7 +51,14 @@ async function resolve({ params }: PromotionPageProps) {
     notFound();
   }
 
-  const promotion = await readPromotionPage(store, slug, locale);
+  // The store's day, read with the request: the cache keeps one page per
+  // day, so the one cached before midnight never answers after it.
+  const promotion = await readPromotionPage(
+    store,
+    slug,
+    locale,
+    businessDay(new Date())
+  );
 
   if (!promotion) {
     notFound();

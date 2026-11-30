@@ -16,6 +16,7 @@ import { articlePath } from "@/lib/catalog/paths";
 import type { Locale } from "@/lib/i18n/config";
 import { interpolate } from "@/lib/i18n/interpolate";
 import { localizePath } from "@/lib/i18n/paths";
+import { withRowKeys } from "@/lib/promotion/row-keys";
 import type { OrderStatus } from "@/lib/schemas/order";
 import { cn } from "@/lib/utils";
 import { type Currency, formatPrice } from "@/lib/utils/format";
@@ -160,13 +161,12 @@ function StoreOrder({
           <StoreCartDiscounts
             copy={copy.cart.promotions}
             currency={order.currencyCode}
-            discounts={order.promotions.map((promotion) => ({
+            discounts={withRowKeys(order.promotions).map((promotion) => ({
               bundlePriceAmount: promotion.bundlePriceAmount,
               bundleQuantity: promotion.bundleQuantity,
               bundles: promotion.bundleCount,
               discountAmount: promotion.discountAmount,
-              // Each promotion once per order, its words fixed since.
-              id: `${promotion.name}|${String(promotion.bundleQuantity)}|${String(promotion.bundlePriceAmount)}`,
+              id: promotion.key,
             }))}
             locale={locale}
           />

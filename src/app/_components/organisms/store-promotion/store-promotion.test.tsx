@@ -1,5 +1,5 @@
 import { screen, within } from "@testing-library/react";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
 import type { Locale } from "@/lib/i18n/config";
 import { DICTIONARIES, renderWithI18n } from "@/test/i18n";
@@ -167,6 +167,29 @@ describe("StorePromotion", () => {
     expect(
       [...terms.querySelectorAll("p")].map((paragraph) => paragraph.textContent)
     ).toEqual(["Válido en la feria.", "No acumulable.\nHasta agotar stock."]);
+  });
+
+  test("a paragraph written twice shows twice, each with a key of its own", () => {
+    const error = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    setup({
+      promotion: makePromotion({
+        terms: {
+          lang: "es",
+          text: "Hasta agotar stock.\n\nNo acumulable.\n\nHasta agotar stock.",
+        },
+      }),
+    });
+
+    expect(
+      [
+        ...screen.getByTestId("store-promotion-terms").querySelectorAll("p"),
+      ].map((paragraph) => paragraph.textContent)
+    ).toEqual(["Hasta agotar stock.", "No acumulable.", "Hasta agotar stock."]);
+    // React says so when two siblings share a key.
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
   });
 
   test("with a cover, the name sits on it", () => {

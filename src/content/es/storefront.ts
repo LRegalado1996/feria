@@ -277,7 +277,6 @@ export const storefront = {
   // A promotion's page (FER-093), at `/promos/<slug>`.
   promotion: {
     articles: "Artículos de la promo",
-    breadcrumb: "Promo",
     // Its description for search engines when the admin wrote none.
     description:
       "{rule} en {store}: llevá {quantity} artículos de la promo por {price}.",

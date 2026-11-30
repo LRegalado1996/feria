@@ -6,6 +6,7 @@ export const promotions: Dictionary["promotions"] = {
     description: "The promotions this article is in. Saved as you tap.",
     empty: "No promotions yet. Create one in Promotions.",
     failed: "We couldn't save the article's promotions. Try again.",
+    full: "An article can be in {count} promotions at most: take it out of one to add it to another.",
     heading: "Promotions",
     manage: "Go to Promotions",
     saved: "The article's promotions were saved.",

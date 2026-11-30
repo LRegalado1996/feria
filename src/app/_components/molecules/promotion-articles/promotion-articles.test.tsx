@@ -58,7 +58,10 @@ function setup({
     });
   };
   const onAdd = vi.fn(hold);
-  const onAddCategory = vi.fn(hold);
+  const onAddCategory = vi.fn(async (_categoryId: number) => {
+    await hold();
+    return true;
+  });
   const onRemove = vi.fn(hold);
   renderWithI18n(
     <PromotionArticles
@@ -291,6 +294,29 @@ describe("PromotionArticles", () => {
     expect(select).toBeEnabled();
     expect(select).toHaveValue("");
     expect(submit).toHaveTextContent("Add them all");
+  });
+
+  test("a category add that failed keeps the category chosen, to send again", async () => {
+    const { finish, onAddCategory, user } = setup();
+    onAddCategory.mockImplementationOnce(async () => {
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 0);
+      });
+      return false;
+    });
+    const select = screen.getByRole("combobox", {
+      name: "Add every article of a category",
+    });
+
+    await user.selectOptions(select, "5");
+    await user.click(screen.getByTestId("promotion-add-category"));
+    await finish();
+
+    await waitFor(() => {
+      expect(select).toBeEnabled();
+    });
+    expect(select).toHaveValue("5");
+    expect(screen.getByTestId("promotion-add-category")).toBeEnabled();
   });
 
   test("a request that fails anyway is reported, and its control comes back", async () => {
