@@ -36,6 +36,7 @@ import { toast } from "sonner";
 import { Button } from "@/app/_components/atoms/button";
 import { Skeleton } from "@/app/_components/atoms/skeleton";
 import { AdminPage } from "@/app/_components/molecules/admin-page";
+import { ArticlePromotions } from "@/app/_components/molecules/article-promotions";
 import type {
   AttributeFormResult,
   AttributeFormSaved,
@@ -1412,6 +1413,13 @@ function WizardEditor({
             >
               {searchSection}
             </WizardCard>
+            {article ? (
+              // The promotions it is in (FER-090): saved on their own, at
+              // each tap, never with the article's form.
+              <div className="min-w-0 rounded-lg border bg-card p-4 text-card-foreground md:p-5">
+                <ArticlePromotions productId={article.id} />
+              </div>
+            ) : null}
           </>
         }
       >

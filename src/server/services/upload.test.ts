@@ -6,7 +6,13 @@ import { PgTable } from "drizzle-orm/pg-core";
 import { describe, expect, test, vi } from "vitest";
 
 import * as schema from "@/server/db/schema";
-import { banner, category, productImage, store } from "@/server/db/schema";
+import {
+  banner,
+  category,
+  productImage,
+  promotion,
+  store,
+} from "@/server/db/schema";
 import { createMockDatabase } from "@/server/test/context";
 import { renderQuery } from "@/server/test/render-sql";
 
@@ -241,6 +247,8 @@ describe("cleanUpOrphanBlobs", () => {
       [store],
       [banner],
       [banner],
+      [promotion],
+      [promotion],
     ]);
     expect(
       db.$["select.where"].mock.calls.map(([where]) => renderQuery(where))
@@ -253,6 +261,8 @@ describe("cleanUpOrphanBlobs", () => {
         '"store"."catalogCoverPhoneUrl"',
         '"banner"."imageUrl"',
         '"banner"."imagePhoneUrl"',
+        '"promotion"."coverUrl"',
+        '"promotion"."coverPhoneUrl"',
       ].map((column) => ({
         params: ["https://%/qa/%"],
         // Whatever the case of its scheme or host: a row saved as
@@ -260,7 +270,7 @@ describe("cleanUpOrphanBlobs", () => {
         sql: `${column} ilike $1`,
       }))
     );
-    // All seven in one snapshot, so a cover moved from one column to another
+    // All nine in one snapshot, so a cover moved from one column to another
     // between two reads is seen in one of them.
     expect(db.$.transaction).toHaveBeenCalledExactlyOnceWith(
       expect.any(Function),
@@ -339,8 +349,8 @@ describe("IMAGE_URL_COLUMNS", () => {
           .map((column) => `${getTableName(table)}.${column.name}`)
       );
 
-    // The scan finds the article photos, both catalog covers (FER-043) and
-    // the home's banners (FER-020).
+    // The scan finds the article photos, both catalog covers (FER-043),
+    // the home's banners (FER-020) and the promotions' covers (FER-090).
     expect(new Set(imageColumns)).toEqual(
       new Set([
         "banner.imagePhoneUrl",
@@ -348,6 +358,8 @@ describe("IMAGE_URL_COLUMNS", () => {
         "category.coverPhoneUrl",
         "category.coverUrl",
         "product_image.url",
+        "promotion.coverPhoneUrl",
+        "promotion.coverUrl",
         "store.catalogCoverPhoneUrl",
         "store.catalogCoverUrl",
       ])

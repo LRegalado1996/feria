@@ -81,6 +81,7 @@ One markdown file per ticket, key `FER`. Read [the project overview](../project/
 | [FER-067](FER-067-banner-photo-cleanup-race.md)        | A banner photo is never deleted while a save starts using it | P2       | todo   |
 | [FER-068](FER-068-stale-order-save.md)                 | Saving a page's order from an old screen asks first          | P2       | todo   |
 | [FER-071](FER-071-settings-form-follows-newer-read.md) | The store settings form follows a newer read                 | P2       | todo   |
+| [FER-090](FER-090-promotions-in-the-admin.md)          | Promotions in the admin                                      | P0       | done   |
 
 ### M4 Storefront and orders
 
@@ -119,6 +120,10 @@ One markdown file per ticket, key `FER`. Read [the project overview](../project/
 | [FER-081](FER-081-unlisted-parent-in-the-breadcrumb.md)       | An empty category's breadcrumb does not link to an unlisted group | P2       | todo       |
 | [FER-084](FER-084-shipping-and-returns-in-structured-data.md) | Shipping and returns in an article's structured data              | P2       | todo       |
 | [FER-086](FER-086-how-to-buy-lighter.md)                      | A lighter "how to buy" block and smaller cover controls           | P1       | done       |
+| [FER-091](FER-091-the-cart-charges-the-promotion.md)          | The cart charges the promotion                                    | P0       | todo       |
+| [FER-092](FER-092-promotion-mark-on-articles.md)              | A promotion's mark on its articles                                | P0       | todo       |
+| [FER-093](FER-093-promotion-page.md)                          | A promotion's page                                                | P0       | todo       |
+| [FER-094](FER-094-cart-suggestions-for-a-promotion.md)        | Suggestions to complete a promotion in the cart                   | P0       | todo       |
 
 ### M5 Metrics
 
@@ -162,4 +167,6 @@ One markdown file per ticket, key `FER`. Read [the project overview](../project/
 027, 043, 011, 050 → 051
 024 → 029 → 030
 everything P0 → 031 → 032
+019, 043 → 090 → 091 → 094
+090 → 093 → 092
 ```

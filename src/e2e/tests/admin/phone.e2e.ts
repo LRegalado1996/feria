@@ -185,6 +185,7 @@ test.describe("Admin on a phone", () => {
     for (const [path, heading] of [
       ["/admin/categories", "Categorías"],
       ["/admin/filters", "Filtros"],
+      ["/admin/promotions", "Promociones"],
       ["/admin/settings", "Ajustes"],
     ] as const) {
       await test.step(path, async () => {

@@ -313,6 +313,12 @@ function setup({
           );
         })
       : createOrpcHandler("product.get", spies.get),
+    // The article's promotions card (FER-090) has its own tests: here the
+    // store has none.
+    createOrpcHandler("promotion.forArticle", () => ({
+      currencyCode: "UYU",
+      promotions: [],
+    })),
     createOrpcHandler("category.list", () => [
       makeStoreCategory({ id: 3, nameEs: "Bijouterie", slug: "bijouterie" }),
       makeStoreCategory({
@@ -2165,7 +2171,7 @@ describe("ProductWizard: one screen for an article from the list", () => {
       .getAllByRole("heading", { level: 2 })
       .map((heading) => heading.textContent);
 
-  test("shows a draft with everything on one screen: what is missing, photos, details, filters, then the store's previews, no steps", async () => {
+  test("shows a draft with everything on one screen: what is missing, photos, details, filters, then the store's previews and its promotions, no steps", async () => {
     setup();
     await screen.findByTestId("product-screen");
 
@@ -2180,6 +2186,7 @@ describe("ProductWizard: one screen for an article from the list", () => {
       "Filters",
       "Card in the store",
       "Search and sharing",
+      "Promotions",
     ]);
     expect(
       screen.queryByRole("navigation", { name: "Steps to load the article" })
@@ -2341,6 +2348,7 @@ describe("ProductWizard: one screen for an article from the list", () => {
       "Filters",
       "Card in the store",
       "Search and sharing",
+      "Promotions",
     ]);
     // No panel (Lucas, 2026-11-18): the other actions are a menu beside
     // the main one.

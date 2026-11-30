@@ -811,6 +811,7 @@ export const admin: Dictionary["admin"] = {
     orders: "Orders",
     pages: "Pages",
     products: "Articles",
+    promotions: "Promotions",
     settings: "Settings",
     users: "Users",
   },

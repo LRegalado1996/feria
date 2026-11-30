@@ -232,6 +232,13 @@
       "when": 1795661492778,
       "tag": "0032_view_tracking",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1795749086848,
+      "tag": "0033_promotions",
+      "breakpoints": true
     }
   ]
 }

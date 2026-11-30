@@ -830,6 +830,7 @@ export const admin = {
     orders: "Pedidos",
     pages: "Páginas",
     products: "Artículos",
+    promotions: "Promociones",
     settings: "Ajustes",
     users: "Usuarios",
   },
