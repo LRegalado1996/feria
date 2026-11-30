@@ -24,6 +24,7 @@ import { useNow } from "@/lib/hooks/ui";
 import { interpolate } from "@/lib/i18n/interpolate";
 import { localizePath } from "@/lib/i18n/paths";
 import { bundleLabel } from "@/lib/promotion/labels";
+import { withRowKeys } from "@/lib/promotion/row-keys";
 import type { OrderStatus } from "@/lib/schemas/order";
 import { cn } from "@/lib/utils";
 import {
@@ -261,7 +262,7 @@ function OrderDetail({ from, id, renderedAt }: OrderDetailProps) {
               {found.promotions.length > 0 ? (
                 // What its promotions took off, as it was charged (FER-091).
                 <ul className="border-t pt-2" data-testid="order-promotions">
-                  {found.promotions.map((promotion) => {
+                  {withRowKeys(found.promotions).map((promotion) => {
                     const rule = bundleLabel(promotion, {
                       currency: found.currencyCode,
                       locale,
@@ -271,8 +272,7 @@ function OrderDetail({ from, id, renderedAt }: OrderDetailProps) {
                     return (
                       <li
                         className="flex items-baseline gap-3 py-1 text-sm"
-                        // Each promotion once per order, its words fixed.
-                        key={`${promotion.name}|${String(promotion.bundleQuantity)}|${String(promotion.bundlePriceAmount)}`}
+                        key={promotion.key}
                       >
                         <span className="min-w-0 flex-1">
                           {promotion.bundleCount > 1
