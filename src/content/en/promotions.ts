@@ -6,6 +6,7 @@ export const promotions: Dictionary["promotions"] = {
     description: "The promotions this article is in. Saved as you tap.",
     empty: "No promotions yet. Create one in Promotions.",
     failed: "We couldn't save the article's promotions. Try again.",
+    full: "An article can be in {count} promotions at most: take it out of one to add it to another.",
     heading: "Promotions",
     manage: "Go to Promotions",
     saved: "The article's promotions were saved.",
@@ -115,9 +116,11 @@ export const promotions: Dictionary["promotions"] = {
     isActiveHint:
       "Paused, the cart does not apply it and its page is hidden. Its days count too.",
     markColor: "Label color",
+    markBackground: "Background color",
     markColorHint:
-      "The label sits on the photo of each article in the promotion. Its text turns black or white, whichever reads better.",
+      "The label sits on the photo of each article in the promotion. Pick its background and its text: the preview shows how it looks.",
     markColorReset: "Back to lime",
+    markText: "Text color",
     nameEn: "Name in English",
     nameEs: "Name in Spanish",
     slug: "Address",

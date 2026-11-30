@@ -62,6 +62,7 @@ function makePromotion(
     id: 4,
     isActive: false,
     markColor: "#c8f31d",
+    markTextColor: "#15160f",
     nameEn: null,
     nameEs: "Armá tu combo",
     slug: "combo",
@@ -86,6 +87,7 @@ const UNCHANGED = {
   id: 4,
   isActive: false,
   markColor: "#c8f31d",
+  markTextColor: "#15160f",
   nameEn: null,
   nameEs: "Armá tu combo",
   slug: "combo",
@@ -221,19 +223,24 @@ describe("PromotionForm", () => {
     });
   });
 
-  test("says no rule while the number of articles is past the limit, and says it again once it is a rule", async () => {
+  test("says no rule and previews no label while the number of articles is past the limit, never the label's color as its words, and both come back once it is a rule", async () => {
     const { field, user } = setup();
 
     await user.clear(field("Number of articles"));
     await user.type(field("Number of articles"), "11");
 
     expect(screen.queryByTestId("promotion-form-rule")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("promotion-form-mark")).not.toBeInTheDocument();
+    expect(screen.queryByText("#c8f31d")).not.toBeInTheDocument();
 
     await user.clear(field("Number of articles"));
     await user.type(field("Number of articles"), "10");
 
     expect(screen.getByTestId("promotion-form-rule")).toHaveTextContent(
       "10 for UYU 600"
+    );
+    expect(screen.getByTestId("promotion-form-mark").textContent).toBe(
+      "10 for UYU\u00A0600"
     );
   });
 
@@ -548,31 +555,70 @@ describe("PromotionForm", () => {
     });
   });
 
-  test("picks the label's color: shows the label in it with the words that read on it, sends it, and goes back to the lime", async () => {
+  test("picks the label's background and its words' color on its preview, sends both, and puts both back to the lime and the ink", async () => {
     const { onSave, save, user } = setup();
-    const color = screen.getByLabelText("Label color");
-    const back = screen.getByRole("button", { name: "Back to lime" });
-    const mark = screen.getByTestId("promotion-form-mark");
+    const group = screen.getByRole("group", { name: "Label color" });
+    const background = within(group).getByLabelText("Background color");
+    const text = within(group).getByLabelText("Text color");
+    const back = within(group).getByRole("button", { name: "Back to lime" });
+    const mark = within(group).getByTestId("promotion-form-mark");
 
-    expect(color).toHaveValue("#c8f31d");
+    expect(background).toHaveValue("#c8f31d");
+    expect(text).toHaveValue("#15160f");
     expect(back).toBeDisabled();
-    fireEvent.change(color, { target: { value: "#1e3a8a" } });
+    fireEvent.change(background, { target: { value: "#1e3a8a" } });
+    // One color off its default is enough to go back.
+    expect(back).toBeEnabled();
+    fireEvent.change(text, { target: { value: "#ffffff" } });
 
     // The rule's sign and figure never break apart: a no-break space.
     expect(mark.textContent).toBe("3 for UYU\u00A0600");
     expect(mark.style.getPropertyValue("--store-mark")).toBe("#1e3a8a");
-    expect(mark).toHaveAttribute("data-ink", "light");
+    expect(mark.style.getPropertyValue("--store-mark-ink")).toBe("#ffffff");
     await save();
     await waitFor(() => {
       expect(onSave).toHaveBeenCalledExactlyOnceWith({
         ...UNCHANGED,
         markColor: "#1e3a8a",
+        markTextColor: "#ffffff",
       });
     });
 
     await user.click(back);
-    expect(color).toHaveValue("#c8f31d");
-    expect(mark).toHaveAttribute("data-ink", "dark");
+    expect(background).toHaveValue("#c8f31d");
+    expect(text).toHaveValue("#15160f");
+    expect(mark.style.getPropertyValue("--store-mark")).toBe("#c8f31d");
+    expect(mark.style.getPropertyValue("--store-mark-ink")).toBe("#15160f");
+    expect(back).toBeDisabled();
+  });
+
+  test("a read without the label's colors, from a build without them, starts from the lime and the ink, and saves them", async () => {
+    const { onSave, save } = setup({
+      promotion: makePromotion({
+        markColor: undefined,
+        markTextColor: undefined,
+      }),
+    });
+
+    expect(screen.getByLabelText("Background color")).toHaveValue("#c8f31d");
+    expect(screen.getByLabelText("Text color")).toHaveValue("#15160f");
+    await save();
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalledExactlyOnceWith(UNCHANGED);
+    });
+  });
+
+  test("goes back to the lime and the ink from the words' color alone", async () => {
+    const { user } = setup();
+    const text = screen.getByLabelText("Text color");
+    const back = screen.getByRole("button", { name: "Back to lime" });
+
+    fireEvent.change(text, { target: { value: "#ffffff" } });
+    expect(back).toBeEnabled();
+    await user.click(back);
+
+    expect(text).toHaveValue("#15160f");
+    expect(back).toBeDisabled();
   });
 
   test("follows a newer read, keeping what this admin is typing", async () => {

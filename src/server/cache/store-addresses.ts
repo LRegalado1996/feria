@@ -135,7 +135,8 @@ const storeAddressBook = createStoreAddressBook({
     await withStatementTimeout(
       db,
       ADDRESSES_STATEMENT_TIMEOUT_MS,
-      // The promotions running on the store's day (FER-093).
+      // By the store's day, not UTC's (FER-093): a promotion's page answers
+      // until the store's midnight, as the cart applies it.
       async (tx) =>
         await listStoreAddresses(tx, { today: businessDay(new Date()) })
     ),

@@ -49,6 +49,7 @@ function makeRow(overrides: Record<string, unknown> = {}) {
     id: 8,
     kind: "bundle_price",
     markColor: "#1e3a8a",
+    markTextColor: "#ffffff",
     slug: "combo",
     ...overrides,
   };
@@ -108,8 +109,9 @@ describe("getPromotionPage", () => {
       },
       description: { lang: "es", text: "Llevá tres." },
       lang: "es",
-      // The color its rule is drawn in, as its mark (FER-092).
+      // The colors its rule is drawn in, as its mark (FER-092).
       markColor: "#1e3a8a",
+      markTextColor: "#ffffff",
       name: "Armá tu combo",
       slug: "combo",
       terms: { lang: "es", text: "Bases." },

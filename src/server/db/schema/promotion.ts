@@ -22,6 +22,7 @@ import {
   PROMOTION_KINDS,
   PROMOTION_MARK_COLOR_DEFAULT,
   PROMOTION_MARK_COLOR_PATTERN,
+  PROMOTION_MARK_TEXT_COLOR_DEFAULT,
   PROMOTION_NAME_MAX_LENGTH,
   PROMOTION_TERMS_MAX_LENGTH,
 } from "@/lib/schemas/promotion";
@@ -64,8 +65,8 @@ const markColorPattern = sql.raw(`'${PROMOTION_MARK_COLOR_PATTERN.source}'`);
  * `isActive` and between its days, both included, read against the
  * business day in `America/Montevideo`; either day may be left out. Its
  * page is `/promos/<slug>`, with a cover held whole as a category's. Its
- * mark on its articles' photos is `markColor` (FER-092), a lowercase hex
- * color, the store's lime by default.
+ * mark on its articles' photos is `markTextColor` on `markColor` (FER-092),
+ * lowercase hex colors, the store's ink on its lime by default.
  */
 export const promotion = pgTable(
   "promotion",
@@ -88,6 +89,7 @@ export const promotion = pgTable(
     coverPhoneWidth: integer(),
     coverPhoneHeight: integer(),
     markColor: text().notNull().default(PROMOTION_MARK_COLOR_DEFAULT),
+    markTextColor: text().notNull().default(PROMOTION_MARK_TEXT_COLOR_DEFAULT),
     ...timestamps,
   },
   // The pair's unique index leads with `storeId`, so it also serves that
@@ -111,6 +113,10 @@ export const promotion = pgTable(
     check(
       "promotion_mark_color_format",
       sql`${table.markColor} ~ ${markColorPattern}`
+    ),
+    check(
+      "promotion_mark_text_color_format",
+      sql`${table.markTextColor} ~ ${markColorPattern}`
     ),
     check(
       "promotion_days_in_order",

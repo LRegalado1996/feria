@@ -35,12 +35,26 @@ export const PROMOTION_PRODUCTS_PER_ADD_MAX = 100;
 /** The promotions one article's form sets at once. */
 export const ARTICLE_PROMOTIONS_MAX = 50;
 /**
- * The color of a promotion's mark on its articles' photos (FER-092): a hex
- * color as `<input type="color">` gives it, the store's lime accent until
- * the admin picks another.
+ * The two colors of a promotion's mark on its articles' photos (FER-092),
+ * its fill and its words, each a hex color as `<input type="color">` gives
+ * it: the store's lime and its ink until the admin picks others, whatever
+ * those show together. Lowercased, as the database's checks hold them,
+ * whatever case the theme writes them in.
  */
-export const PROMOTION_MARK_COLOR_DEFAULT: string = STORE_THEME.accent;
+export const PROMOTION_MARK_COLOR_DEFAULT: string =
+  STORE_THEME.accent.toLowerCase();
+export const PROMOTION_MARK_TEXT_COLOR_DEFAULT: string =
+  STORE_THEME.foreground.toLowerCase();
 export const PROMOTION_MARK_COLOR_PATTERN = /^#[0-9a-f]{6}$/u;
+
+/** One of a mark's colors as sent: a `#rrggbb`, lowercased. */
+function markColorSchema(error: string) {
+  return z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(PROMOTION_MARK_COLOR_PATTERN, { error });
+}
 
 // Coerced: the REST surface reads ids from the path. `Number("")` is 0,
 // which `positive()` refuses.
@@ -125,15 +139,9 @@ export const updatePromotionSchema = z
     endsOn: daySchema,
     id: pathIdSchema,
     isActive: z.boolean(),
-    // Left out by a tab older than it: the stored color stays.
-    markColor: z
-      .string()
-      .trim()
-      .toLowerCase()
-      .regex(PROMOTION_MARK_COLOR_PATTERN, {
-        error: "Pick a color as #rrggbb",
-      })
-      .optional(),
+    // Each left out by a tab older than it: the stored color stays.
+    markColor: markColorSchema("Pick a color as #rrggbb").optional(),
+    markTextColor: markColorSchema("Pick a color as #rrggbb").optional(),
     slug: z.string().trim().refine(isPromotionSlug, {
       error: "Enter an address: lowercase words joined by hyphens",
     }),
@@ -389,6 +397,7 @@ export interface PromotionFormFields {
   endsOn: string;
   isActive: boolean;
   markColor: string;
+  markTextColor: string;
   nameEn: string;
   nameEs: string;
   slug: string;
@@ -423,13 +432,8 @@ export function createPromotionFormSchema(messages: PromotionFormMessages) {
       ),
       endsOn: formDay(messages.dateInvalid),
       isActive: z.boolean(),
-      markColor: z
-        .string()
-        .trim()
-        .toLowerCase()
-        .regex(PROMOTION_MARK_COLOR_PATTERN, {
-          error: messages.markColorInvalid,
-        }),
+      markColor: markColorSchema(messages.markColorInvalid),
+      markTextColor: markColorSchema(messages.markColorInvalid),
       slug: z
         .string()
         .trim()

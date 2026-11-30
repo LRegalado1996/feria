@@ -33,6 +33,18 @@ describe("checkoutFailure", () => {
       makeError("NOT_FOUND", { message: "Article not found" }),
       "stale",
     ],
+    // A promotion that ended or a price that changed since the shopper
+    // confirmed (FER-091): theirs to see again before the order.
+    [
+      "a total that changed",
+      makeError("CONFLICT", { message: "Order total changed" }),
+      "stale",
+    ],
+    [
+      "another conflict",
+      makeError("CONFLICT", { message: "Order already placed" }),
+      "unexpected",
+    ],
     [
       "a malformed request",
       makeError("BAD_REQUEST", { message: "Input validation failed" }),

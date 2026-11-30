@@ -1,15 +1,21 @@
+import { cva } from "class-variance-authority";
+
 import { useDictionary } from "@/lib/hooks/i18n";
 import type { PromotionState } from "@/lib/schemas/promotion";
 import { cn } from "@/lib/utils";
 
 /** Each state's chip: green only while the cart applies it. */
-const STATE_CHIPS = {
-  ended: "bg-muted text-muted-foreground",
-  paused: "bg-muted text-muted-foreground",
-  running:
-    "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
-  scheduled: "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300",
-} satisfies Record<PromotionState, string>;
+const promotionStateChipVariants = cva("rounded-full px-2 py-0.5 text-xs", {
+  variants: {
+    state: {
+      ended: "bg-muted text-muted-foreground",
+      paused: "bg-muted text-muted-foreground",
+      running:
+        "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
+      scheduled: "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300",
+    } satisfies Record<PromotionState, string>,
+  },
+});
 
 export interface PromotionStateChipProps {
   className?: string;
@@ -27,11 +33,7 @@ function PromotionStateChip({ className, state }: PromotionStateChipProps) {
 
   return (
     <span
-      className={cn(
-        "rounded-full px-2 py-0.5 text-xs",
-        STATE_CHIPS[state],
-        className
-      )}
+      className={cn(promotionStateChipVariants({ state }), className)}
       data-slot="promotion-state-chip"
       data-state={state}
       data-testid="promotion-state"
@@ -41,4 +43,4 @@ function PromotionStateChip({ className, state }: PromotionStateChipProps) {
   );
 }
 
-export { PromotionStateChip };
+export { PromotionStateChip, promotionStateChipVariants };

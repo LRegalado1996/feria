@@ -607,6 +607,10 @@ describe("StoreCartPanel", () => {
       ["Fetching the current prices…", "pending"],
       ["Fetching the current prices…", "pending"],
     ]);
+    // The promotion's region is there already, empty, so the first message
+    // that the prices bring is announced (FER-091).
+    const nudges = screen.getByTestId("store-promotion-nudges");
+    expect(nudges).toBeEmptyDOMElement();
     server.use(createOrpcHandler("catalog.cartProducts", cartProducts));
     cartProducts.mockResolvedValue([makeProduct(4), makeProduct(9)]);
 
@@ -619,6 +623,7 @@ describe("StoreCartPanel", () => {
       ]);
     });
     expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByTestId("store-promotion-nudges")).toBe(nudges);
   });
 
   test.each([

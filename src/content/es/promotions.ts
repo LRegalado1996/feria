@@ -5,6 +5,7 @@ export const promotions = {
     description: "En qué promos entra este artículo. Se guarda al tocar.",
     empty: "Todavía no hay promos. Creá una en Promociones.",
     failed: "No pudimos guardar las promos del artículo. Probá de nuevo.",
+    full: "Un artículo entra en {count} promos como mucho: sacalo de una para sumarlo a otra.",
     heading: "Promociones",
     manage: "Ir a Promociones",
     saved: "Promos del artículo guardadas.",
@@ -114,9 +115,11 @@ export const promotions = {
     isActiveHint:
       "Pausada, el carrito no la aplica y su página no se ve. Sus fechas también cuentan.",
     markColor: "Color de la etiqueta",
+    markBackground: "Color de fondo",
     markColorHint:
-      "La etiqueta va sobre la foto de cada artículo de la promo. El texto se pone negro o blanco, el que mejor se lea.",
+      "La etiqueta va sobre la foto de cada artículo de la promo. Elegí el fondo y la letra: la vista previa muestra cómo queda.",
     markColorReset: "Volver al lima",
+    markText: "Color de la letra",
     nameEn: "Nombre en inglés",
     nameEs: "Nombre en español",
     slug: "Dirección",

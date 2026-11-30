@@ -30,7 +30,7 @@ Taken while building, for Lucas to confirm:
 
 Built as:
 
-- `src/app/[locale]/(store)/promos/[slug]/page.tsx`, rendered whole behind no boundary (`instant = false`), over `readPromotionPage` (`src/server/cache/promotion.ts`: cached under the catalog's tag, which every promotion write drops, and fresh at the next business day, `dayLife`), which reads `getPromotionPage` (`src/server/services/promotion-page.ts`). The view is `organisms/store-promotion`.
+- `src/app/[locale]/(store)/promos/[slug]/page.tsx`, rendered whole behind no boundary (`instant = false`), over `readPromotionPage` (`src/server/cache/promotion.ts`: cached under the catalog's tag, which every promotion write drops, one entry per business day, which the page reads with the request and passes in, so a page cached before midnight never answers after it, refreshed within the day by `dayLife`), which reads `getPromotionPage` (`src/server/services/promotion-page.ts`). The view is `organisms/store-promotion`.
 - The real 404: the proxy decides `/promos/<slug>` against the slugs of the promotions running on the store's business day, read with the store's other addresses (`listStoreAddresses`, `src/lib/catalog/store-address.ts`).
 - `promos` in `RESERVED_CATEGORY_SLUGS`; migration `0035` renames a category or a page holding it, as `0030` does for `contacto`.
 - The sitemap and `llms.txt` list the running promotions (`listRunningPromotionPages`).

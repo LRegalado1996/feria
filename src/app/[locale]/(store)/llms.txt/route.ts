@@ -50,7 +50,8 @@ export async function GET(_request: Request, { params }: LlmsContext) {
     listIndexableArticles(db, { storeId: store.id }),
     listIndexableCategories(db, { locale, storeId: store.id }),
     listIndexablePages(db, { locale, storeId: store.id }),
-    // The promotions running on the store's day (FER-093).
+    // By the store's day, not UTC's (FER-093): a promotion's last day
+    // lasts until the store's midnight, as the cart applies it.
     listRunningPromotionPages(db, {
       locale,
       storeId: store.id,

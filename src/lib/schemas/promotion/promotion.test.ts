@@ -1,6 +1,8 @@
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { PRODUCT_PRICE_MAX } from "@/lib/schemas/catalog";
+import type * as Theme from "@/styles/theme";
+import { STORE_THEME } from "@/styles/theme";
 
 import {
   addPromotionProductsSchema,
@@ -8,6 +10,9 @@ import {
   createPromotionFormSchema,
   createPromotionSchema,
   isPromotionSlug,
+  PROMOTION_MARK_COLOR_DEFAULT,
+  PROMOTION_MARK_COLOR_PATTERN,
+  PROMOTION_MARK_TEXT_COLOR_DEFAULT,
   PROMOTION_PRODUCTS_PER_ADD_MAX,
   promotionState,
   setArticlePromotionsSchema,
@@ -67,6 +72,7 @@ function makeFields(overrides: Record<string, unknown> = {}) {
     endsOn: "",
     isActive: true,
     markColor: "#c8f31d",
+    markTextColor: "#15160f",
     nameEn: "",
     nameEs: "Combo",
     slug: "combo",
@@ -158,16 +164,18 @@ describe("updatePromotionSchema", () => {
     ).toEqual(makeUpdate({ termsEs: "Bases" }));
   });
 
-  test("takes a label color as #rrggbb, lowercased, or leaves it out for a tab older than it", () => {
-    expect(
-      updatePromotionSchema.parse(makeUpdate({ markColor: "#1E3A8A" }))
-        .markColor
-    ).toBe("#1e3a8a");
-    expect(updatePromotionSchema.parse(makeUpdate()).markColor).toBeUndefined();
-    expect(
-      updatePromotionSchema.safeParse(makeUpdate({ markColor: "red" })).success
-    ).toBe(false);
-  });
+  test.each(["markColor", "markTextColor"] as const)(
+    "takes the label's %s as #rrggbb, lowercased, or leaves it out for a tab older than it",
+    (name) => {
+      expect(
+        updatePromotionSchema.parse(makeUpdate({ [name]: "#1E3A8A" }))[name]
+      ).toBe("#1e3a8a");
+      expect(updatePromotionSchema.parse(makeUpdate())[name]).toBeUndefined();
+      expect(
+        updatePromotionSchema.safeParse(makeUpdate({ [name]: "red" })).success
+      ).toBe(false);
+    }
+  );
 
   test.each([
     ["2026-12-05", "2026-12-04", false],
@@ -382,6 +390,7 @@ describe("createPromotionFormSchema", () => {
       endsOn: null,
       isActive: true,
       markColor: "#c8f31d",
+      markTextColor: "#15160f",
       nameEn: null,
       nameEs: "Combo",
       slug: "combo-feria",
@@ -417,14 +426,17 @@ describe("createPromotionFormSchema", () => {
     expect(issuesOf(schema.safeParse(makeFields(overrides)))).toEqual([]);
   });
 
-  test("lowercases the label's color, and refuses one that is not #rrggbb", () => {
-    expect(schema.parse(makeFields({ markColor: " #1E3A8A " })).markColor).toBe(
-      "#1e3a8a"
-    );
-    expect(
-      issuesOf(schema.safeParse(makeFields({ markColor: "blue" })))
-    ).toEqual([["markColor", "mark color invalid"]]);
-  });
+  test.each(["markColor", "markTextColor"] as const)(
+    "lowercases the label's %s, and refuses one that is not #rrggbb",
+    (name) => {
+      expect(schema.parse(makeFields({ [name]: " #1E3A8A " }))[name]).toBe(
+        "#1e3a8a"
+      );
+      expect(
+        issuesOf(schema.safeParse(makeFields({ [name]: "blue" })))
+      ).toEqual([[name, "mark color invalid"]]);
+    }
+  );
 
   test("takes the last day equal to the first, and the English texts with the English name", () => {
     expect(
@@ -442,5 +454,42 @@ describe("createPromotionFormSchema", () => {
       startsOn: "2026-12-05",
       termsEn: "Terms",
     });
+  });
+});
+
+describe("the label's default colors", () => {
+  afterEach(() => {
+    vi.doUnmock("@/styles/theme");
+    vi.resetModules();
+  });
+
+  test("are the store's lime and ink, each a #rrggbb the database's checks take", () => {
+    expect(PROMOTION_MARK_COLOR_DEFAULT).toBe(STORE_THEME.accent);
+    expect(PROMOTION_MARK_TEXT_COLOR_DEFAULT).toBe(STORE_THEME.foreground);
+    expect(PROMOTION_MARK_COLOR_DEFAULT).toMatch(PROMOTION_MARK_COLOR_PATTERN);
+    expect(PROMOTION_MARK_TEXT_COLOR_DEFAULT).toMatch(
+      PROMOTION_MARK_COLOR_PATTERN
+    );
+  });
+
+  test("are lowercased from a theme written in capitals, so the checks still hold", async () => {
+    vi.resetModules();
+    vi.doMock("@/styles/theme", async (importOriginal) => {
+      const actual = await importOriginal<typeof Theme>();
+
+      return {
+        ...actual,
+        STORE_THEME: {
+          ...actual.STORE_THEME,
+          accent: "#C8F31D",
+          foreground: "#15160F",
+        },
+      };
+    });
+
+    const schemas = await import(".");
+
+    expect(schemas.PROMOTION_MARK_COLOR_DEFAULT).toBe("#c8f31d");
+    expect(schemas.PROMOTION_MARK_TEXT_COLOR_DEFAULT).toBe("#15160f");
   });
 });

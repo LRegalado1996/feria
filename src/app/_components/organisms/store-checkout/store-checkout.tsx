@@ -144,15 +144,16 @@ function CheckoutBody() {
             />
           ))}
         </ul>
+        {/* One article short of another combo (FER-091). There from the
+            first line, so the first message is announced too. */}
+        <StorePromotionNudge
+          className="pt-4"
+          currency={cart.total?.currency}
+          nudges={cart.nudges}
+        />
         {cart.total ? (
           <>
-            {/* One article short of another combo (FER-091), and what
-                would complete it (FER-094). */}
-            <StorePromotionNudge
-              className="pt-4"
-              currency={cart.total.currency}
-              nudges={cart.nudges}
-            />
+            {/* What would complete it (FER-094). */}
             <StorePromotionSuggestions
               cartIds={cart.lines.map((line) => line.item.productId)}
               currency={cart.total.currency}

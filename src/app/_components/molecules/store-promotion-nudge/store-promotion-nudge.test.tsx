@@ -19,10 +19,20 @@ const COMBO = {
 function setup({
   locale = "en",
   nudges = [{ bundles: 1, promotion: COMBO }],
-}: { locale?: Locale; nudges?: StorePromotionNudgeItem[] } = {}) {
-  renderWithI18n(<StorePromotionNudge currency="UYU" nudges={nudges} />, {
-    locale,
-  });
+  priced = true,
+}: {
+  locale?: Locale;
+  nudges?: StorePromotionNudgeItem[];
+  /** Whether the cart's prices, and so its currency, are known yet. */
+  priced?: boolean;
+} = {}) {
+  renderWithI18n(
+    <StorePromotionNudge
+      currency={priced ? "UYU" : undefined}
+      nudges={nudges}
+    />,
+    { locale }
+  );
 
   return {
     messages: () =>
@@ -78,6 +88,14 @@ describe("StorePromotionNudge", () => {
       expect(screen.getByRole("link", { name })).toHaveAttribute("href", href);
     }
   );
+
+  test("before the cart's prices are known, the region is there and says nothing", () => {
+    const { messages, region } = setup({ priced: false });
+
+    expect(region()).toHaveAttribute("aria-live", "polite");
+    expect(region()).toBeEmptyDOMElement();
+    expect(messages()).toEqual([]);
+  });
 
   test("a region that is always there, empty without a message, so one that appears is announced", () => {
     const { messages, region } = setup({ nudges: [] });

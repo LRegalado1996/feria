@@ -77,7 +77,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     listIndexableCategories(db, { locale: DEFAULT_LOCALE, storeId: store.id }),
     // The home is `/`, listed once as the home; its own address leads there.
     listIndexablePages(db, { locale: DEFAULT_LOCALE, storeId: store.id }),
-    // The promotions running on the store's day (FER-093).
+    // By the store's day, not UTC's (FER-093): a promotion's last day
+    // lasts until the store's midnight, as the cart applies it.
     listRunningPromotionPages(db, {
       locale: DEFAULT_LOCALE,
       storeId: store.id,

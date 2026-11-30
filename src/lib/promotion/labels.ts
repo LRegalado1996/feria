@@ -1,6 +1,6 @@
 import type { Locale } from "@/lib/i18n/config";
 import { interpolate } from "@/lib/i18n/interpolate";
-import { PRICE_MINOR_UNITS } from "@/lib/schemas/catalog";
+import { PRICE_MINOR_UNITS, PRODUCT_PRICE_MAX } from "@/lib/schemas/catalog";
 import {
   PROMOTION_BUNDLE_QUANTITY_MAX,
   PROMOTION_BUNDLE_QUANTITY_MIN,
@@ -13,9 +13,10 @@ import {
 
 /**
  * The rule an admin is typing (FER-090), in minor units, while it reads as
- * one: a whole number of articles within the limits and a price above
- * zero. `null` otherwise, so a preview never says "1 x $ 600" for a rule
- * the form will refuse.
+ * one the form takes: a whole number of articles within the limits and a
+ * price of whole cents, from one cent to an article's highest price.
+ * `null` otherwise, so a preview never says "1 x $ 600" or "3 x $ 0" for
+ * a rule the form will refuse.
  */
 export function typedBundle(
   price: number | null,
@@ -26,16 +27,23 @@ export function typedBundle(
     quantity === null ||
     !Number.isInteger(quantity) ||
     quantity < PROMOTION_BUNDLE_QUANTITY_MIN ||
-    quantity > PROMOTION_BUNDLE_QUANTITY_MAX ||
-    !(price > 0)
+    quantity > PROMOTION_BUNDLE_QUANTITY_MAX
   ) {
     return null;
   }
 
-  return {
-    bundlePriceAmount: Math.round(price * PRICE_MINOR_UNITS),
-    bundleQuantity: quantity,
-  };
+  const cents = price * PRICE_MINOR_UNITS;
+  const amount = Math.round(cents);
+
+  // The form's own price rules (`formPrice`), NaN failing each of them.
+  if (
+    !(amount >= 1 && amount <= PRODUCT_PRICE_MAX) ||
+    Math.abs(cents - amount) >= 1e-6
+  ) {
+    return null;
+  }
+
+  return { bundlePriceAmount: amount, bundleQuantity: quantity };
 }
 
 /**

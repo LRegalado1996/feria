@@ -15,11 +15,12 @@ vi.mock("server-only", () => ({}));
 const NBSP = " ";
 
 const PHOTO = { alt: "A pearl necklace on a stand", src: "/pearl.jpg" };
-/** The 3 x $ 600's rule. */
+/** The 3 x $ 600's rule, its mark navy with white words. */
 const COMBO = {
   bundlePriceAmount: 60_000,
   bundleQuantity: 3,
   markColor: "#1e3a8a",
+  markTextColor: "#ffffff",
 };
 
 /** The card, its words those of the page's language unless given. */
@@ -48,6 +49,10 @@ function setup(props: Partial<StoreArticleCardProps> = {}) {
     heading: within(card).getByRole("heading"),
     link: within(card).getByRole("link"),
     price: card.querySelector('[data-slot="store-price-tag"]'),
+    /** The row across the tile's top that holds the labels. */
+    row: card.querySelector<HTMLElement>(
+      '[data-slot="store-article-card-badges"]'
+    ),
     soldOut: card.querySelector('[data-slot="store-article-card-sold-out"]'),
     tile: card.querySelector('[data-slot="store-article-card-tile"]'),
   };
@@ -154,13 +159,14 @@ describe("StoreArticleCard", () => {
     ["en", "New"],
     ["es", "Nuevo"],
   ] as const)(
-    "in %s, a new article is marked %j on the tile's corner",
+    "in %s, a new article is marked %j at the tile's top left, 10 px in",
     (locale, text) => {
-      const { badge, tile } = setup({ isNew: true, locale });
+      const { badge, row, tile } = setup({ isNew: true, locale });
 
       expect(badge).toHaveTextContent(text);
-      expect(tile).toContainElement(badge as HTMLElement);
-      expect(badge).toHaveClass("absolute", "top-2.5", "left-2.5");
+      expect(tile).toContainElement(row);
+      expect(row).toHaveClass("absolute", "inset-x-0", "top-2.5", "pl-2.5");
+      expect(row?.firstElementChild).toBe(badge);
     }
   );
 
@@ -168,9 +174,9 @@ describe("StoreArticleCard", () => {
     ["en", `On offer: 3 for UYU${NBSP}600`],
     ["es", `En promo: 3 x $${NBSP}600`],
   ] as const)(
-    "in %s, an article in a running promotion carries its rule alone flush with the tile's right edge, as far below its top as the new badge, in its promotion's color, heard as %j (FER-092)",
+    "in %s, an article in a running promotion carries its rule alone flush with the tile's right edge, as far below its top as the new badge, in its promotion's colors, heard as %j (FER-092)",
     (locale, heard) => {
-      const { card, tile } = setup({ locale, promotion: COMBO });
+      const { card, row, tile } = setup({ locale, promotion: COMBO });
       const mark = within(card).getByTestId("store-article-card-promotion");
 
       expect(mark.textContent).toBe(heard);
@@ -181,22 +187,34 @@ describe("StoreArticleCard", () => {
       );
       expect(mark.querySelector("svg")).toBeNull();
       expect(mark).toHaveAttribute("data-tone", "mark");
-      expect(tile).toContainElement(mark);
-      expect(mark).toHaveClass("absolute", "top-2.5", "right-0");
-      // Dark blue takes the white words.
+      expect(tile).toContainElement(row);
+      // Pushed to the right end of the row across the tile's top, which
+      // spans the tile edge to edge, 10 px down.
+      expect(row).toHaveClass("absolute", "inset-x-0", "top-2.5");
+      expect(row).toContainElement(mark);
+      expect(mark).toHaveClass("ml-auto");
+      // The fill and the words its promotion picked.
       expect(mark.style.getPropertyValue("--store-mark")).toBe("#1e3a8a");
-      expect(mark).toHaveAttribute("data-ink", "light");
+      expect(mark.style.getPropertyValue("--store-mark-ink")).toBe("#ffffff");
     }
   );
 
-  test("a new article in a promotion carries both, the new one first", () => {
-    const { card } = setup({ isNew: true, promotion: COMBO });
+  test("a new article in a promotion carries both in one row, the new one first, where a long rule wraps instead of covering it", () => {
+    const { row } = setup({ isNew: true, promotion: COMBO });
+    const badges = [
+      ...(row?.querySelectorAll<HTMLElement>(
+        ':scope > [data-slot="store-badge"]'
+      ) ?? []),
+    ];
 
-    expect(
-      [...card.querySelectorAll<HTMLElement>('[data-slot="store-badge"]')].map(
-        (badge) => badge.dataset.tone
-      )
-    ).toEqual(["plain", "mark"]);
+    expect(badges.map((badge) => badge.dataset.tone)).toEqual([
+      "plain",
+      "mark",
+    ]);
+    expect(row).toHaveClass("flex", "items-start", "gap-2");
+    // "Nuevo" keeps its width; the mark gives way, onto a second line.
+    expect(badges[0]).toHaveClass("shrink-0");
+    expect(badges[1]).toHaveClass("min-w-0");
   });
 
   test("a sold-out article carries no promotion's mark: it cannot complete a combo", () => {

@@ -50,6 +50,33 @@ function followedLink(
   return link instanceof HTMLAnchorElement && isPlainClick(event) ? link : null;
 }
 
+/**
+ * Under the panel's lines, one article short of another combo (FER-091):
+ * the push for it, there from the first line so that its first message is
+ * announced too, then what would complete it (FER-094).
+ */
+function PanelPromotions({
+  cart,
+}: {
+  cart: Pick<ReturnType<typeof useCartLines>, "lines" | "nudges" | "total">;
+}) {
+  return (
+    <div className="px-4 pb-4 md:px-6">
+      <StorePromotionNudge
+        currency={cart.total?.currency}
+        nudges={cart.nudges}
+      />
+      {cart.total ? (
+        <StorePromotionSuggestions
+          cartIds={cart.lines.map((line) => line.item.productId)}
+          currency={cart.total.currency}
+          nudges={cart.nudges}
+        />
+      ) : null}
+    </div>
+  );
+}
+
 /** What the open panel shows: the cart, its total and the way on. */
 function PanelBody({
   added,
@@ -139,21 +166,7 @@ function PanelBody({
           />
         ))}
       </ul>
-      {/* One article short of another combo (FER-091): the push for it,
-          under the lines, then what would complete it (FER-094). */}
-      {cart.total ? (
-        <div className="px-4 pb-4 md:px-6">
-          <StorePromotionNudge
-            currency={cart.total.currency}
-            nudges={cart.nudges}
-          />
-          <StorePromotionSuggestions
-            cartIds={cart.lines.map((line) => line.item.productId)}
-            currency={cart.total.currency}
-            nudges={cart.nudges}
-          />
-        </div>
-      ) : null}
+      <PanelPromotions cart={cart} />
     </>
   );
 

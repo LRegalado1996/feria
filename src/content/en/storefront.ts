@@ -251,15 +251,16 @@ export const storefront: Dictionary["storefront"] = {
     title: "Order {code}",
     total: "Total",
   },
-  // A page of the store built from sections (FER-060).
+  // A promotion's page (FER-093), at `/promos/<slug>`.
   promotion: {
     articles: "Articles in the promotion",
-    breadcrumb: "Promotion",
+    // Its description for search engines when the admin wrote none.
     description:
       "{rule} at {store}: take {quantity} articles of the promotion for {price}.",
     empty: "This promotion has no articles for sale yet.",
     terms: "Terms and conditions",
   },
+  // A page of the store built from sections (FER-060).
   page: {
     // Its description for search engines when the admin wrote none.
     description: "{name} at {store}. See the prices and order online.",

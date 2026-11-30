@@ -146,11 +146,11 @@ function StoreArticle({
         priceNote={
           article.promotion ? (
             <Link
-              // In its promotion's color, as its mark on the photos.
-              className="mt-3 inline-flex w-fit items-center gap-2 rounded-full bg-[var(--store-mark,var(--store-accent))] px-4 py-2 text-sm font-semibold text-store-foreground hover:brightness-95 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-store-foreground data-[ink=light]:text-store-background"
+              // In its promotion's colors, as its mark on the photos.
+              className="mt-3 inline-flex w-fit items-center gap-2 rounded-full bg-[var(--store-mark,var(--store-accent))] px-4 py-2 text-sm font-semibold text-[var(--store-mark-ink,var(--store-foreground))] hover:brightness-95 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-store-foreground"
               data-testid="store-article-promotion"
               href={localizePath(promotionPath(article.promotion.slug), locale)}
-              {...markProps(article.promotion.markColor)}
+              {...markProps(article.promotion)}
             >
               <Gift aria-hidden="true" className="size-4 shrink-0" />
               <span>

@@ -1,5 +1,5 @@
 import { screen, within } from "@testing-library/react";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
 import type { Locale } from "@/lib/i18n/config";
 import { DICTIONARIES, renderWithI18n } from "@/test/i18n";
@@ -42,6 +42,7 @@ function makePromotion(
     description: { lang: "es", text: "Llevá tres por $ 600." },
     lang: "es",
     markColor: "#c8f31d",
+    markTextColor: "#15160f",
     name: "Armá tu combo",
     terms: {
       lang: "es",
@@ -89,20 +90,21 @@ describe("StorePromotion", () => {
   });
 
   test.each([
-    ["#1e3a8a", "light"],
-    ["#c8f31d", "dark"],
+    ["navy with white words", "#1e3a8a", "#ffffff"],
+    ["the store's lime and ink", "#c8f31d", "#15160f"],
   ])(
-    "draws its rule in the promotion's color %s, with the %s words that read on it, as its mark (FER-092)",
-    (markColor, ink) => {
-      setup({ promotion: makePromotion({ markColor }) });
+    "draws its rule in the promotion's colors, %s, as its mark (FER-092)",
+    (_case, markColor, markTextColor) => {
+      setup({ promotion: makePromotion({ markColor, markTextColor }) });
 
       const rule = screen.getByTestId("store-promotion-rule");
       expect(rule.style.getPropertyValue("--store-mark")).toBe(markColor);
-      expect(rule).toHaveAttribute("data-ink", ink);
+      expect(rule.style.getPropertyValue("--store-mark-ink")).toBe(
+        markTextColor
+      );
       expect(rule).toHaveClass(
         "bg-[var(--store-mark,var(--store-accent))]",
-        "text-store-foreground",
-        "data-[ink=light]:text-store-background"
+        "text-[var(--store-mark-ink,var(--store-foreground))]"
       );
     }
   );
@@ -130,6 +132,7 @@ describe("StorePromotion", () => {
               bundlePriceAmount: 60_000,
               bundleQuantity: 3,
               markColor: "#c8f31d",
+              markTextColor: "#15160f",
             },
           }),
           makeArticle({
@@ -138,6 +141,7 @@ describe("StorePromotion", () => {
               bundlePriceAmount: 70_000,
               bundleQuantity: 4,
               markColor: "#1e3a8a",
+              markTextColor: "#ffffff",
             },
             slug: "aros",
             title: "Aros",
@@ -163,6 +167,29 @@ describe("StorePromotion", () => {
     expect(
       [...terms.querySelectorAll("p")].map((paragraph) => paragraph.textContent)
     ).toEqual(["Válido en la feria.", "No acumulable.\nHasta agotar stock."]);
+  });
+
+  test("a paragraph written twice shows twice, each with a key of its own", () => {
+    const error = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    setup({
+      promotion: makePromotion({
+        terms: {
+          lang: "es",
+          text: "Hasta agotar stock.\n\nNo acumulable.\n\nHasta agotar stock.",
+        },
+      }),
+    });
+
+    expect(
+      [
+        ...screen.getByTestId("store-promotion-terms").querySelectorAll("p"),
+      ].map((paragraph) => paragraph.textContent)
+    ).toEqual(["Hasta agotar stock.", "No acumulable.", "Hasta agotar stock."]);
+    // React says so when two siblings share a key.
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
   });
 
   test("with a cover, the name sits on it", () => {
