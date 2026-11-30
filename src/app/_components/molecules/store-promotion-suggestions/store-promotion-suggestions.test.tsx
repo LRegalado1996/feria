@@ -4,6 +4,7 @@ import { describe, expect, test, vi } from "vitest";
 
 import type { CartNudge, PromotionSuggestion } from "@/lib/hooks/cart";
 import type { Locale } from "@/lib/i18n/config";
+import { CART_ITEMS_MAX } from "@/lib/schemas/cart";
 import { renderWithI18n } from "@/test/i18n";
 import { createOrpcHandler, server } from "@/test/msw";
 import { createQueryWrapper } from "@/test/setup-helpers";
@@ -54,23 +55,35 @@ function makeArticle(
   };
 }
 
+/** A cart already holding its `CART_ITEMS_MAX` different articles. */
+function makeFullCart() {
+  return Array.from({ length: CART_ITEMS_MAX }, (_, index) => ({
+    productId: 100 + index,
+    quantity: 1,
+  }));
+}
+
 function setup({
   answer = [{ articles: [makeArticle(21), makeArticle(22)], promotionId: 8 }],
   cart = [{ productId: 4, quantity: 2 }],
   locale = "en",
   nudges = [{ bundles: 1, promotion: makePromotion(8) }],
+  stored = cart,
 }: {
   answer?: PromotionSuggestion[];
   cart?: { productId: number; quantity: number }[];
   locale?: Locale;
   nudges?: CartNudge[];
+  /** What the browser holds, when another tab wrote since the panel read. */
+  stored?: { productId: number; quantity: number }[];
 } = {}) {
-  localStorage.setItem(KEY, JSON.stringify(cart));
+  localStorage.setItem(KEY, JSON.stringify(stored));
   const cartSuggestions = vi.fn(
     async (_input: unknown) => await Promise.resolve(answer)
   );
   server.use(createOrpcHandler("catalog.cartSuggestions", cartSuggestions));
   const user = userEvent.setup();
+  const wrapper = createQueryWrapper();
   const view = (shown: { cartIds: number[]; nudges: CartNudge[] }) => (
     <StorePromotionSuggestions
       cartIds={shown.cartIds}
@@ -81,11 +94,17 @@ function setup({
   );
   const { rerender } = renderWithI18n(
     view({ cartIds: cart.map((item) => item.productId), nudges }),
-    { locale, wrapper: createQueryWrapper() }
+    { locale, wrapper }
   );
 
   return {
     cartSuggestions,
+    /** Waits until no read is on its way: one asked for would have gone. */
+    settled: async () => {
+      await waitFor(() => {
+        expect(wrapper.queryClient.isFetching()).toBe(0);
+      });
+    },
     /** Shows the component for another cart, as the panel would. */
     reread: (shown: { cartIds: number[]; nudges: CartNudge[] }) => {
       rerender(view(shown));
@@ -206,12 +225,9 @@ describe("StorePromotionSuggestions", () => {
   });
 
   test("says why adding could not happen, and leaves focus on the button", async () => {
-    // A cart already at its 20 articles.
-    const full = Array.from({ length: 20 }, (_, index) => ({
-      productId: 100 + index,
-      quantity: 1,
-    }));
-    const { said, stored, user } = setup({ cart: full });
+    // Another tab filled the cart since the panel read it.
+    const full = makeFullCart();
+    const { said, stored, user } = setup({ stored: full });
 
     const button = await screen.findByRole("button", {
       name: "Add: Artículo 21",
@@ -269,8 +285,19 @@ describe("StorePromotionSuggestions", () => {
     expect(screen.queryByText("Artículo 30")).toBeNull();
   });
 
-  test("with no promotion short, asks nothing and shows only its empty polite line", () => {
-    const { cartSuggestions } = setup({ nudges: [] });
+  test("a cart already at the most different articles it takes offers no row, and asks nothing", async () => {
+    const { cartSuggestions, settled } = setup({ cart: makeFullCart() });
+
+    await settled();
+
+    expect(screen.queryByTestId("store-promotion-suggestions")).toBeNull();
+    expect(cartSuggestions).not.toHaveBeenCalled();
+  });
+
+  test("with no promotion short, asks nothing and shows only its empty polite line", async () => {
+    const { cartSuggestions, settled } = setup({ nudges: [] });
+
+    await settled();
 
     expect(screen.queryByTestId("store-promotion-suggestions")).toBeNull();
     expect(cartSuggestions).not.toHaveBeenCalled();
