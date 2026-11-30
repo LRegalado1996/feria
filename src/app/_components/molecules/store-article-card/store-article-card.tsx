@@ -81,6 +81,54 @@ export const STORE_CARD_SIZES = {
 } as const;
 
 /**
+ * The labels across the top of an article's photo: "Nuevo" at the left and
+ * the promotion's mark flush with the right edge, in one row so the two sit
+ * level and a long rule wraps on a narrow tile instead of covering "Nuevo".
+ */
+function TileBadges({
+  heard,
+  newLabel,
+  promotion,
+  rule,
+}: {
+  /** What a screen reader hears before the rule: "En promo". */
+  heard: string;
+  /** "Nuevo", or `null` when the article is not new or not on sale. */
+  newLabel: string | null;
+  promotion: StoreArticleCardPromotion | null;
+  /** The promotion's rule as words, or `null` when it carries no mark. */
+  rule: string | null;
+}) {
+  const mark = rule && promotion ? { promotion, rule } : null;
+
+  if (newLabel === null && mark === null) {
+    return null;
+  }
+
+  return (
+    <div
+      className="absolute inset-x-0 top-2.5 flex items-start gap-2 pl-2.5"
+      data-slot="store-article-card-badges"
+    >
+      {newLabel === null ? null : (
+        <StoreBadge className="shrink-0">{newLabel}</StoreBadge>
+      )}
+      {mark === null ? null : (
+        <StoreBadge
+          className="ml-auto min-w-0"
+          data-testid="store-article-card-promotion"
+          {...markProps(mark.promotion.markColor)}
+          tone="mark"
+        >
+          <span className="sr-only">{heard} </span>
+          {mark.rule}
+        </StoreBadge>
+      )}
+    </div>
+  );
+}
+
+/**
  * An article in a grid or a row (FER-039): its photo on a grey tile, cropped
  * square, an optional "Nuevo" label on the tile's corner and, under it, the
  * mark of a promotion it is in, "3 x $ 600" in the accent (FER-092); the
@@ -154,25 +202,12 @@ function StoreArticleCard({
             {articleCard.noImage}
           </div>
         )}
-        {showsNew ? (
-          <StoreBadge className="absolute top-2.5 left-2.5">
-            {articleCard.badgeNew}
-          </StoreBadge>
-        ) : null}
-        {/* The promotion's mark: words alone, in its promotion's color,
-            flush with the photo's right edge and as far below its top as
-            "Nuevo", so the two sit level. */}
-        {mark && promotion ? (
-          <StoreBadge
-            className="absolute top-2.5 right-0"
-            data-testid="store-article-card-promotion"
-            {...markProps(promotion.markColor)}
-            tone="mark"
-          >
-            <span className="sr-only">{articleCard.promotion} </span>
-            {mark}
-          </StoreBadge>
-        ) : null}
+        <TileBadges
+          heard={articleCard.promotion}
+          newLabel={showsNew ? articleCard.badgeNew : null}
+          promotion={promotion}
+          rule={mark}
+        />
       </div>
       <Heading
         className={cn(
