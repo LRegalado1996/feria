@@ -41,6 +41,7 @@ function makePromotion(
     currencyCode: "UYU",
     description: { lang: "es", text: "Llevá tres por $ 600." },
     lang: "es",
+    markColor: "#c8f31d",
     name: "Armá tu combo",
     terms: {
       lang: "es",
@@ -106,11 +107,19 @@ describe("StorePromotion", () => {
       promotion: makePromotion({
         articles: [
           makeArticle({
-            promotion: { bundlePriceAmount: 60_000, bundleQuantity: 3 },
+            promotion: {
+              bundlePriceAmount: 60_000,
+              bundleQuantity: 3,
+              markColor: "#c8f31d",
+            },
           }),
           makeArticle({
             id: 21,
-            promotion: { bundlePriceAmount: 70_000, bundleQuantity: 4 },
+            promotion: {
+              bundlePriceAmount: 70_000,
+              bundleQuantity: 4,
+              markColor: "#1e3a8a",
+            },
             slug: "aros",
             title: "Aros",
           }),

@@ -13,9 +13,11 @@ const storeBadgeVariants = cva(
         // The page's white with the foreground on it, 18:1, so it reads on
         // the grey tile and on a photo alike: "Nuevo".
         plain: "bg-store-background text-store-foreground",
-        // The accent with the ink on it, 14:1, never red: a promotion's
-        // mark, "3 x $ 600" (FER-092).
-        accent: "bg-store-accent text-store-foreground",
+        // A promotion's mark, "3 x $ 600" (FER-092): the color its
+        // promotion chose, `--store-mark`, with the ink, or the white when
+        // `data-ink="light"` says it reads better (`markProps`); the accent
+        // with the ink, 14:1, when none is set.
+        mark: "bg-[var(--store-mark,var(--store-accent))] text-store-foreground data-[ink=light]:text-store-background",
       },
     },
     defaultVariants: { tone: "plain" },
@@ -27,7 +29,7 @@ export type StoreBadgeProps = ComponentProps<"span"> &
 
 /**
  * A short notice on an article's tile: "Nuevo" in the page's white, or a
- * promotion's mark in the accent.
+ * promotion's mark in its promotion's color.
  */
 function StoreBadge({ className, tone = "plain", ...props }: StoreBadgeProps) {
   return (

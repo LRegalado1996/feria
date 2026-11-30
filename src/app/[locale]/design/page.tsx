@@ -35,6 +35,7 @@ import { type Dictionary, getDictionary } from "@/content";
 import { detectStableEnvironment, isProductionDeploy } from "@/lib/env/deploy";
 import { buildAlternates } from "@/lib/i18n/metadata";
 import { readLocale } from "@/lib/i18n/read-locale";
+import { PROMOTION_MARK_COLOR_DEFAULT } from "@/lib/schemas/promotion";
 import type { Currency } from "@/lib/utils/format";
 
 interface DesignPageProps {
@@ -87,7 +88,11 @@ function buildSampleArticles(
       currency: "UYU",
       name: names.ring,
       photo: "/seed/ring-1.jpg",
-      promotion: { bundlePriceAmount: 60_000, bundleQuantity: 3 },
+      promotion: {
+        bundlePriceAmount: 60_000,
+        bundleQuantity: 3,
+        markColor: PROMOTION_MARK_COLOR_DEFAULT,
+      },
     },
     {
       amount: 1250,

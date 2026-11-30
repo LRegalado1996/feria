@@ -1,4 +1,4 @@
-import { Gift, ImageOff } from "lucide-react";
+import { ImageOff } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -9,12 +9,15 @@ import {
 } from "@/app/_components/atoms/store-price-tag";
 import type { Dictionary } from "@/content";
 import { bundleLabel } from "@/lib/promotion/labels";
+import { markProps } from "@/lib/promotion/mark-color";
 import { cn } from "@/lib/utils";
 
-/** A promotion's rule, as an article's mark shows it (FER-092). */
+/** A promotion's rule and color, as an article's mark shows them (FER-092). */
 export interface StoreArticleCardPromotion {
   bundlePriceAmount: number;
   bundleQuantity: number;
+  /** The mark's fill, chosen in the promotion's editor. */
+  markColor: string;
 }
 
 export type StoreArticleCardProps = Pick<
@@ -150,20 +153,23 @@ function StoreArticleCard({
             {articleCard.noImage}
           </div>
         )}
-        {showsNew || mark ? (
-          <div className="absolute top-2.5 left-2.5 flex flex-col items-start gap-1.5">
-            {showsNew ? <StoreBadge>{articleCard.badgeNew}</StoreBadge> : null}
-            {mark ? (
-              <StoreBadge
-                data-testid="store-article-card-promotion"
-                tone="accent"
-              >
-                <Gift aria-hidden="true" />
-                <span className="sr-only">{articleCard.promotion} </span>
-                {mark}
-              </StoreBadge>
-            ) : null}
-          </div>
+        {showsNew ? (
+          <StoreBadge className="absolute top-2.5 left-2.5">
+            {articleCard.badgeNew}
+          </StoreBadge>
+        ) : null}
+        {/* The promotion's mark: words alone, in its promotion's color, in
+            the photo's top right corner, flush with its edges. */}
+        {mark && promotion ? (
+          <StoreBadge
+            className="absolute top-0 right-0"
+            data-testid="store-article-card-promotion"
+            {...markProps(promotion.markColor)}
+            tone="mark"
+          >
+            <span className="sr-only">{articleCard.promotion} </span>
+            {mark}
+          </StoreBadge>
         ) : null}
       </div>
       <Heading

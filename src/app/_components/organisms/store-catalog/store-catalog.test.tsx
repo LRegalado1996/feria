@@ -266,6 +266,7 @@ describe("StoreCatalog", () => {
           promotion: {
             bundlePriceAmount: 60_000,
             bundleQuantity: 3,
+            markColor: "#c8f31d",
             slug: "combo",
           },
         }),

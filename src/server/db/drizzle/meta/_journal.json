@@ -253,6 +253,13 @@
       "when": 1795754525086,
       "tag": "0035_reserve_promos_address",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1795998186396,
+      "tag": "0036_promotion_mark_color",
+      "breakpoints": true
     }
   ]
 }

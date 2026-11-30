@@ -218,7 +218,11 @@ describe("StorePageSections", () => {
         categorySection({
           articles: [
             makeArticle({
-              promotion: { bundlePriceAmount: 60_000, bundleQuantity: 3 },
+              promotion: {
+                bundlePriceAmount: 60_000,
+                bundleQuantity: 3,
+                markColor: "#c8f31d",
+              },
             }),
             makeArticle({ id: 24, title: "Aro perla" }),
           ],

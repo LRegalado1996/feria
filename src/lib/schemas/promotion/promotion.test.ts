@@ -20,6 +20,7 @@ const MESSAGES = {
   datesOutOfOrder: "dates out of order",
   descriptionTooLong: "description too long",
   englishNeedsName: "english needs name",
+  markColorInvalid: "mark color invalid",
   nameRequired: "name required",
   nameTooLong: "name too long",
   priceDecimals: "price decimals",
@@ -65,6 +66,7 @@ function makeFields(overrides: Record<string, unknown> = {}) {
     descriptionEs: "",
     endsOn: "",
     isActive: true,
+    markColor: "#c8f31d",
     nameEn: "",
     nameEs: "Combo",
     slug: "combo",
@@ -154,6 +156,17 @@ describe("updatePromotionSchema", () => {
         makeUpdate({ descriptionEs: " ", id: "4", termsEs: " Bases " })
       )
     ).toEqual(makeUpdate({ termsEs: "Bases" }));
+  });
+
+  test("takes a label color as #rrggbb, lowercased, or leaves it out for a tab older than it", () => {
+    expect(
+      updatePromotionSchema.parse(makeUpdate({ markColor: "#1E3A8A" }))
+        .markColor
+    ).toBe("#1e3a8a");
+    expect(updatePromotionSchema.parse(makeUpdate()).markColor).toBeUndefined();
+    expect(
+      updatePromotionSchema.safeParse(makeUpdate({ markColor: "red" })).success
+    ).toBe(false);
   });
 
   test.each([
@@ -332,6 +345,23 @@ describe("createCreatePromotionFormSchema", () => {
       )
     ).toEqual(issues);
   });
+
+  test.each([
+    ["a Spanish name", { nameEs: "x".repeat(60) }],
+    ["an English name", { nameEn: "x".repeat(60) }],
+  ])("takes %s of 60 characters, the limit", (_case, overrides) => {
+    expect(
+      issuesOf(
+        schema.safeParse({
+          bundlePrice: 600,
+          bundleQuantity: 3,
+          nameEn: "",
+          nameEs: "Combo",
+          ...overrides,
+        })
+      )
+    ).toEqual([]);
+  });
 });
 
 describe("createPromotionFormSchema", () => {
@@ -351,6 +381,7 @@ describe("createPromotionFormSchema", () => {
       descriptionEs: null,
       endsOn: null,
       isActive: true,
+      markColor: "#c8f31d",
       nameEn: null,
       nameEs: "Combo",
       slug: "combo-feria",
@@ -376,6 +407,23 @@ describe("createPromotionFormSchema", () => {
     [{ coverAltEs: "x".repeat(201) }, [["coverAltEs", "alt too long"]]],
   ])("refuses %o with the screen's words", (overrides, issues) => {
     expect(issuesOf(schema.safeParse(makeFields(overrides)))).toEqual(issues);
+  });
+
+  test.each([
+    ["a lead of 300 characters", { descriptionEs: "x".repeat(300) }],
+    ["terms of 4000 characters", { termsEs: "x".repeat(4000) }],
+    ["a cover text of 200 characters", { coverAltEs: "x".repeat(200) }],
+  ])("takes %s, the limit", (_case, overrides) => {
+    expect(issuesOf(schema.safeParse(makeFields(overrides)))).toEqual([]);
+  });
+
+  test("lowercases the label's color, and refuses one that is not #rrggbb", () => {
+    expect(schema.parse(makeFields({ markColor: " #1E3A8A " })).markColor).toBe(
+      "#1e3a8a"
+    );
+    expect(
+      issuesOf(schema.safeParse(makeFields({ markColor: "blue" })))
+    ).toEqual([["markColor", "mark color invalid"]]);
   });
 
   test("takes the last day equal to the first, and the English texts with the English name", () => {

@@ -114,6 +114,10 @@ export const promotions: Dictionary["promotions"] = {
     isActive: "Active",
     isActiveHint:
       "Paused, the cart does not apply it and its page is hidden. Its days count too.",
+    markColor: "Label color",
+    markColorHint:
+      "The label sits on the photo of each article in the promotion. Its text turns black or white, whichever reads better.",
+    markColorReset: "Back to lime",
     nameEn: "Name in English",
     nameEs: "Name in Spanish",
     slug: "Address",
@@ -145,6 +149,7 @@ export const promotions: Dictionary["promotions"] = {
     datesOutOfOrder: "The last day can't come before the first.",
     descriptionTooLong: "Use up to 300 characters.",
     englishNeedsName: "Add the English name to use the English texts.",
+    markColorInvalid: "Choose a color.",
     nameRequired: "Add a name.",
     nameTooLong: "Use up to 60 characters.",
     priceDecimals: "Use up to two decimals.",

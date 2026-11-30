@@ -215,10 +215,13 @@ async function readStoreArticles(db: DatabaseClient, storeId: number) {
             )
           );
 
+  const englishOf = new Map(
+    english.map((title) => [title.productId, title.title])
+  );
+
   return rows.map((row) => ({
     ...row,
-    titleEn:
-      english.find((title) => title.productId === row.productId)?.title ?? null,
+    titleEn: englishOf.get(row.productId) ?? null,
     titleEs: row.titleEs ?? "",
   }));
 }
@@ -251,13 +254,20 @@ async function readPromotionArticles(
           .where(inArray(productImage.productId, [...memberIds]))
           .orderBy(asc(productImage.position), asc(productImage.id));
 
+  // Each article's first photo, in the read's order (position, then id).
+  const firstImage = new Map<number, (typeof images)[number]>();
+
+  for (const image of images) {
+    if (!firstImage.has(image.productId)) {
+      firstImage.set(image.productId, image);
+    }
+  }
+
   return {
     articles: storeArticles
       .filter((article) => memberIds.has(article.productId))
       .map((article) => {
-        const first = images.find(
-          (image) => image.productId === article.productId
-        );
+        const first = firstImage.get(article.productId);
 
         return {
           ...article,
@@ -283,6 +293,20 @@ async function readPromotionArticles(
  * gone, is NOT_FOUND.
  */
 export async function getPromotion(
+  db: DatabaseClient,
+  { id, storeId, today }: StoreScope & { id: number; today: string }
+) {
+  // One snapshot: the rule, the texts and the articles from the same
+  // moment, or an edit committing between two reads would show its new
+  // name beside the old rule, which the editor's next save would send back.
+  return await db.transaction(
+    async (tx) => await readPromotion(tx, { id, storeId, today }),
+    { accessMode: "read only", isolationLevel: "repeatable read" }
+  );
+}
+
+/** `getPromotion`'s reads, inside its snapshot. */
+async function readPromotion(
   db: DatabaseClient,
   { id, storeId, today }: StoreScope & { id: number; today: string }
 ) {
@@ -320,6 +344,7 @@ export async function getPromotion(
     id: found.id,
     isActive: found.isActive,
     kind: found.kind,
+    markColor: found.markColor,
     nameEn: en?.name ?? null,
     nameEs: es?.name ?? "",
     slug: found.slug,
@@ -562,6 +587,10 @@ export async function updatePromotion(
       bundleQuantity: values.bundleQuantity,
       endsOn: values.endsOn,
       isActive: values.isActive,
+      // Left out by a tab older than it: the stored color stays.
+      ...(values.markColor === undefined
+        ? {}
+        : { markColor: values.markColor }),
       slug: values.slug,
       startsOn: values.startsOn,
       ...cover.columns,
@@ -766,7 +795,9 @@ export async function removePromotionProduct(
     .where(
       and(
         eq(promotionProduct.promotionId, found.id),
-        eq(promotionProduct.productId, productId)
+        eq(promotionProduct.productId, productId),
+        // The article too is the store's, in the statement that uses it.
+        sql`${promotionProduct.productId} in (select ${product.id} from ${product} where ${product.storeId} = ${storeId})`
       )
     )
     .returning({ productId: promotionProduct.productId });
@@ -1051,7 +1082,10 @@ export type RunningPromotion = Awaited<
 export type PromotionMark = Pick<
   RunningPromotion,
   "bundlePriceAmount" | "bundleQuantity" | "slug"
->;
+> & {
+  /** The color the mark is drawn in, chosen in the promotion's editor. */
+  markColor: string;
+};
 
 /** Whether `mark` leaves each of its articles cheaper than `kept` does. */
 function cheaperPerArticle(mark: PromotionMark, kept: PromotionMark): boolean {
@@ -1087,6 +1121,7 @@ export async function findPromotionMarks(
     .select({
       bundlePriceAmount: promotion.bundlePriceAmount,
       bundleQuantity: promotion.bundleQuantity,
+      markColor: promotion.markColor,
       productId: promotionProduct.productId,
       slug: promotion.slug,
     })
@@ -1110,6 +1145,7 @@ export async function findPromotionMarks(
       const mark = {
         bundlePriceAmount: row.bundlePriceAmount,
         bundleQuantity: row.bundleQuantity,
+        markColor: row.markColor,
         slug: row.slug,
       };
       const kept = marks.get(row.productId);

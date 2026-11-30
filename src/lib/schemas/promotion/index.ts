@@ -10,6 +10,7 @@ import {
 } from "@/lib/schemas/catalog";
 import { isCalendarDate } from "@/lib/schemas/page";
 import { uploadedImageSchema } from "@/lib/schemas/upload";
+import { STORE_THEME } from "@/styles/theme";
 
 /**
  * The kinds of promotion a store runs (FER-090). One for now, Lucas's
@@ -33,6 +34,13 @@ export const PROMOTION_BUNDLE_QUANTITY_MAX = 10;
 export const PROMOTION_PRODUCTS_PER_ADD_MAX = 100;
 /** The promotions one article's form sets at once. */
 export const ARTICLE_PROMOTIONS_MAX = 50;
+/**
+ * The color of a promotion's mark on its articles' photos (FER-092): a hex
+ * color as `<input type="color">` gives it, the store's lime accent until
+ * the admin picks another.
+ */
+export const PROMOTION_MARK_COLOR_DEFAULT: string = STORE_THEME.accent;
+export const PROMOTION_MARK_COLOR_PATTERN = /^#[0-9a-f]{6}$/u;
 
 // Coerced: the REST surface reads ids from the path. `Number("")` is 0,
 // which `positive()` refuses.
@@ -117,6 +125,15 @@ export const updatePromotionSchema = z
     endsOn: daySchema,
     id: pathIdSchema,
     isActive: z.boolean(),
+    // Left out by a tab older than it: the stored color stays.
+    markColor: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .regex(PROMOTION_MARK_COLOR_PATTERN, {
+        error: "Pick a color as #rrggbb",
+      })
+      .optional(),
     slug: z.string().trim().refine(isPromotionSlug, {
       error: "Enter an address: lowercase words joined by hyphens",
     }),
@@ -235,6 +252,7 @@ export interface PromotionFormMessages {
   datesOutOfOrder: string;
   descriptionTooLong: string;
   englishNeedsName: string;
+  markColorInvalid: string;
   nameRequired: string;
   nameTooLong: string;
   priceDecimals: string;
@@ -370,6 +388,7 @@ export interface PromotionFormFields {
   descriptionEs: string;
   endsOn: string;
   isActive: boolean;
+  markColor: string;
   nameEn: string;
   nameEs: string;
   slug: string;
@@ -404,6 +423,13 @@ export function createPromotionFormSchema(messages: PromotionFormMessages) {
       ),
       endsOn: formDay(messages.dateInvalid),
       isActive: z.boolean(),
+      markColor: z
+        .string()
+        .trim()
+        .toLowerCase()
+        .regex(PROMOTION_MARK_COLOR_PATTERN, {
+          error: messages.markColorInvalid,
+        }),
       slug: z
         .string()
         .trim()
