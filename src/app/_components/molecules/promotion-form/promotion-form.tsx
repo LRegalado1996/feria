@@ -264,6 +264,12 @@ function PromotionForm({
     // save has not landed yet, and if it fails, a later save would write
     // the values from before this one back.
     if (outcome === "saved") {
+      // The images this save left are what a later save compares with, so
+      // removing one it just saved is sent even before the read is back.
+      received.current = {
+        ...received.current,
+        cover: { computer: sent.cover, phone: sent.coverPhone },
+      };
       form.reset(sent, { keepDirtyValues: false });
     }
 
@@ -451,9 +457,13 @@ function PromotionForm({
                         onChange={(image) => {
                           field.onChange(image);
 
-                          // A phone photo needs a computer one.
+                          // A phone photo needs a computer one. Dirty like the
+                          // removal itself, so a read that lands before the
+                          // save keeps both.
                           if (image === null) {
-                            form.setValue("coverPhone", null);
+                            form.setValue("coverPhone", null, {
+                              shouldDirty: true,
+                            });
                           }
                         }}
                         purpose="cover"

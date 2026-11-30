@@ -414,6 +414,11 @@ describe("getPromotion", () => {
       params: [20, 21],
       sql: '"product_image"."productId" in ($1, $2)',
     });
+    // Every read in one snapshot: an edit never shows half old, half new.
+    expect(db.$.transaction).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Function),
+      { accessMode: "read only", isolationLevel: "repeatable read" }
+    );
   });
 
   test("a promotion with no articles reads no photos, and a store with none reads no titles", async () => {
@@ -731,24 +736,41 @@ describe("updatePromotion", () => {
     );
   });
 
-  test("keeps the stored cover when the edit leaves it out, and the one it holds when sent back", async () => {
-    const { db } = setup({
-      reads: { [FIND_SQL]: [makeStored({ coverUrl: OLD_COMPUTER })] },
-    });
+  test.each([
+    ["leaves both out: neither slot is written", {}, {}],
+    [
+      "sends the computer one back: only its slot is written, as sent",
+      { cover: { height: 900, url: OLD_COMPUTER, width: 1600 } },
+      { coverHeight: 900, coverUrl: OLD_COMPUTER, coverWidth: 1600 },
+    ],
+  ])(
+    "with both covers stored, an edit that %s",
+    async (_case, cover, written) => {
+      const { db } = setup({
+        reads: {
+          [FIND_SQL]: [
+            makeStored({ coverPhoneUrl: OLD_PHONE, coverUrl: OLD_COMPUTER }),
+          ],
+        },
+      });
 
-    await expect(
-      updatePromotion(db as never, {
-        blobStore: null,
-        storeId: STORE_ID,
-        values: makeUpdate({
-          cover: { height: 900, url: OLD_COMPUTER, width: 1600 },
-        }),
-      })
-    ).resolves.toMatchObject({ discardedImageUrls: [] });
-    expect(db.$["update.set"]).toHaveBeenCalledExactlyOnceWith(
-      expect.not.objectContaining({ coverPhoneUrl: expect.anything() })
-    );
-  });
+      await expect(
+        updatePromotion(db as never, {
+          blobStore: null,
+          storeId: STORE_ID,
+          values: makeUpdate(cover),
+        })
+      ).resolves.toMatchObject({ discardedImageUrls: [] });
+      const set: unknown = db.$["update.set"].mock.calls[0]?.[0];
+      expect(
+        Object.fromEntries(
+          Object.entries(set ?? {}).filter(([column]) =>
+            column.startsWith("cover")
+          )
+        )
+      ).toEqual(written);
+    }
+  );
 
   test.each([
     [
@@ -995,9 +1017,10 @@ describe("removePromotionProduct", () => {
         storeId: STORE_ID,
       })
     ).resolves.toEqual({ id: 4, productId: 9 });
+    // The article is the store's in the same statement.
     expect(renderQuery(db.$["delete.where"].mock.calls[0]?.[0])).toEqual({
-      params: [4, 9],
-      sql: '("promotion_product"."promotionId" = $1 and "promotion_product"."productId" = $2)',
+      params: [4, 9, STORE_ID],
+      sql: '("promotion_product"."promotionId" = $1 and "promotion_product"."productId" = $2 and "promotion_product"."productId" in (select "product"."id" from "product" where "product"."storeId" = $3))',
     });
   });
 

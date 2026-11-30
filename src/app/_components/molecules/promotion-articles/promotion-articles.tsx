@@ -186,6 +186,9 @@ function PromotionArticles({
         <div className="flex min-w-0 flex-col gap-2 sm:flex-row">
           <select
             className={SELECT_CLASS}
+            // Shut while its add travels: a choice made meanwhile would be
+            // cleared with it, unsent.
+            disabled={busy.has("category")}
             id={`${ids}-category`}
             onChange={(event) => {
               setCategoryId(event.currentTarget.value);
