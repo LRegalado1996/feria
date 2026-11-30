@@ -587,6 +587,22 @@ describe("PromotionForm", () => {
     expect(back).toBeDisabled();
   });
 
+  test("a read without the label's colors, from a build without them, starts from the lime and the ink, and saves them", async () => {
+    const { onSave, save } = setup({
+      promotion: makePromotion({
+        markColor: undefined,
+        markTextColor: undefined,
+      }),
+    });
+
+    expect(screen.getByLabelText("Background color")).toHaveValue("#c8f31d");
+    expect(screen.getByLabelText("Text color")).toHaveValue("#15160f");
+    await save();
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalledExactlyOnceWith(UNCHANGED);
+    });
+  });
+
   test("goes back to the lime and the ink from the words' color alone", async () => {
     const { user } = setup();
     const text = screen.getByLabelText("Text color");

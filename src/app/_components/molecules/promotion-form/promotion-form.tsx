@@ -22,7 +22,7 @@ import { reportError } from "@/lib/errors/client";
 import { useDictionary, useLocale } from "@/lib/hooks/i18n";
 import { interpolate } from "@/lib/i18n/interpolate";
 import { bundleLabel, typedBundle } from "@/lib/promotion/labels";
-import { markProps } from "@/lib/promotion/mark-color";
+import { drawnMarkColors, markProps } from "@/lib/promotion/mark-color";
 import { PRICE_MINOR_UNITS } from "@/lib/schemas/catalog";
 import {
   createPromotionFormSchema,
@@ -83,6 +83,8 @@ const TEXTAREA_CLASS =
 
 /** The form's fields for the promotion as last read. */
 function fieldsOf(promotion: PromotionFormPromotion): PromotionFormFields {
+  const colors = drawnMarkColors(promotion);
+
   return {
     bundlePrice:
       promotion.bundlePriceAmount === null
@@ -97,8 +99,8 @@ function fieldsOf(promotion: PromotionFormPromotion): PromotionFormFields {
     descriptionEs: promotion.descriptionEs ?? "",
     endsOn: promotion.endsOn ?? "",
     isActive: promotion.isActive,
-    markColor: promotion.markColor,
-    markTextColor: promotion.markTextColor,
+    markColor: colors.markColor,
+    markTextColor: colors.markTextColor,
     nameEn: promotion.nameEn ?? "",
     nameEs: promotion.nameEs,
     slug: promotion.slug,

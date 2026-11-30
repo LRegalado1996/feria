@@ -19,6 +19,23 @@ function drawn(color: string, fallback: string): string {
   return PROMOTION_MARK_COLOR_PATTERN.test(color) ? color : fallback;
 }
 
+/**
+ * A promotion's mark colors as they are drawn and edited: each the stored
+ * one when it is `#rrggbb`, else the store's lime or ink. A read from a
+ * build without them (a tab whose deployment pin was dropped, after a
+ * rollback) starts the editor from the defaults, never from a field its form
+ * would refuse.
+ */
+export function drawnMarkColors(colors: MarkColors): MarkColors {
+  return {
+    markColor: drawn(colors.markColor, PROMOTION_MARK_COLOR_DEFAULT),
+    markTextColor: drawn(
+      colors.markTextColor,
+      PROMOTION_MARK_TEXT_COLOR_DEFAULT
+    ),
+  };
+}
+
 type MarkStyle = CSSProperties &
   Record<"--store-mark" | "--store-mark-ink", string>;
 
@@ -31,13 +48,9 @@ type MarkStyle = CSSProperties &
  * drawn as the store's lime or ink, so nothing else reaches `style`.
  */
 export function markProps(colors: MarkColors): { style: MarkStyle } {
+  const { markColor, markTextColor } = drawnMarkColors(colors);
+
   return {
-    style: {
-      "--store-mark": drawn(colors.markColor, PROMOTION_MARK_COLOR_DEFAULT),
-      "--store-mark-ink": drawn(
-        colors.markTextColor,
-        PROMOTION_MARK_TEXT_COLOR_DEFAULT
-      ),
-    },
+    style: { "--store-mark": markColor, "--store-mark-ink": markTextColor },
   };
 }

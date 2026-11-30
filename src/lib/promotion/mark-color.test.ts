@@ -5,7 +5,7 @@ import {
   PROMOTION_MARK_TEXT_COLOR_DEFAULT,
 } from "@/lib/schemas/promotion";
 
-import { markProps } from "./mark-color";
+import { drawnMarkColors, markProps } from "./mark-color";
 
 const NAVY = "#1e3a8a";
 const WHITE = "#ffffff";
@@ -57,4 +57,20 @@ describe("markProps", () => {
       expect(markProps(colors)).toEqual({ style });
     }
   );
+});
+
+describe("drawnMarkColors", () => {
+  test("keeps the colors picked", () => {
+    expect(drawnMarkColors({ markColor: NAVY, markTextColor: WHITE })).toEqual({
+      markColor: NAVY,
+      markTextColor: WHITE,
+    });
+  });
+
+  test("starts each color that is not #rrggbb from its default", () => {
+    expect(drawnMarkColors({ markColor: "", markTextColor: "white" })).toEqual({
+      markColor: PROMOTION_MARK_COLOR_DEFAULT,
+      markTextColor: PROMOTION_MARK_TEXT_COLOR_DEFAULT,
+    });
+  });
 });
