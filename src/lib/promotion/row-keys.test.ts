@@ -2,9 +2,17 @@ import { describe, expect, test } from "vitest";
 
 import { withRowKeys } from "./row-keys";
 
+/** An order's promotion row as the order pages read it. */
+interface OrderPromotionRow {
+  bundlePriceAmount: number | null;
+  bundleQuantity: number | null;
+  discountAmount: number;
+  name: string;
+}
+
 function makeRow(
-  overrides: Partial<Parameters<typeof withRowKeys>[0][number]> = {}
-) {
+  overrides: Partial<OrderPromotionRow> = {}
+): OrderPromotionRow {
   return {
     bundlePriceAmount: 60_000,
     bundleQuantity: 3,
