@@ -8,6 +8,7 @@ import { Toaster } from "@/app/_components/molecules/sonner";
 import { reportError } from "@/lib/errors/client";
 import type { ArticlePromotion } from "@/lib/hooks/promotion";
 import type { Locale } from "@/lib/i18n/config";
+import { ARTICLE_PROMOTIONS_MAX } from "@/lib/schemas/promotion";
 import { renderWithI18n } from "@/test/i18n";
 import { createOrpcErrorHandler, createOrpcHandler, server } from "@/test/msw";
 
@@ -104,6 +105,32 @@ function setup({
   return { spies, user: userEvent.setup() };
 }
 
+/**
+ * The article in `ARTICLE_PROMOTIONS_MAX - under` promotions, with two
+ * more unticked: the first box and the last, once drawn.
+ */
+async function withMany({ under }: { under: number }) {
+  setup({
+    read: Array.from({ length: ARTICLE_PROMOTIONS_MAX + 2 }, (_, index) =>
+      makeRow({
+        id: index + 1,
+        included: index < ARTICLE_PROMOTIONS_MAX - under,
+        nameEn: `Combo ${String(index + 1)}`,
+      })
+    ),
+  });
+  const unticked = await screen.findByRole("checkbox", {
+    name: `Combo ${String(ARTICLE_PROMOTIONS_MAX + 2)} · 3 for UYU\u00A0600`,
+  });
+
+  return {
+    ticked: screen.getByRole("checkbox", {
+      name: "Combo 1 · 3 for UYU\u00A0600",
+    }),
+    unticked,
+  };
+}
+
 describe("ArticlePromotions", () => {
   test("offers every promotion with its rule and state, ticked when it holds the article", async () => {
     const { spies } = setup();
@@ -183,6 +210,24 @@ describe("ArticlePromotions", () => {
       expect.objectContaining({ code: "INTERNAL_SERVER_ERROR" }),
       { action: "Promotions.set_article_promotions" }
     );
+  });
+
+  test("at the most promotions it takes, the unticked ones wait and a line says why", async () => {
+    const { ticked, unticked } = await withMany({ under: 0 });
+
+    expect(ticked).toBeEnabled();
+    expect(unticked).toBeDisabled();
+    expect(screen.getByTestId("article-promotions-full")).toHaveTextContent(
+      `An article can be in ${String(ARTICLE_PROMOTIONS_MAX)} promotions at most: take it out of one to add it to another.`
+    );
+  });
+
+  test("one under the most it takes, every box can be ticked", async () => {
+    const { ticked, unticked } = await withMany({ under: 1 });
+
+    expect(ticked).toBeEnabled();
+    expect(unticked).toBeEnabled();
+    expect(screen.queryByTestId("article-promotions-full")).toBeNull();
   });
 
   test("a store with no promotion says where to create one", async () => {

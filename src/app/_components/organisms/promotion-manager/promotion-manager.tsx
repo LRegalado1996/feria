@@ -261,7 +261,8 @@ function PromotionManager() {
             )}
           </div>
         ) : null}
-        {promotions.isError ? (
+        {/* A failed re-read keeps the list it has: no alert over it. */}
+        {promotions.isError && !promotions.data ? (
           <div
             className="space-y-3 rounded-lg border bg-card p-4 text-card-foreground"
             role="alert"

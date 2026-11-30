@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 
+import { PRODUCT_PRICE_MAX } from "@/lib/schemas/catalog";
 import { DICTIONARIES } from "@/test/i18n";
 
 import { bundleLabel, daysLabel, typedBundle } from "./labels";
@@ -59,6 +60,13 @@ describe("typedBundle", () => {
     // Both limits of the quantity are rules, and a price keeps its cents.
     [450.5, 2, { bundlePriceAmount: 45_050, bundleQuantity: 2 }],
     [1000, 10, { bundlePriceAmount: 100_000, bundleQuantity: 10 }],
+    // Both limits of the price, as the form takes them.
+    [0.01, 3, { bundlePriceAmount: 1, bundleQuantity: 3 }],
+    [
+      PRODUCT_PRICE_MAX / 100,
+      3,
+      { bundlePriceAmount: PRODUCT_PRICE_MAX, bundleQuantity: 3 },
+    ],
   ])("reads $%d for %i articles as a rule", (price, quantity, rule) => {
     expect(typedBundle(price, quantity)).toEqual(rule);
   });
@@ -71,6 +79,11 @@ describe("typedBundle", () => {
     ["a fraction of an article", 600, 2.5],
     ["a price of zero", 0, 3],
     ["a price below zero", -600, 3],
+    // The form refuses these too: no preview of them.
+    ["a price under a cent", 0.004, 3],
+    ["a price above an article's highest", PRODUCT_PRICE_MAX / 100 + 0.01, 3],
+    ["a fraction of a cent", 600.005, 3],
+    ["not a number", Number.NaN, 3],
   ])("reads %s as no rule", (_case, price, quantity) => {
     expect(typedBundle(price, quantity)).toBeNull();
   });

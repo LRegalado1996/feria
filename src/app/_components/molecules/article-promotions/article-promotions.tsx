@@ -16,6 +16,7 @@ import {
 } from "@/lib/hooks/promotion";
 import { interpolate } from "@/lib/i18n/interpolate";
 import { bundleLabel } from "@/lib/promotion/labels";
+import { ARTICLE_PROMOTIONS_MAX } from "@/lib/schemas/promotion";
 import { cn } from "@/lib/utils";
 
 export interface ArticlePromotionsProps {
@@ -91,48 +92,63 @@ function ArticlePromotions({ className, productId }: ArticlePromotionsProps) {
     );
   } else if (read.data) {
     const { currencyCode } = read.data;
+    // At the most the server takes, one more would only be refused: the
+    // unticked ones wait, and a line says why.
+    const full = shown.size >= ARTICLE_PROMOTIONS_MAX;
 
     body = (
-      <ul className="grid gap-1" data-testid="article-promotions-list">
-        {rows.map((row) => {
-          const name =
-            locale === "en" && row.nameEn !== null ? row.nameEn : row.nameEs;
-          const id = `${ids}-${String(row.id)}`;
+      <div className="grid gap-2">
+        <ul className="grid gap-1" data-testid="article-promotions-list">
+          {rows.map((row) => {
+            const name =
+              locale === "en" && row.nameEn !== null ? row.nameEn : row.nameEs;
+            const id = `${ids}-${String(row.id)}`;
 
-          return (
-            <li className="flex min-w-0 items-center gap-3" key={row.id}>
-              <input
-                checked={shown.has(row.id)}
-                className="size-5 shrink-0 accent-primary"
-                disabled={saving !== null}
-                id={id}
-                onChange={(event) => {
-                  void toggle(row.id, event.currentTarget.checked);
-                }}
-                type="checkbox"
-              />
-              {/* 44 px to tap on a phone: the label is the target. */}
-              <label
-                className="flex min-h-11 min-w-0 flex-1 items-center text-sm md:min-h-9"
-                htmlFor={id}
-              >
-                {/* Wrapped, never cut: the rule ends the line. */}
-                <span className="min-w-0 py-1 wrap-anywhere">
-                  {interpolate(copy.toggle, {
-                    name,
-                    rule: bundleLabel(row, {
-                      currency: currencyCode,
-                      locale,
-                      template: promotions.bundle,
-                    }),
-                  })}
-                </span>
-              </label>
-              <PromotionStateChip className="shrink-0" state={row.state} />
-            </li>
-          );
-        })}
-      </ul>
+            return (
+              <li className="flex min-w-0 items-center gap-3" key={row.id}>
+                <input
+                  checked={shown.has(row.id)}
+                  className="size-5 shrink-0 accent-primary"
+                  disabled={saving !== null || (full && !shown.has(row.id))}
+                  id={id}
+                  onChange={(event) => {
+                    void toggle(row.id, event.currentTarget.checked);
+                  }}
+                  type="checkbox"
+                />
+                {/* 44 px to tap on a phone: the label is the target. */}
+                <label
+                  className="flex min-h-11 min-w-0 flex-1 items-center text-sm md:min-h-9"
+                  htmlFor={id}
+                >
+                  {/* Wrapped, never cut: the rule ends the line. */}
+                  <span className="min-w-0 py-1 wrap-anywhere">
+                    {interpolate(copy.toggle, {
+                      name,
+                      rule: bundleLabel(row, {
+                        currency: currencyCode,
+                        locale,
+                        template: promotions.bundle,
+                      }),
+                    })}
+                  </span>
+                </label>
+                <PromotionStateChip className="shrink-0" state={row.state} />
+              </li>
+            );
+          })}
+        </ul>
+        {full ? (
+          <p
+            className="text-xs text-muted-foreground"
+            data-testid="article-promotions-full"
+          >
+            {interpolate(copy.full, {
+              count: String(ARTICLE_PROMOTIONS_MAX),
+            })}
+          </p>
+        ) : null}
+      </div>
     );
   } else if (read.isError) {
     body = (
