@@ -88,6 +88,25 @@ describe("StorePromotion", () => {
     );
   });
 
+  test.each([
+    ["#1e3a8a", "light"],
+    ["#c8f31d", "dark"],
+  ])(
+    "draws its rule in the promotion's color %s, with the %s words that read on it, as its mark (FER-092)",
+    (markColor, ink) => {
+      setup({ promotion: makePromotion({ markColor }) });
+
+      const rule = screen.getByTestId("store-promotion-rule");
+      expect(rule.style.getPropertyValue("--store-mark")).toBe(markColor);
+      expect(rule).toHaveAttribute("data-ink", ink);
+      expect(rule).toHaveClass(
+        "bg-[var(--store-mark,var(--store-accent))]",
+        "text-store-foreground",
+        "data-[ink=light]:text-store-background"
+      );
+    }
+  );
+
   test("shows each of its articles as the catalog's cards, leading to its page", () => {
     setup();
 
