@@ -1,7 +1,8 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
 import type { Locale } from "@/lib/i18n/config";
 import { category, product } from "@/server/db/schema";
+import type * as Promotion from "@/server/services/promotion";
 import { createMockDatabase } from "@/server/test/context";
 import { renderOrderBy, renderQuery } from "@/server/test/render-sql";
 
@@ -20,8 +21,30 @@ import {
   listRelatedProducts,
 } from "./catalog";
 
+// Which promotion marks an article is `promotion.test.ts`'s: here, what a
+// card asks for and carries. No article is in one unless a test says so.
+const { findPromotionMarks } = vi.hoisted(() => ({
+  findPromotionMarks: vi.fn(
+    async (
+      _db: unknown,
+      _scope: { productIds: readonly number[]; storeId: number; today: string }
+    ) => await Promise.resolve(new Map<number, unknown>())
+  ),
+}));
+
+vi.mock("@/server/services/promotion", async (importOriginal) => ({
+  ...(await importOriginal<typeof Promotion>()),
+  findPromotionMarks,
+}));
+
 const STORE_ID = 3;
 const PUBLISHED_AT = new Date("2026-11-10T12:00:00.123Z");
+/** The 3 x $ 600 as a card's mark. */
+const COMBO_MARK = {
+  bundlePriceAmount: 60_000,
+  bundleQuantity: 3,
+  slug: "combo",
+};
 
 /** The `where`, `orderBy` and `columns` a relational read was handed. */
 interface ReadConfig {
@@ -80,6 +103,7 @@ function card(id: number, overrides: Record<string, unknown> = {}) {
     isAvailable: true,
     lang: "es",
     priceAmount: 1500,
+    promotion: null,
     slug: `articulo-${id}`,
     title: `Artículo ${id}`,
     ...overrides,
@@ -944,6 +968,30 @@ describe("listPublishedProducts", () => {
     });
   });
 
+  test("a card carries the mark of the promotion it is in, today's, whichever day the list's order was dealt for (FER-092)", async () => {
+    const { db } = setup();
+    db.$["select.limit"].mockResolvedValue([
+      { id: 5, position: 2, publishedAt: PUBLISHED_AT },
+      { id: 4, position: 3, publishedAt: PUBLISHED_AT },
+    ]);
+    db.query.product.findMany.mockResolvedValue([cardRow(4), cardRow(5)]);
+    findPromotionMarks.mockResolvedValueOnce(new Map([[4, COMBO_MARK]]));
+
+    await expect(
+      list(db, {
+        cursor: { day: "2026-11-24", id: 40, position: 12, sort: "position" },
+      })
+    ).resolves.toMatchObject({
+      items: [card(5), card(4, { promotion: COMBO_MARK })],
+    });
+    // The articles the card query found, on today's day.
+    expect(findPromotionMarks).toHaveBeenCalledExactlyOnceWith(db, {
+      productIds: [4, 5],
+      storeId: STORE_ID,
+      today: "2026-11-25",
+    });
+  });
+
   test("gives a cover without alt text the title, or nothing without one", async () => {
     const { db } = setup();
     const cover = {
@@ -978,6 +1026,7 @@ describe("getPublishedProduct", () => {
       locale,
       slug: "collar-dorado",
       storeId: STORE_ID,
+      today: "2026-12-05",
     });
   }
 
@@ -1079,11 +1128,25 @@ describe("getPublishedProduct", () => {
       isAvailable: false,
       lang: "en",
       priceAmount: 2500,
+      promotion: null,
       publishedAt: PUBLISHED_AT,
       seoDescription: "A gold necklace",
       seoTitle: "Gold necklace",
       slug: "collar-dorado",
       title: "Golden Necklace",
+    });
+  });
+
+  test("carries the mark of the promotion it is in, running on the store's day (FER-092)", async () => {
+    const { db } = setup();
+    db.query.product.findFirst.mockResolvedValue(detailRow());
+    findPromotionMarks.mockResolvedValueOnce(new Map([[7, COMBO_MARK]]));
+
+    await expect(get(db)).resolves.toMatchObject({ promotion: COMBO_MARK });
+    expect(findPromotionMarks).toHaveBeenCalledExactlyOnceWith(db, {
+      productIds: [7],
+      storeId: STORE_ID,
+      today: "2026-12-05",
     });
   });
 
@@ -1341,6 +1404,7 @@ describe("listRelatedProducts", () => {
       locale: "es",
       productId: 7,
       storeId: STORE_ID,
+      today: "2026-12-05",
     });
   }
 
@@ -1351,12 +1415,20 @@ describe("listRelatedProducts", () => {
     expect(db.$.select).not.toHaveBeenCalled();
   });
 
-  test("lists the category's other published articles, newest first", async () => {
+  test("lists the category's other published articles, newest first, marked by the promotions of the day", async () => {
     const { db } = setup();
     db.$["select.limit"].mockResolvedValue([{ id: 5 }]);
     db.query.product.findMany.mockResolvedValue([cardRow(5)]);
+    findPromotionMarks.mockResolvedValueOnce(new Map([[5, COMBO_MARK]]));
 
-    await expect(related(db, 9)).resolves.toEqual([card(5)]);
+    await expect(related(db, 9)).resolves.toEqual([
+      card(5, { promotion: COMBO_MARK }),
+    ]);
+    expect(findPromotionMarks).toHaveBeenCalledExactlyOnceWith(db, {
+      productIds: [5],
+      storeId: STORE_ID,
+      today: "2026-12-05",
+    });
     expect(renderQuery(db.$["select.where"].mock.calls[0]?.[0])).toEqual({
       params: [STORE_ID, 9, "published", 7],
       sql: '("product"."storeId" = $1 and "product"."categoryId" = $2 and "product"."status" = $3 and "product"."id" <> $4)',
@@ -1379,6 +1451,7 @@ describe("listRelatedPool", () => {
       locale: "es",
       productId: 7,
       storeId: STORE_ID,
+      today: "2026-12-05",
     });
   }
 
@@ -1453,14 +1526,20 @@ describe("listRelatedPool", () => {
     });
   });
 
-  test("for an article without a category, hands over the rest of the store only", async () => {
+  test("for an article without a category, hands over the rest of the store only, marked by the promotions of the day", async () => {
     const { db } = setup();
     db.$["select.limit"].mockResolvedValueOnce([{ id: 20 }]);
     db.query.product.findMany.mockResolvedValue([cardRow(20)]);
+    findPromotionMarks.mockResolvedValueOnce(new Map([[20, COMBO_MARK]]));
 
     await expect(pool(db, null)).resolves.toEqual({
-      others: [card(20)],
+      others: [card(20, { promotion: COMBO_MARK })],
       same: [],
+    });
+    expect(findPromotionMarks).toHaveBeenCalledExactlyOnceWith(db, {
+      productIds: [20],
+      storeId: STORE_ID,
+      today: "2026-12-05",
     });
     expect(db.$.select).toHaveBeenCalledExactlyOnceWith({ id: product.id });
     expect(whereOf(db, 0)).toEqual({
@@ -1504,10 +1583,11 @@ describe("countPublishedByCategory", () => {
 });
 
 describe("listCategoryArticles", () => {
-  test("hands over the category's newest published articles as cards, eight at most", async () => {
+  test("hands over the category's newest published articles as cards, eight at most, marked by the promotions of the day", async () => {
     const { db } = setup();
     db.$["select.limit"].mockResolvedValue([{ id: 5 }, { id: 4 }]);
     db.query.product.findMany.mockResolvedValue([cardRow(4), cardRow(5)]);
+    findPromotionMarks.mockResolvedValueOnce(new Map([[5, COMBO_MARK]]));
 
     await expect(
       listCategoryArticles(db as never, {
@@ -1515,8 +1595,14 @@ describe("listCategoryArticles", () => {
         currencyCode: "UYU",
         locale: "es",
         storeId: STORE_ID,
+        today: "2026-12-05",
       })
-    ).resolves.toEqual([card(5), card(4)]);
+    ).resolves.toEqual([card(5, { promotion: COMBO_MARK }), card(4)]);
+    expect(findPromotionMarks).toHaveBeenCalledExactlyOnceWith(db, {
+      productIds: [4, 5],
+      storeId: STORE_ID,
+      today: "2026-12-05",
+    });
     expect(renderQuery(db.$["select.where"].mock.calls[0]?.[0])).toEqual({
       params: [STORE_ID, "published", 9],
       sql: '("product"."storeId" = $1 and "product"."status" = $2 and "product"."categoryId" = $3)',

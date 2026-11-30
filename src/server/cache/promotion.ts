@@ -4,7 +4,7 @@ import type { Locale } from "@/lib/i18n/config";
 import { catalogSlugSchema } from "@/lib/schemas/catalog";
 import type { Currency } from "@/lib/utils/format";
 import { catalogTag } from "@/server/cache/catalog";
-import { dayLife } from "@/server/cache/page";
+import { dayLife } from "@/server/cache/day-life";
 import { db } from "@/server/db";
 import { getPromotionPage } from "@/server/services/promotion-page";
 

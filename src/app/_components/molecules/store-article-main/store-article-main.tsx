@@ -40,6 +40,11 @@ export interface StoreArticleMainProps {
   /** Controls laid on the photos beside the magnifier: "Compartir". */
   galleryActions?: ReactNode;
   locale: Locale;
+  /**
+   * What goes right under the price while the article can be bought: the
+   * running promotion it is in, leading to its page (FER-092).
+   */
+  priceNote?: ReactNode;
 }
 
 /**
@@ -76,6 +81,7 @@ function StoreArticleMain({
   copy,
   galleryActions,
   locale,
+  priceNote,
 }: StoreArticleMainProps) {
   const catalog = localizePath(ALL_ARTICLES_PATH, locale);
   const inCategory = article.category
@@ -123,14 +129,17 @@ function StoreArticleMain({
           {article.title}
         </h1>
         {article.isAvailable ? (
-          <StorePriceTag
-            amount={article.priceAmount}
-            className="mt-1.5"
-            currency={article.currencyCode}
-            labels={copy.price}
-            locale={locale}
-            size="lg"
-          />
+          <>
+            <StorePriceTag
+              amount={article.priceAmount}
+              className="mt-1.5"
+              currency={article.currencyCode}
+              labels={copy.price}
+              locale={locale}
+              size="lg"
+            />
+            {priceNote}
+          </>
         ) : (
           <p className="mt-1.5 text-xl text-store-muted">
             {copy.article.unavailable}

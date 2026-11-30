@@ -24,6 +24,7 @@ export const storefront: Dictionary["storefront"] = {
     galleryRestart: "Back to the first photo",
     home: "Home",
     increase: "One unit more",
+    promotion: "See the deal",
     quantity: "Quantity",
     related: "You may also like",
     unavailable: "Sold out for now",
@@ -35,6 +36,8 @@ export const storefront: Dictionary["storefront"] = {
   articleCard: {
     badgeNew: "New",
     noImage: "No photo",
+    promotion: "On offer:",
+    promotionRule: "{quantity} for {price}",
     unavailable: "Sold out",
   },
   banner: {

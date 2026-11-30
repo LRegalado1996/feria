@@ -2,6 +2,7 @@ import { StoreReveal } from "@/app/_components/atoms/store-reveal";
 import {
   STORE_CARD_SIZES,
   StoreArticleCard,
+  type StoreArticleCardPromotion,
 } from "@/app/_components/molecules/store-article-card";
 import { StoreArticleRow } from "@/app/_components/molecules/store-article-row";
 import { StoreBanner } from "@/app/_components/molecules/store-banner";
@@ -28,6 +29,8 @@ export interface StorePageArticle {
   /** The language of its title, which may differ from the page's. */
   lang: string;
   priceAmount: number;
+  /** The running promotion it is in, marked on its photo (FER-092). */
+  promotion: StoreArticleCardPromotion | null;
   slug: string;
   title: string;
 }
@@ -115,6 +118,7 @@ function HomeArticleRow({
             locale={locale}
             name={article.title}
             nameLang={article.lang}
+            promotion={article.promotion}
             sizes={STORE_CARD_SIZES.row}
             unavailable={!article.isAvailable}
           />

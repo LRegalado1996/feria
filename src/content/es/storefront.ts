@@ -23,6 +23,9 @@ export const storefront = {
     galleryRestart: "Volver a la primera foto",
     home: "Home",
     increase: "Una unidad más",
+    // After the promotion's mark under the price, leading to its page
+    // (FER-092): "3 x $ 600 · Ver la promo".
+    promotion: "Ver la promo",
     quantity: "Cantidad",
     related: "También te puede gustar",
     unavailable: "Agotado por ahora",
@@ -34,6 +37,10 @@ export const storefront = {
   articleCard: {
     badgeNew: "Nuevo",
     noImage: "Sin foto",
+    // A promotion's mark on the photo (FER-092): what a screen reader hears
+    // before the rule, then the rule as the store says it, "3 x $ 600".
+    promotion: "En promo:",
+    promotionRule: "{quantity} x {price}",
     unavailable: "Agotado",
   },
   banner: {

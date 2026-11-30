@@ -8,7 +8,18 @@ import {
   type StorePriceTagProps,
 } from "@/app/_components/atoms/store-price-tag";
 import type { Dictionary } from "@/content";
+import { bundleLabel } from "@/lib/promotion/labels";
+import { markProps } from "@/lib/promotion/mark-color";
 import { cn } from "@/lib/utils";
+
+/** A promotion's rule and colors, as an article's mark shows them (FER-092). */
+export interface StoreArticleCardPromotion {
+  bundlePriceAmount: number;
+  bundleQuantity: number;
+  /** The mark's fill and its words' color, chosen in the promotion's editor. */
+  markColor: string;
+  markTextColor: string;
+}
 
 export type StoreArticleCardProps = Pick<
   StorePriceTagProps,
@@ -46,6 +57,11 @@ export type StoreArticleCardProps = Pick<
    */
   nameLang?: string;
   /**
+   * The rule of the running promotion the article is in (FER-092), marked
+   * on its tile ("3 x $ 600") unless it is sold out; `null` in none.
+   */
+  promotion?: StoreArticleCardPromotion | null;
+  /**
    * The photo's widths for the browser to pick from, as the caller lays
    * cards out: one of `STORE_CARD_SIZES`.
    */
@@ -66,12 +82,62 @@ export const STORE_CARD_SIZES = {
 } as const;
 
 /**
+ * The labels across the top of an article's photo: "Nuevo" at the left and
+ * the promotion's mark flush with the right edge, in one row so the two sit
+ * level and a long rule wraps on a narrow tile instead of covering "Nuevo".
+ */
+function TileBadges({
+  heard,
+  newLabel,
+  promotion,
+  rule,
+}: {
+  /** What a screen reader hears before the rule: "En promo". */
+  heard: string;
+  /** "Nuevo", or `null` when the article is not new or not on sale. */
+  newLabel: string | null;
+  promotion: StoreArticleCardPromotion | null;
+  /** The promotion's rule as words, or `null` when it carries no mark. */
+  rule: string | null;
+}) {
+  const mark = rule && promotion ? { promotion, rule } : null;
+
+  if (newLabel === null && mark === null) {
+    return null;
+  }
+
+  return (
+    <div
+      className="absolute inset-x-0 top-2.5 flex items-start gap-2 pl-2.5"
+      data-slot="store-article-card-badges"
+    >
+      {newLabel === null ? null : (
+        <StoreBadge className="shrink-0">{newLabel}</StoreBadge>
+      )}
+      {mark === null ? null : (
+        <StoreBadge
+          className="ml-auto min-w-0"
+          data-testid="store-article-card-promotion"
+          {...markProps(mark.promotion)}
+          tone="mark"
+        >
+          <span className="sr-only">{heard} </span>
+          {mark.rule}
+        </StoreBadge>
+      )}
+    </div>
+  );
+}
+
+/**
  * An article in a grid or a row (FER-039): its photo on a grey tile, cropped
- * square, an optional "Nuevo" label on the tile's corner, the name in the
- * display face and the price in regular type. Sold out, the name dims and
- * the price line says so. The whole card is one link, named after the
- * article: the name is the anchor and its hit area is stretched over the
- * card, so there is one tab stop and no interactive element inside another.
+ * square, an optional "Nuevo" label on the tile's corner and, under it, the
+ * mark of a promotion it is in, "3 x $ 600" in the accent (FER-092); the
+ * name in the display face and the price in regular type. Sold out, the
+ * name dims, the price line says so and neither label shows. The whole card
+ * is one link, named after the article: the name is the anchor and its hit
+ * area is stretched over the card, so there is one tab stop and no
+ * interactive element inside another.
  */
 function StoreArticleCard({
   amount,
@@ -87,10 +153,20 @@ function StoreArticleCard({
   nameLang,
   nameLines = "auto",
   previousAmount = null,
+  promotion = null,
   sizes = STORE_CARD_SIZES.grid,
   unavailable = false,
 }: StoreArticleCardProps) {
   const articleCard = labels.card;
+  const showsNew = isNew && !unavailable;
+  const mark =
+    promotion && !unavailable
+      ? bundleLabel(promotion, {
+          currency,
+          locale,
+          template: articleCard.promotionRule,
+        })
+      : null;
 
   return (
     <article
@@ -105,6 +181,7 @@ function StoreArticleCard({
       <div
         className="relative aspect-square overflow-hidden bg-store-surface"
         data-slot="store-article-card-tile"
+        data-testid="store-article-card-tile"
       >
         {image ? (
           <Image
@@ -126,11 +203,12 @@ function StoreArticleCard({
             {articleCard.noImage}
           </div>
         )}
-        {isNew && !unavailable ? (
-          <StoreBadge className="absolute top-2.5 left-2.5">
-            {articleCard.badgeNew}
-          </StoreBadge>
-        ) : null}
+        <TileBadges
+          heard={articleCard.promotion}
+          newLabel={showsNew ? articleCard.badgeNew : null}
+          promotion={promotion}
+          rule={mark}
+        />
       </div>
       <Heading
         className={cn(

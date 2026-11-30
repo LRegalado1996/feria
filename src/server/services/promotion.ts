@@ -344,6 +344,8 @@ async function readPromotion(
     id: found.id,
     isActive: found.isActive,
     kind: found.kind,
+    markColor: found.markColor,
+    markTextColor: found.markTextColor,
     nameEn: en?.name ?? null,
     nameEs: es?.name ?? "",
     slug: found.slug,
@@ -589,6 +591,13 @@ export async function updatePromotion(
       bundleQuantity: values.bundleQuantity,
       endsOn: values.endsOn,
       isActive: values.isActive,
+      // Each left out by a tab older than it: the stored color stays.
+      ...(values.markColor === undefined
+        ? {}
+        : { markColor: values.markColor }),
+      ...(values.markTextColor === undefined
+        ? {}
+        : { markTextColor: values.markTextColor }),
       slug: values.slug,
       startsOn: values.startsOn,
       ...cover.columns,
@@ -1072,3 +1081,90 @@ export async function findRunningPromotions(
 export type RunningPromotion = Awaited<
   ReturnType<typeof findRunningPromotions>
 >[number];
+
+/**
+ * What an article's card and page show of a promotion it is in (FER-092):
+ * its rule, and its address to lead to its page.
+ */
+export type PromotionMark = Pick<
+  RunningPromotion,
+  "bundlePriceAmount" | "bundleQuantity" | "slug"
+> & {
+  /** The mark's fill and its words' color, chosen in its editor. */
+  markColor: string;
+  markTextColor: string;
+};
+
+/** Whether `mark` leaves each of its articles cheaper than `kept` does. */
+function cheaperPerArticle(mark: PromotionMark, kept: PromotionMark): boolean {
+  // Price over quantity, cross-multiplied: no fraction is ever rounded.
+  return (
+    mark.bundlePriceAmount * kept.bundleQuantity <
+    kept.bundlePriceAmount * mark.bundleQuantity
+  );
+}
+
+/**
+ * The mark each of `productIds` shows (FER-092), by article: of the
+ * store's promotions running on `today` (the business day in the store's
+ * time zone) that hold it, the one that leaves each of its articles
+ * cheapest, its price over its quantity, the oldest on a tie. An article in
+ * none has no entry.
+ */
+export async function findPromotionMarks(
+  db: DatabaseClient,
+  {
+    productIds,
+    storeId,
+    today,
+  }: StoreScope & { productIds: readonly number[]; today: string }
+): Promise<Map<number, PromotionMark>> {
+  const marks = new Map<number, PromotionMark>();
+
+  if (productIds.length === 0) {
+    return marks;
+  }
+
+  const rows = await db
+    .select({
+      bundlePriceAmount: promotion.bundlePriceAmount,
+      bundleQuantity: promotion.bundleQuantity,
+      markColor: promotion.markColor,
+      markTextColor: promotion.markTextColor,
+      productId: promotionProduct.productId,
+      slug: promotion.slug,
+    })
+    .from(promotionProduct)
+    .innerJoin(promotion, eq(promotion.id, promotionProduct.promotionId))
+    .where(
+      and(
+        eq(promotion.storeId, storeId),
+        inArray(promotionProduct.productId, productIds),
+        // Only the combo kind runs today; another would mark its own way.
+        eq(promotion.kind, "bundle_price"),
+        runsOn(today)
+      )
+    )
+    // The oldest first, so it keeps a tie.
+    .orderBy(asc(promotion.id));
+
+  for (const row of rows) {
+    // Set on every combo row (`promotion_bundle_price_rule`).
+    if (row.bundleQuantity !== null && row.bundlePriceAmount !== null) {
+      const mark = {
+        bundlePriceAmount: row.bundlePriceAmount,
+        bundleQuantity: row.bundleQuantity,
+        markColor: row.markColor,
+        markTextColor: row.markTextColor,
+        slug: row.slug,
+      };
+      const kept = marks.get(row.productId);
+
+      if (!kept || cheaperPerArticle(mark, kept)) {
+        marks.set(row.productId, mark);
+      }
+    }
+  }
+
+  return marks;
+}

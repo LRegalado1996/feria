@@ -63,6 +63,8 @@ function makePromotion(
     endsOn: null,
     id: 4,
     isActive: true,
+    markColor: "#c8f31d",
+    markTextColor: "#15160f",
     kind: "bundle_price",
     nameEn: "Build your combo",
     nameEs: "Armá tu combo",

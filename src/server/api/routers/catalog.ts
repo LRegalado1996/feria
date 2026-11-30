@@ -117,6 +117,8 @@ export const catalogRouter = {
         locale: input.locale,
         slug: input.slug,
         storeId: store.id,
+        // A promotion marks it while it runs on the store's day (FER-092).
+        today: businessDay(new Date()),
       });
     })
     .route({
@@ -142,6 +144,7 @@ export const catalogRouter = {
         locale: input.locale,
         productId: article.id,
         storeId: store.id,
+        today: businessDay(new Date()),
       });
     })
     .route({

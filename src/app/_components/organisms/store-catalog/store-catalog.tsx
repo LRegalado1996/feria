@@ -394,6 +394,7 @@ function StoreCatalog({
                   locale={locale}
                   name={item.title}
                   nameLang={item.lang}
+                  promotion={item.promotion}
                   // Four columns from `lg`, two from `sm`, one on a phone.
                   sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw"
                   unavailable={!item.isAvailable}

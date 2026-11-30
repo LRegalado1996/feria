@@ -20,6 +20,7 @@ function makeArticle(
     isAvailable: true,
     lang: "es",
     priceAmount: 25_000,
+    promotion: null,
     slug: "anillo-sello",
     title: "Anillo sello",
     ...overrides,
@@ -40,6 +41,8 @@ function makePromotion(
     currencyCode: "UYU",
     description: { lang: "es", text: "Llevá tres por $ 600." },
     lang: "es",
+    markColor: "#c8f31d",
+    markTextColor: "#15160f",
     name: "Armá tu combo",
     terms: {
       lang: "es",
@@ -86,6 +89,26 @@ describe("StorePromotion", () => {
     );
   });
 
+  test.each([
+    ["navy with white words", "#1e3a8a", "#ffffff"],
+    ["the store's lime and ink", "#c8f31d", "#15160f"],
+  ])(
+    "draws its rule in the promotion's colors, %s, as its mark (FER-092)",
+    (_case, markColor, markTextColor) => {
+      setup({ promotion: makePromotion({ markColor, markTextColor }) });
+
+      const rule = screen.getByTestId("store-promotion-rule");
+      expect(rule.style.getPropertyValue("--store-mark")).toBe(markColor);
+      expect(rule.style.getPropertyValue("--store-mark-ink")).toBe(
+        markTextColor
+      );
+      expect(rule).toHaveClass(
+        "bg-[var(--store-mark,var(--store-accent))]",
+        "text-[var(--store-mark-ink,var(--store-foreground))]"
+      );
+    }
+  );
+
   test("shows each of its articles as the catalog's cards, leading to its page", () => {
     setup();
 
@@ -98,6 +121,40 @@ describe("StorePromotion", () => {
     expect(
       within(grid).getByRole("heading", { level: 3, name: "Anillo sello" })
     ).toBeVisible();
+  });
+
+  test("an article's card carries the mark of the promotion that leaves it cheapest, this one or another (FER-092)", () => {
+    setup({
+      promotion: makePromotion({
+        articles: [
+          makeArticle({
+            promotion: {
+              bundlePriceAmount: 60_000,
+              bundleQuantity: 3,
+              markColor: "#c8f31d",
+              markTextColor: "#15160f",
+            },
+          }),
+          makeArticle({
+            id: 21,
+            promotion: {
+              bundlePriceAmount: 70_000,
+              bundleQuantity: 4,
+              markColor: "#1e3a8a",
+              markTextColor: "#ffffff",
+            },
+            slug: "aros",
+            title: "Aros",
+          }),
+        ],
+      }),
+    });
+
+    expect(
+      within(screen.getByTestId("store-promotion-grid"))
+        .getAllByTestId("store-article-card-promotion")
+        .map((mark) => mark.textContent)
+    ).toEqual(["En promo: 3 x $\u00A0600", "En promo: 4 x $\u00A0700"]);
   });
 
   test("its terms are a paragraph per blank line, each line kept", () => {

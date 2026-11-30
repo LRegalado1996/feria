@@ -79,6 +79,8 @@ export async function getPromotionPage(
       coverWidth: promotion.coverWidth,
       id: promotion.id,
       kind: promotion.kind,
+      markColor: promotion.markColor,
+      markTextColor: promotion.markTextColor,
       slug: promotion.slug,
     })
     .from(promotion)
@@ -130,6 +132,8 @@ export async function getPromotionPage(
       currencyCode,
       ids: members.map((member) => member.id),
       locale,
+      storeId,
+      today,
     }),
     bundlePriceAmount: found.bundlePriceAmount,
     bundleQuantity: found.bundleQuantity,
@@ -147,6 +151,8 @@ export async function getPromotionPage(
     ),
     description: textIn(texts, "description", locale),
     lang: text?.locale ?? locale,
+    markColor: found.markColor,
+    markTextColor: found.markTextColor,
     name,
     slug: found.slug,
     terms: textIn(texts, "terms", locale),

@@ -6,6 +6,7 @@ import { type UseFormReturn, useForm, useWatch } from "react-hook-form";
 
 import { Button } from "@/app/_components/atoms/button";
 import { Input } from "@/app/_components/atoms/input";
+import { StoreBadge } from "@/app/_components/atoms/store-badge";
 import {
   Form,
   FormControl,
@@ -21,9 +22,12 @@ import { reportError } from "@/lib/errors/client";
 import { useDictionary, useLocale } from "@/lib/hooks/i18n";
 import { interpolate } from "@/lib/i18n/interpolate";
 import { bundleLabel, typedBundle } from "@/lib/promotion/labels";
+import { drawnMarkColors, markProps } from "@/lib/promotion/mark-color";
 import { PRICE_MINOR_UNITS } from "@/lib/schemas/catalog";
 import {
   createPromotionFormSchema,
+  PROMOTION_MARK_COLOR_DEFAULT,
+  PROMOTION_MARK_TEXT_COLOR_DEFAULT,
   type PromotionFormFields,
   type PromotionFormValues,
   type UpdatePromotionValues,
@@ -43,6 +47,8 @@ export interface PromotionFormPromotion {
   endsOn: string | null;
   id: number;
   isActive: boolean;
+  markColor: string;
+  markTextColor: string;
   nameEn: string | null;
   nameEs: string;
   slug: string;
@@ -69,11 +75,16 @@ type PromotionFormApi = UseFormReturn<
   PromotionFormValues
 >;
 
+const COLOR_INPUT_CLASS =
+  "h-10 w-16 cursor-pointer rounded-md border border-input bg-background p-1 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none";
+
 const TEXTAREA_CLASS =
   "min-h-20 w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30 dark:aria-invalid:ring-destructive/40";
 
 /** The form's fields for the promotion as last read. */
 function fieldsOf(promotion: PromotionFormPromotion): PromotionFormFields {
+  const colors = drawnMarkColors(promotion);
+
   return {
     bundlePrice:
       promotion.bundlePriceAmount === null
@@ -88,6 +99,8 @@ function fieldsOf(promotion: PromotionFormPromotion): PromotionFormFields {
     descriptionEs: promotion.descriptionEs ?? "",
     endsOn: promotion.endsOn ?? "",
     isActive: promotion.isActive,
+    markColor: colors.markColor,
+    markTextColor: colors.markTextColor,
     nameEn: promotion.nameEn ?? "",
     nameEs: promotion.nameEs,
     slug: promotion.slug,
@@ -194,10 +207,18 @@ function PromotionForm({
     coverPhone: false,
   });
   const waiting = uploading.cover || uploading.coverPhone;
-  const [bundlePrice, bundleQuantity, cover, slug] = useWatch({
-    control: form.control,
-    name: ["bundlePrice", "bundleQuantity", "cover", "slug"],
-  });
+  const [bundlePrice, bundleQuantity, cover, slug, markColor, markTextColor] =
+    useWatch({
+      control: form.control,
+      name: [
+        "bundlePrice",
+        "bundleQuantity",
+        "cover",
+        "slug",
+        "markColor",
+        "markTextColor",
+      ],
+    });
   const hasCover = cover !== null;
   const sign = formatCurrencySign(currency, locale);
   // Said only while it reads as a rule: never "1 x $ 600".
@@ -238,6 +259,8 @@ function PromotionForm({
         endsOn: values.endsOn,
         id: stored.id,
         isActive: values.isActive,
+        markColor: values.markColor,
+        markTextColor: values.markTextColor,
         nameEn: values.nameEn,
         nameEs: values.nameEs,
         slug: values.slug,
@@ -351,6 +374,86 @@ function PromotionForm({
               </p>
             )}
           </div>
+          {/* The mark's two colors, picked together on its preview:
+              whatever they show together is what the store shows. */}
+          <fieldset className="grid min-w-0 gap-3">
+            <legend className="mb-3 text-sm leading-none font-medium">
+              {copy.fields.markColor}
+            </legend>
+            <div className="flex flex-wrap items-end gap-4">
+              <FormField
+                control={form.control}
+                name="markColor"
+                render={({ field }) => (
+                  <FormItem className="min-w-0">
+                    <FormLabel>{copy.fields.markBackground}</FormLabel>
+                    <FormControl>
+                      <input
+                        {...field}
+                        className={COLOR_INPUT_CLASS}
+                        type="color"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="markTextColor"
+                render={({ field }) => (
+                  <FormItem className="min-w-0">
+                    <FormLabel>{copy.fields.markText}</FormLabel>
+                    <FormControl>
+                      <input
+                        {...field}
+                        className={COLOR_INPUT_CLASS}
+                        type="color"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              {/* The mark as the store draws it, in the colors picked,
+                  while the rule reads as one: the store never shows a
+                  mark without its words. */}
+              {rule === "" ? null : (
+                <StoreBadge
+                  aria-hidden="true"
+                  data-testid="promotion-form-mark"
+                  {...markProps({ markColor, markTextColor })}
+                  tone="mark"
+                >
+                  {rule}
+                </StoreBadge>
+              )}
+              <Button
+                disabled={
+                  markColor === PROMOTION_MARK_COLOR_DEFAULT &&
+                  markTextColor === PROMOTION_MARK_TEXT_COLOR_DEFAULT
+                }
+                onClick={() => {
+                  form.setValue("markColor", PROMOTION_MARK_COLOR_DEFAULT, {
+                    shouldDirty: true,
+                  });
+                  form.setValue(
+                    "markTextColor",
+                    PROMOTION_MARK_TEXT_COLOR_DEFAULT,
+                    { shouldDirty: true }
+                  );
+                }}
+                size="sm"
+                type="button"
+                variant="ghost"
+              >
+                {copy.fields.markColorReset}
+              </Button>
+            </div>
+            <FormDescription>{copy.fields.markColorHint}</FormDescription>
+          </fieldset>
           <FormField
             control={form.control}
             name="slug"

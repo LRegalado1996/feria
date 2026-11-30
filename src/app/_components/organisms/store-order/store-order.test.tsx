@@ -23,6 +23,7 @@ function makeArticle(id: number): StoreRelatedArticle {
     isAvailable: id !== 8,
     lang: "es",
     priceAmount: id * 1000,
+    promotion: null,
     slug: `articulo-${id}`,
     title: `Artículo ${id}`,
   };
@@ -349,7 +350,18 @@ describe("StoreOrder", () => {
   test("under the band, a row of one category's articles to order again, leading to its page", () => {
     setup({
       again: {
-        articles: [makeArticle(7), makeArticle(8)],
+        articles: [
+          {
+            ...makeArticle(7),
+            promotion: {
+              bundlePriceAmount: 60_000,
+              bundleQuantity: 3,
+              markColor: "#c8f31d",
+              markTextColor: "#15160f",
+            },
+          },
+          makeArticle(8),
+        ],
         href: "/en/aros",
         name: "Earrings",
       },
@@ -363,6 +375,14 @@ describe("StoreOrder", () => {
         .getAllByRole("heading", { level: 3 })
         .map((heading) => heading.textContent)
     ).toEqual(["Artículo 7", "Artículo 8"]);
+    // One in a running promotion carries its mark (FER-092).
+    expect(
+      within(row)
+        .getAllByTestId("store-article-card-promotion")
+        .map(
+          (mark) => mark.closest("article")?.querySelector("h3")?.textContent
+        )
+    ).toEqual(["Artículo 7"]);
     expect(
       within(row).getByRole("link", { name: "Artículo 7" })
     ).toHaveAttribute("href", "/en/productos/articulo-7");

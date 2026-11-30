@@ -114,6 +114,12 @@ export const promotions = {
     isActive: "Activa",
     isActiveHint:
       "Pausada, el carrito no la aplica y su página no se ve. Sus fechas también cuentan.",
+    markColor: "Color de la etiqueta",
+    markBackground: "Color de fondo",
+    markColorHint:
+      "La etiqueta va sobre la foto de cada artículo de la promo. Elegí el fondo y la letra: la vista previa muestra cómo queda.",
+    markColorReset: "Volver al lima",
+    markText: "Color de la letra",
     nameEn: "Nombre en inglés",
     nameEs: "Nombre en español",
     slug: "Dirección",
@@ -146,6 +152,7 @@ export const promotions = {
     descriptionTooLong: "Usá hasta 300 caracteres.",
     englishNeedsName:
       "Poné el nombre en inglés para usar los textos en inglés.",
+    markColorInvalid: "Elegí un color.",
     nameRequired: "Poné un nombre.",
     nameTooLong: "Usá hasta 60 caracteres.",
     priceDecimals: "Usá hasta dos decimales.",

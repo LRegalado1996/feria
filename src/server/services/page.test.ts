@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { asc } from "drizzle-orm";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
 import {
   type CreateBannerValues,
@@ -27,6 +27,7 @@ import {
   spotlightTranslation,
   store,
 } from "@/server/db/schema";
+import type * as Promotion from "@/server/services/promotion";
 import { createMockDatabase, type MockDatabase } from "@/server/test/context";
 import { renderOrderBy, renderQuery } from "@/server/test/render-sql";
 
@@ -47,6 +48,22 @@ import {
   updateSpotlight,
 } from "./page";
 import type { BlobStore } from "./upload";
+
+// Which promotion marks an article is `promotion.test.ts`'s: here, what a
+// row's cards ask for and carry. No article is in one unless a test says so.
+const { findPromotionMarks } = vi.hoisted(() => ({
+  findPromotionMarks: vi.fn(
+    async (
+      _db: unknown,
+      _scope: { productIds: readonly number[]; storeId: number; today: string }
+    ) => await Promise.resolve(new Map<number, unknown>())
+  ),
+}));
+
+vi.mock("@/server/services/promotion", async (importOriginal) => ({
+  ...(await importOriginal<typeof Promotion>()),
+  findPromotionMarks,
+}));
 
 const STORE_ID = 7;
 const PAGE_ID = 3;
@@ -157,6 +174,7 @@ function makeCard(id: number, overrides: Record<string, unknown> = {}) {
     isAvailable: true,
     lang: "es",
     priceAmount: 1290,
+    promotion: null,
     slug: `articulo-${id}`,
     title: `Artículo ${id}`,
     ...overrides,
@@ -415,6 +433,28 @@ describe("getPageContent", () => {
     expect(db.$.transaction).toHaveBeenCalledExactlyOnceWith(
       expect.any(Function),
       { accessMode: "read only", isolationLevel: "repeatable read" }
+    );
+  });
+
+  test("a row's article carries the mark of the promotion it is in, running on the page's day (FER-092)", async () => {
+    const { db, read } = setup();
+    const mark = {
+      bundlePriceAmount: 60_000,
+      bundleQuantity: 3,
+      slug: "combo",
+    };
+    findPromotionMarks.mockResolvedValueOnce(new Map([[20, mark]]));
+
+    const content = await read();
+
+    expect(content.sections[0]).toMatchObject({
+      articles: [makeCard(20, { promotion: mark })],
+      key: "best_sellers",
+    });
+    // One ask for every card the page shows, on its day.
+    expect(findPromotionMarks).toHaveBeenCalledExactlyOnceWith(
+      db,
+      expect.objectContaining({ storeId: STORE_ID, today: TODAY })
     );
   });
 

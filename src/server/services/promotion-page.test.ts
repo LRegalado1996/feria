@@ -48,6 +48,8 @@ function makeRow(overrides: Record<string, unknown> = {}) {
     coverWidth: 1600,
     id: 8,
     kind: "bundle_price",
+    markColor: "#1e3a8a",
+    markTextColor: "#ffffff",
     slug: "combo",
     ...overrides,
   };
@@ -107,6 +109,9 @@ describe("getPromotionPage", () => {
       },
       description: { lang: "es", text: "Llevá tres." },
       lang: "es",
+      // The colors its rule is drawn in, as its mark (FER-092).
+      markColor: "#1e3a8a",
+      markTextColor: "#ffffff",
       name: "Armá tu combo",
       slug: "combo",
       terms: { lang: "es", text: "Bases." },
@@ -128,10 +133,13 @@ describe("getPromotionPage", () => {
     expect(renderOrderBy(db.$["select.orderBy"].mock.calls[0])).toBe(
       `${STORE_ORDER_SQL} asc, "product"."id" asc`
     );
+    // Marked by the promotions of the day too (FER-092).
     expect(loadCards).toHaveBeenCalledExactlyOnceWith(db, {
       currencyCode: "UYU",
       ids: [20, 21],
       locale: "es",
+      storeId: STORE_ID,
+      today: TODAY,
     });
   });
 

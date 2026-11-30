@@ -278,7 +278,7 @@ describe("catalog router", () => {
     expect(services.listCatalogFilters).not.toHaveBeenCalled();
   });
 
-  test("gets one published article by its slug in the store", async () => {
+  test("gets one published article by its slug in the store, marked by the promotions of the store's day", async () => {
     const { db, product } = setup();
     services.getPublishedProduct.mockResolvedValue({ id: 3, slug: "cadena" });
 
@@ -291,10 +291,11 @@ describe("catalog router", () => {
       locale: "es",
       slug: "cadena",
       storeId: 7,
+      today: "2026-11-24",
     });
   });
 
-  test("lists the related articles of the article's own category, without it", async () => {
+  test("lists the related articles of the article's own category, without it, marked by the promotions of the store's day", async () => {
     const { db, related } = setup();
     services.getPublishedProductRef.mockResolvedValue({ categoryId: 4, id: 3 });
     services.listRelatedProducts.mockResolvedValue([{ id: 9 }]);
@@ -309,6 +310,7 @@ describe("catalog router", () => {
       locale: "en",
       productId: 3,
       storeId: 7,
+      today: "2026-11-24",
     });
     expect(services.getPublishedProductRef).toHaveBeenCalledExactlyOnceWith(
       db,

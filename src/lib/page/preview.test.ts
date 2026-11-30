@@ -121,6 +121,7 @@ const RING_CARD_ES = {
   isAvailable: true,
   lang: "es",
   priceAmount: 1290,
+  promotion: null,
   slug: "anillo-sello",
   title: "Anillo sello",
 };
@@ -270,6 +271,7 @@ describe("previewPageContent", () => {
             isAvailable: true,
             lang: "es",
             priceAmount: 0,
+            promotion: null,
             slug: "anillo-sello",
             title: "Sin categoría",
           },

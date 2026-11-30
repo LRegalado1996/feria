@@ -10,6 +10,7 @@ import {
 } from "../../fixtures";
 import { completeRpcAction } from "../../fixtures/complete-rpc-action";
 import { expectInPlace } from "../../fixtures/expect-in-place";
+import { AdminPromotionsPage } from "../../page-objects/admin-promotions.page";
 import { StorePage } from "../../page-objects/store.page";
 
 // FER-091: the cart charges a running promotion and says when one more
@@ -20,6 +21,14 @@ test.use({ storageState: { cookies: [], origins: [] } });
 
 const ORDER_CREATE = "/api/orpc/order/create";
 const CART_KEY = "feria:cart";
+/** The store's lime and its ink, as the browser computes them (FER-092). */
+const LIME = "rgb(200, 243, 29)";
+const INK = "rgb(21, 22, 15)";
+/** The navy fill and the white words an admin picks for a mark. */
+const NAVY_HEX = "#1e3a8a";
+const NAVY = "rgb(30, 58, 138)";
+const WHITE_HEX = "#ffffff";
+const WHITE = "rgb(255, 255, 255)";
 
 /** Three rings of $ 250 in a running "3 x $ 600" of the test's own. */
 async function setup({ db }: { db: DbFixture["db"] }) {
@@ -49,6 +58,7 @@ async function setup({ db }: { db: DbFixture["db"] }) {
 
   return {
     articles,
+    category: rings,
     combo,
     orders: async () =>
       await ordersHolding(
@@ -212,5 +222,150 @@ test.describe("A promotion's page (FER-093)", () => {
       await expect(page).toHaveURL(`/promos/${combo.slug}`);
       await expect(page.getByTestId("store-promotion")).toBeVisible();
     });
+  });
+});
+
+test.describe("A promotion's mark on its articles (FER-092)", () => {
+  /** The marks of the cards the category's page shows. */
+  function marks(page: Page) {
+    return page
+      .getByTestId("store-catalog-grid")
+      .filter({ visible: true })
+      .getByTestId("store-article-card-promotion");
+  }
+
+  for (const { article, card, language, prefix } of [
+    {
+      article: "3 x $ 600 · Ver la promo",
+      card: "En promo: 3 x $ 600",
+      language: "Spanish",
+      prefix: "",
+    },
+    {
+      article: "3 for UYU 600 · See the deal",
+      card: "On offer: 3 for UYU 600",
+      language: "English",
+      prefix: "/en",
+    },
+  ]) {
+    test(`in ${language}, a running promotion's articles carry its rule in their category and lead from their page to the promotion's`, async ({
+      db,
+      page,
+    }) => {
+      const { articles, category, combo } = await setup({ db });
+      const [first] = articles;
+
+      await page.goto(`${prefix}/${category.slug}`);
+
+      await expect(marks(page)).toHaveText([card, card, card]);
+
+      await page.goto(`${prefix}/productos/${first?.slug ?? ""}`);
+      const link = page.getByTestId("store-article-promotion");
+      await expect(link).toHaveText(article);
+      await expect(link).toHaveAttribute(
+        "href",
+        `${prefix}/promos/${combo.slug}`
+      );
+
+      await link.click();
+      await expect(page).toHaveURL(`${prefix}/promos/${combo.slug}`);
+      await expect(page.getByTestId("store-promotion")).toBeVisible();
+    });
+  }
+
+  test("a paused promotion marks nothing, in the catalog or on the article's page", async ({
+    db,
+    page,
+  }) => {
+    const tag = uniqueTag();
+    const rings = await db.seed.createCategory({
+      nameEs: `Anillos ${tag}`,
+      slug: `anillos-${tag}`,
+    });
+    const ring = await db.seed.createArticle({
+      categoryId: rings.id,
+      priceAmount: 25_000,
+      title: "Anillo pausado",
+    });
+    await db.seed.createPromotion({
+      nameEs: `Pausada ${tag}`,
+      productIds: [ring.id],
+      slug: `pausada-${tag}`,
+    });
+
+    await page.goto(`/${rings.slug}`);
+    await expect(
+      page
+        .getByTestId("store-catalog-grid")
+        .filter({ visible: true })
+        .getByRole("heading", { level: 2 })
+    ).toHaveText(["Anillo pausado"]);
+    await expect(marks(page)).toHaveCount(0);
+
+    await page.goto(`/productos/${ring.slug}`);
+    await expect(page.getByTestId("store-article")).toBeVisible();
+    await expect(page.getByTestId("store-article-promotion")).toHaveCount(0);
+  });
+
+  test("the colors picked in the promotion's editor, a navy fill and white words, show on its marks and its pill, each mark flush with its photo's right edge and a little below its top", async ({
+    authenticatedPage,
+    db,
+    page,
+  }) => {
+    const { articles, category, combo } = await setup({ db });
+    const [first] = articles;
+    await page.goto(`/${category.slug}`);
+    // The store's lime with its ink, until the promotion picks others.
+    await expect(marks(page)).toHaveCount(3);
+    await expect(marks(page).first()).toHaveCSS("background-color", LIME);
+    await expect(marks(page).first()).toHaveCSS("color", INK);
+
+    const promotions = new AdminPromotionsPage(authenticatedPage);
+    await promotions.goto(`/admin/promotions/${String(combo.id)}`);
+    const form = promotions.form();
+    const background = form.getByLabel("Color de fondo");
+    const words = form.getByLabel("Color de la letra");
+    const preview = form.getByTestId("promotion-form-mark");
+    // Picked once React owns the fields, which the preview then shows; black
+    // first, so a value set before then is never the one left unread.
+    await expect(async () => {
+      await background.fill("#000000");
+      await background.fill(NAVY_HEX);
+      await words.fill("#000000");
+      await words.fill(WHITE_HEX);
+      await expect(preview).toHaveCSS("background-color", NAVY, {
+        timeout: 1000,
+      });
+      await expect(preview).toHaveCSS("color", WHITE, { timeout: 1000 });
+    }).toPass();
+    await promotions.save({ markColor: NAVY_HEX, markTextColor: WHITE_HEX });
+
+    // The page seen before takes it: the save dropped the store's cache.
+    await page.reload();
+    const tile = page
+      .getByTestId("store-catalog-grid")
+      .filter({ visible: true })
+      .getByTestId("store-article-card-tile")
+      .first();
+    const mark = tile.getByTestId("store-article-card-promotion");
+    await expect(mark).toHaveCSS("background-color", NAVY);
+    await expect(mark).toHaveCSS("color", WHITE);
+    const [markBox, tileBox] = await Promise.all([
+      mark.boundingBox(),
+      tile.boundingBox(),
+    ]);
+    // Its right edge is the photo's, and 8 to 12 px of the photo above it.
+    const below = (markBox?.y ?? Number.NaN) - (tileBox?.y ?? Number.NaN);
+    expect(below).toBeGreaterThanOrEqual(8);
+    expect(below).toBeLessThanOrEqual(12);
+    expect((markBox?.x ?? 0) + (markBox?.width ?? 0)).toBeCloseTo(
+      (tileBox?.x ?? Number.NaN) + (tileBox?.width ?? 0),
+      0
+    );
+
+    await page.goto(`/productos/${first?.slug ?? ""}`);
+    const pill = page.getByTestId("store-article-promotion");
+    await expect(pill).toHaveCSS("background-color", NAVY);
+    await expect(pill).toHaveCSS("color", WHITE);
   });
 });

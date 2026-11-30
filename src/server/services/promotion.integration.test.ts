@@ -27,6 +27,7 @@ import {
   addPromotionProducts,
   createPromotion,
   deletePromotion,
+  findPromotionMarks,
   getPromotion,
   listArticlePromotions,
   listPromotions,
@@ -501,6 +502,68 @@ describe("a promotion's articles", () => {
     expect(
       (await getPromotion(db, { id: made.id, storeId, today: TODAY })).articles
     ).toEqual([]);
+  });
+});
+
+describe("an article's mark (FER-092)", () => {
+  test("is the running promotion that leaves it cheapest, never one paused, and none outside one", async () => {
+    const storeId = await theStoreId(db);
+    const tag = uniqueTag();
+    const rings = await addCategory(storeId, `Anillos ${tag}`);
+    const signet = await addArticle(storeId, rings.id, `Sello ${tag}`);
+    const band = await addArticle(storeId, rings.id, `Alianza ${tag}`);
+    const loose = await addArticle(storeId, rings.id, `Suelto ${tag}`);
+    // 3 for $ 600, $ 200 an article; 2 for $ 450, $ 225; 4 for $ 700, $ 175.
+    const combo = await addPromotion(storeId, `Combo ${tag}`);
+    const pairs = await addPromotion(storeId, `Pares ${tag}`);
+    const four = await addPromotion(storeId, `Cuatro ${tag}`);
+    await db
+      .update(promotion)
+      .set({ bundlePriceAmount: 45_000, bundleQuantity: 2 })
+      .where(eq(promotion.id, pairs.id));
+    await db
+      .update(promotion)
+      .set({ bundlePriceAmount: 70_000, bundleQuantity: 4 })
+      .where(eq(promotion.id, four.id));
+    await db
+      .update(promotion)
+      .set({ isActive: true })
+      .where(inArray(promotion.id, [combo.id, pairs.id]));
+    // The combo's own colors; the others keep the lime and the ink.
+    await db
+      .update(promotion)
+      .set({ markColor: "#1e3a8a", markTextColor: "#ffffff" })
+      .where(eq(promotion.id, combo.id));
+    const fill = async (id: number, productIds: number[]) =>
+      await db.transaction(
+        async (tx) =>
+          await addPromotionProducts(tx, { id, productIds, storeId })
+      );
+    await fill(combo.id, [signet.id, band.id]);
+    await fill(pairs.id, [band.id]);
+    // The cheapest of all, but paused.
+    await fill(four.id, [signet.id]);
+
+    const marks = await findPromotionMarks(db, {
+      productIds: [signet.id, band.id, loose.id],
+      storeId,
+      today: TODAY,
+    });
+
+    // Each mark in the colors of the promotion it names.
+    const mark = {
+      bundlePriceAmount: 60_000,
+      bundleQuantity: 3,
+      markColor: "#1e3a8a",
+      markTextColor: "#ffffff",
+      slug: combo.slug,
+    };
+    expect(marks).toEqual(
+      new Map([
+        [signet.id, mark],
+        [band.id, mark],
+      ])
+    );
   });
 });
 

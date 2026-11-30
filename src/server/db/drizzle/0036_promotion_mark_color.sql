@@ -1,0 +1,2 @@
+ALTER TABLE "promotion" ADD COLUMN "markColor" text DEFAULT '#c8f31d' NOT NULL;--> statement-breakpoint
+ALTER TABLE "promotion" ADD CONSTRAINT "promotion_mark_color_format" CHECK ("promotion"."markColor" ~ '^#[0-9a-f]{6}$');

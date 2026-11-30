@@ -1,6 +1,9 @@
 import { Gift } from "lucide-react";
 
-import { StoreArticleCard } from "@/app/_components/molecules/store-article-card";
+import {
+  StoreArticleCard,
+  type StoreArticleCardPromotion,
+} from "@/app/_components/molecules/store-article-card";
 import { StoreCatalogCover } from "@/app/_components/molecules/store-catalog-cover";
 import type { Dictionary } from "@/content";
 import type { CatalogCover } from "@/lib/catalog/cover";
@@ -8,6 +11,7 @@ import { articlePath } from "@/lib/catalog/paths";
 import type { Locale } from "@/lib/i18n/config";
 import { localizePath } from "@/lib/i18n/paths";
 import { bundleLabel } from "@/lib/promotion/labels";
+import { markProps } from "@/lib/promotion/mark-color";
 import { cn } from "@/lib/utils";
 import type { Currency } from "@/lib/utils/format";
 
@@ -19,6 +23,11 @@ export interface StorePromotionArticle {
   isAvailable: boolean;
   lang: Locale;
   priceAmount: number;
+  /**
+   * The running promotion it is marked with (FER-092): this one, or another
+   * that leaves it cheaper.
+   */
+  promotion: StoreArticleCardPromotion | null;
   slug: string;
   title: string;
 }
@@ -38,6 +47,9 @@ export interface StorePromotionProps {
     description: { lang: Locale; text: string } | null;
     /** The language its own texts are in: Spanish when it has none here. */
     lang: Locale;
+    /** Its mark's fill and words' colors, which its rule here takes too. */
+    markColor: string;
+    markTextColor: string;
     name: string;
     /** Its terms, in the language they have: the page's, else the other. */
     terms: { lang: Locale; text: string } | null;
@@ -111,8 +123,10 @@ function StorePromotion({
         <div className="flex flex-col gap-4">
           {promotion.cover ? null : heading}
           <p
-            className="flex w-fit items-center gap-2 rounded-full bg-store-accent px-4 py-2 text-base font-semibold text-store-contrast"
+            // In the promotion's colors, as its mark on the articles below.
+            className="flex w-fit items-center gap-2 rounded-full bg-[var(--store-mark,var(--store-accent))] px-4 py-2 text-base font-semibold text-[var(--store-mark-ink,var(--store-foreground))]"
             data-testid="store-promotion-rule"
+            {...markProps(promotion)}
           >
             <Gift aria-hidden="true" className="size-5 shrink-0" />
             {bundleLabel(promotion, {
@@ -163,6 +177,7 @@ function StorePromotion({
                     locale={locale}
                     name={article.title}
                     nameLang={article.lang}
+                    promotion={article.promotion}
                     sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw"
                     unavailable={!article.isAvailable}
                   />
