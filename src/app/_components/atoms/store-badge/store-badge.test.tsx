@@ -24,18 +24,19 @@ describe("StoreBadge", () => {
     );
   });
 
-  test("as a promotion's mark, takes its promotion's color and ink, the accent and the ink when none is set", () => {
+  test("as a promotion's mark, takes the fill and the words its promotion picked, the accent and the ink when none is set", () => {
     const { badge } = setup({ tone: "mark" });
 
     expect(badge).toHaveAttribute("data-tone", "mark");
     expect(badge).toHaveClass(
       "font-display",
       "bg-[var(--store-mark,var(--store-accent))]",
-      "text-store-foreground",
-      // White words when the mark's color asks for them (`markProps`).
-      "data-[ink=light]:text-store-background"
+      "text-[var(--store-mark-ink,var(--store-foreground))]"
     );
-    expect(badge).not.toHaveClass("bg-store-background");
+    expect(badge).not.toHaveClass(
+      "bg-store-background",
+      "text-store-foreground"
+    );
   });
 
   test("keeps a caller's class", () => {

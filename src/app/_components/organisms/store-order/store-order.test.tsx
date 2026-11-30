@@ -332,6 +332,7 @@ describe("StoreOrder", () => {
               bundlePriceAmount: 60_000,
               bundleQuantity: 3,
               markColor: "#c8f31d",
+              markTextColor: "#15160f",
             },
           },
           makeArticle(8),

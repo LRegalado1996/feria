@@ -24,9 +24,10 @@ const CART_KEY = "feria:cart";
 /** The store's lime and its ink, as the browser computes them (FER-092). */
 const LIME = "rgb(200, 243, 29)";
 const INK = "rgb(21, 22, 15)";
-/** A navy an admin picks for a mark, and the white that reads on it. */
+/** The navy fill and the white words an admin picks for a mark. */
 const NAVY_HEX = "#1e3a8a";
 const NAVY = "rgb(30, 58, 138)";
+const WHITE_HEX = "#ffffff";
 const WHITE = "rgb(255, 255, 255)";
 
 /** Three rings of $ 250 in a running "3 x $ 600" of the test's own. */
@@ -306,7 +307,7 @@ test.describe("A promotion's mark on its articles (FER-092)", () => {
     await expect(page.getByTestId("store-article-promotion")).toHaveCount(0);
   });
 
-  test("the color picked in the promotion's editor fills its marks and its pill, with white words on a dark one, each mark flush with its photo's right edge and a little below its top", async ({
+  test("the colors picked in the promotion's editor, a navy fill and white words, show on its marks and its pill, each mark flush with its photo's right edge and a little below its top", async ({
     authenticatedPage,
     db,
     page,
@@ -314,7 +315,7 @@ test.describe("A promotion's mark on its articles (FER-092)", () => {
     const { articles, category, combo } = await setup({ db });
     const [first] = articles;
     await page.goto(`/${category.slug}`);
-    // The store's lime with its ink, until the promotion picks another.
+    // The store's lime with its ink, until the promotion picks others.
     await expect(marks(page)).toHaveCount(3);
     await expect(marks(page).first()).toHaveCSS("background-color", LIME);
     await expect(marks(page).first()).toHaveCSS("color", INK);
@@ -322,19 +323,22 @@ test.describe("A promotion's mark on its articles (FER-092)", () => {
     const promotions = new AdminPromotionsPage(authenticatedPage);
     await promotions.goto(`/admin/promotions/${String(combo.id)}`);
     const form = promotions.form();
-    const field = form.getByLabel("Color de la etiqueta");
-    // Picked once React owns the field, which its preview then shows; black
+    const background = form.getByLabel("Color de fondo");
+    const words = form.getByLabel("Color de la letra");
+    const preview = form.getByTestId("promotion-form-mark");
+    // Picked once React owns the fields, which the preview then shows; black
     // first, so a value set before then is never the one left unread.
     await expect(async () => {
-      await field.fill("#000000");
-      await field.fill(NAVY_HEX);
-      await expect(form.getByTestId("promotion-form-mark")).toHaveCSS(
-        "background-color",
-        NAVY,
-        { timeout: 1000 }
-      );
+      await background.fill("#000000");
+      await background.fill(NAVY_HEX);
+      await words.fill("#000000");
+      await words.fill(WHITE_HEX);
+      await expect(preview).toHaveCSS("background-color", NAVY, {
+        timeout: 1000,
+      });
+      await expect(preview).toHaveCSS("color", WHITE, { timeout: 1000 });
     }).toPass();
-    await promotions.save({ markColor: NAVY_HEX });
+    await promotions.save({ markColor: NAVY_HEX, markTextColor: WHITE_HEX });
 
     // The page seen before takes it: the save dropped the store's cache.
     await page.reload();

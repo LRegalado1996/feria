@@ -138,7 +138,7 @@ function StoreSpotlight({
               // the larger photo takes the larger room.
               className="absolute top-3 right-0"
               data-testid="store-spotlight-promotion"
-              {...markProps(article.promotion.markColor)}
+              {...markProps(article.promotion)}
               tone="mark"
             >
               <span className="sr-only">{copy.articleCard.promotion} </span>

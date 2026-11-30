@@ -13,11 +13,11 @@ const storeBadgeVariants = cva(
         // The page's white with the foreground on it, 18:1, so it reads on
         // the grey tile and on a photo alike: "Nuevo".
         plain: "bg-store-background text-store-foreground",
-        // A promotion's mark, "3 x $ 600" (FER-092): the color its
-        // promotion chose, `--store-mark`, with the ink, or the white when
-        // `data-ink="light"` says it reads better (`markProps`); the accent
-        // with the ink, 14:1, when none is set.
-        mark: "bg-[var(--store-mark,var(--store-accent))] text-store-foreground data-[ink=light]:text-store-background",
+        // A promotion's mark, "3 x $ 600" (FER-092): the fill and the
+        // words its promotion's editor picked, `--store-mark` and
+        // `--store-mark-ink` (`markProps`); the accent with the ink, 14:1,
+        // when none is set.
+        mark: "bg-[var(--store-mark,var(--store-accent))] text-[var(--store-mark-ink,var(--store-foreground))]",
       },
     },
     defaultVariants: { tone: "plain" },

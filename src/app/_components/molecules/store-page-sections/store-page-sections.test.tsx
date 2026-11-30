@@ -222,6 +222,7 @@ describe("StorePageSections", () => {
                 bundlePriceAmount: 60_000,
                 bundleQuantity: 3,
                 markColor: "#c8f31d",
+                markTextColor: "#15160f",
               },
             }),
             makeArticle({ id: 24, title: "Aro perla" }),

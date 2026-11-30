@@ -15,11 +15,12 @@ vi.mock("server-only", () => ({}));
 const NBSP = " ";
 
 const PHOTO = { alt: "A pearl necklace on a stand", src: "/pearl.jpg" };
-/** The 3 x $ 600's rule. */
+/** The 3 x $ 600's rule, its mark navy with white words. */
 const COMBO = {
   bundlePriceAmount: 60_000,
   bundleQuantity: 3,
   markColor: "#1e3a8a",
+  markTextColor: "#ffffff",
 };
 
 /** The card, its words those of the page's language unless given. */
@@ -173,7 +174,7 @@ describe("StoreArticleCard", () => {
     ["en", `On offer: 3 for UYU${NBSP}600`],
     ["es", `En promo: 3 x $${NBSP}600`],
   ] as const)(
-    "in %s, an article in a running promotion carries its rule alone flush with the tile's right edge, as far below its top as the new badge, in its promotion's color, heard as %j (FER-092)",
+    "in %s, an article in a running promotion carries its rule alone flush with the tile's right edge, as far below its top as the new badge, in its promotion's colors, heard as %j (FER-092)",
     (locale, heard) => {
       const { card, row, tile } = setup({ locale, promotion: COMBO });
       const mark = within(card).getByTestId("store-article-card-promotion");
@@ -192,9 +193,9 @@ describe("StoreArticleCard", () => {
       expect(row).toHaveClass("absolute", "inset-x-0", "top-2.5");
       expect(row).toContainElement(mark);
       expect(mark).toHaveClass("ml-auto");
-      // Dark blue takes the white words.
+      // The fill and the words its promotion picked.
       expect(mark.style.getPropertyValue("--store-mark")).toBe("#1e3a8a");
-      expect(mark).toHaveAttribute("data-ink", "light");
+      expect(mark.style.getPropertyValue("--store-mark-ink")).toBe("#ffffff");
     }
   );
 

@@ -12,12 +12,13 @@ import { bundleLabel } from "@/lib/promotion/labels";
 import { markProps } from "@/lib/promotion/mark-color";
 import { cn } from "@/lib/utils";
 
-/** A promotion's rule and color, as an article's mark shows them (FER-092). */
+/** A promotion's rule and colors, as an article's mark shows them (FER-092). */
 export interface StoreArticleCardPromotion {
   bundlePriceAmount: number;
   bundleQuantity: number;
-  /** The mark's fill, chosen in the promotion's editor. */
+  /** The mark's fill and its words' color, chosen in the promotion's editor. */
   markColor: string;
+  markTextColor: string;
 }
 
 export type StoreArticleCardProps = Pick<
@@ -117,7 +118,7 @@ function TileBadges({
         <StoreBadge
           className="ml-auto min-w-0"
           data-testid="store-article-card-promotion"
-          {...markProps(mark.promotion.markColor)}
+          {...markProps(mark.promotion)}
           tone="mark"
         >
           <span className="sr-only">{heard} </span>

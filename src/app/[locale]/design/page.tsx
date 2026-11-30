@@ -35,7 +35,10 @@ import { type Dictionary, getDictionary } from "@/content";
 import { detectStableEnvironment, isProductionDeploy } from "@/lib/env/deploy";
 import { buildAlternates } from "@/lib/i18n/metadata";
 import { readLocale } from "@/lib/i18n/read-locale";
-import { PROMOTION_MARK_COLOR_DEFAULT } from "@/lib/schemas/promotion";
+import {
+  PROMOTION_MARK_COLOR_DEFAULT,
+  PROMOTION_MARK_TEXT_COLOR_DEFAULT,
+} from "@/lib/schemas/promotion";
 import type { Currency } from "@/lib/utils/format";
 
 interface DesignPageProps {
@@ -92,6 +95,7 @@ function buildSampleArticles(
         bundlePriceAmount: 60_000,
         bundleQuantity: 3,
         markColor: PROMOTION_MARK_COLOR_DEFAULT,
+        markTextColor: PROMOTION_MARK_TEXT_COLOR_DEFAULT,
       },
     },
     {

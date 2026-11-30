@@ -345,6 +345,7 @@ async function readPromotion(
     isActive: found.isActive,
     kind: found.kind,
     markColor: found.markColor,
+    markTextColor: found.markTextColor,
     nameEn: en?.name ?? null,
     nameEs: es?.name ?? "",
     slug: found.slug,
@@ -587,10 +588,13 @@ export async function updatePromotion(
       bundleQuantity: values.bundleQuantity,
       endsOn: values.endsOn,
       isActive: values.isActive,
-      // Left out by a tab older than it: the stored color stays.
+      // Each left out by a tab older than it: the stored color stays.
       ...(values.markColor === undefined
         ? {}
         : { markColor: values.markColor }),
+      ...(values.markTextColor === undefined
+        ? {}
+        : { markTextColor: values.markTextColor }),
       slug: values.slug,
       startsOn: values.startsOn,
       ...cover.columns,
@@ -1083,8 +1087,9 @@ export type PromotionMark = Pick<
   RunningPromotion,
   "bundlePriceAmount" | "bundleQuantity" | "slug"
 > & {
-  /** The color the mark is drawn in, chosen in the promotion's editor. */
+  /** The mark's fill and its words' color, chosen in its editor. */
   markColor: string;
+  markTextColor: string;
 };
 
 /** Whether `mark` leaves each of its articles cheaper than `kept` does. */
@@ -1122,6 +1127,7 @@ export async function findPromotionMarks(
       bundlePriceAmount: promotion.bundlePriceAmount,
       bundleQuantity: promotion.bundleQuantity,
       markColor: promotion.markColor,
+      markTextColor: promotion.markTextColor,
       productId: promotionProduct.productId,
       slug: promotion.slug,
     })
@@ -1146,6 +1152,7 @@ export async function findPromotionMarks(
         bundlePriceAmount: row.bundlePriceAmount,
         bundleQuantity: row.bundleQuantity,
         markColor: row.markColor,
+        markTextColor: row.markTextColor,
         slug: row.slug,
       };
       const kept = marks.get(row.productId);
