@@ -417,6 +417,10 @@ describe("StoreCheckout", () => {
     expect(submit()).toHaveAccessibleDescription(
       "We could not fetch the current prices."
     );
+    // The promotion's region is there already, empty, so the first message
+    // that the prices bring is announced (FER-091).
+    const nudges = screen.getByTestId("store-promotion-nudges");
+    expect(nudges).toBeEmptyDOMElement();
     server.use(createOrpcHandler("catalog.cartProducts", cartProducts));
     cartProducts.mockResolvedValue([makeProduct(4), makeProduct(9)]);
     const retry = screen.getByRole("button", { name: "Try again" });
@@ -435,6 +439,7 @@ describe("StoreCheckout", () => {
       ids: [4, 9],
       locale: "en",
     });
+    expect(screen.getByTestId("store-promotion-nudges")).toBe(nudges);
   });
 
   test.each([
