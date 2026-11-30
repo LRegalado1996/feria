@@ -181,25 +181,30 @@ describe("PromotionArticles", () => {
     expect(remove).toBeEnabled();
   });
 
-  test("finds the store's other articles by either title, without accents or case", async () => {
+  test.each([
+    ["the Spanish title, whatever the case", "PERLA", ["Add: Aros perla"]],
+    ["the English title alone", "pearl", ["Add: Pearl ring"]],
+    ["a title's accents left out", "corazon", ["Add: Collar corazón"]],
+  ])("finds the store's other articles by %s", async (_case, query, found) => {
     const { search } = setup({
       candidates: [
         makeCandidate(),
+        // Its Spanish title holds no "pearl": only its English one does.
         makeCandidate({
           productId: 31,
           titleEn: "Pearl ring",
           titleEs: "Anillo",
         }),
-        makeCandidate({ productId: 32, titleEs: "Cadena" }),
+        makeCandidate({ productId: 32, titleEs: "Collar corazón" }),
       ],
     });
 
-    await search("PERLA");
+    await search(query);
     expect(
       within(screen.getByTestId("promotion-search-results"))
         .getAllByRole("button")
         .map((button) => button.getAttribute("aria-label"))
-    ).toEqual(["Add: Aros perla"]);
+    ).toEqual(found);
   });
 
   test("adds one it found, which waits while it travels", async () => {
@@ -233,24 +238,34 @@ describe("PromotionArticles", () => {
     ).toBeVisible();
   });
 
-  test("shows eight matches at most, and says there are more", async () => {
-    const { search } = setup({
-      candidates: Array.from({ length: 9 }, (_, index) =>
-        makeCandidate({
-          productId: 40 + index,
-          titleEs: `Aro ${String(index)}`,
-        })
-      ),
-    });
+  test.each([
+    [8, false],
+    [9, true],
+  ])(
+    "with %i matches shows the first eight, in order, and says there are more: %s",
+    async (matches, more) => {
+      const { search } = setup({
+        candidates: Array.from({ length: matches }, (_, index) =>
+          makeCandidate({
+            productId: 40 + index,
+            titleEs: `Aro ${String(index)}`,
+          })
+        ),
+      });
 
-    await search("aro");
-    expect(
-      within(screen.getByTestId("promotion-search-results")).getAllByRole(
-        "button"
-      )
-    ).toHaveLength(8);
-    expect(screen.getByText("Keep typing to see more.")).toBeVisible();
-  });
+      await search("aro");
+      expect(
+        within(screen.getByTestId("promotion-search-results"))
+          .getAllByRole("button")
+          .map((button) => button.getAttribute("aria-label"))
+      ).toEqual(
+        Array.from({ length: 8 }, (_, index) => `Add: Aro ${String(index)}`)
+      );
+      expect(screen.queryByText("Keep typing to see more.") !== null).toBe(
+        more
+      );
+    }
+  );
 
   test("adds every article of the category chosen, a group named as one, then clears the choice", async () => {
     const { finish, onAddCategory, user } = setup();
@@ -270,7 +285,10 @@ describe("PromotionArticles", () => {
 
     expect(onAddCategory).toHaveBeenCalledExactlyOnceWith(3);
     expect(submit).toHaveTextContent("Adding…");
+    // Shut while it travels: a choice made now would be cleared unsent.
+    expect(select).toBeDisabled();
     await finish();
+    expect(select).toBeEnabled();
     expect(select).toHaveValue("");
     expect(submit).toHaveTextContent("Add them all");
   });

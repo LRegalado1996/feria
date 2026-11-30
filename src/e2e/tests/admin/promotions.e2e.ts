@@ -143,6 +143,13 @@ test.describe("Promotions in the admin", () => {
       { input: { productId: ring.id } }
     );
     await expect(box).not.toBeChecked();
+
+    // Stored, not only shown: the promotion's editor, read again, holds none.
+    await promotions.goto(`/admin/promotions/${String(combo.id)}`);
+    await expect(
+      promotions.articles().getByTestId("promotion-articles-count")
+    ).toHaveText("0");
+    await expect(promotions.article(`Anillo ${tag}`)).toHaveCount(0);
   });
 
   test("deletes a promotion from the list, asking first", async ({

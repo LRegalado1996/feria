@@ -1,9 +1,14 @@
-import { inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 import type { UpdatePromotionValues } from "@/lib/schemas/promotion";
 import { db } from "@/server/db";
-import { category, product, promotion } from "@/server/db/schema";
+import {
+  category,
+  product,
+  promotion,
+  promotionProduct,
+} from "@/server/db/schema";
 import { onlyIds, theStoreId, uniqueTag } from "@/server/test/one-store";
 import {
   backendPid,
@@ -472,8 +477,27 @@ describe("a promotion's articles", () => {
         })
     );
 
+    const pairs = async () =>
+      await db
+        .select({
+          productId: promotionProduct.productId,
+          promotionId: promotionProduct.promotionId,
+        })
+        .from(promotionProduct)
+        .where(
+          and(
+            eq(promotionProduct.promotionId, made.id),
+            eq(promotionProduct.productId, ring.id)
+          )
+        );
+    expect(await pairs()).toEqual([
+      { productId: ring.id, promotionId: made.id },
+    ]);
+
     await db.delete(product).where(inArray(product.id, [ring.id]));
 
+    // The pair itself goes with the article, not only the article.
+    expect(await pairs()).toEqual([]);
     expect(
       (await getPromotion(db, { id: made.id, storeId, today: TODAY })).articles
     ).toEqual([]);
@@ -500,11 +524,14 @@ describe("promotion writes under two writers", () => {
 
       return row;
     });
+    // Teardown releases the holder and waits for both writers before it
+    // reads the ids to delete, whatever ended the test.
+    const writers: Promise<unknown>[] = [first];
     releaseOnTeardown(
       () => {
         held.resolve(undefined);
       },
-      async () => await first
+      async () => await Promise.allSettled(writers)
     );
     const holder = await readyOrFailed(locked.promise, first);
     const waiting = deferred<number>();
@@ -515,11 +542,16 @@ describe("promotion writes under two writers", () => {
 
       return row;
     });
+    writers.push(second);
 
     try {
       // Without the store's promotion lock both would read the address as
       // free, and the second would fail on the unique index.
-      await waitUntilAdvisoryBlocked(db, await waiting.promise, holder);
+      await waitUntilAdvisoryBlocked(
+        db,
+        await readyOrFailed(waiting.promise, second),
+        holder
+      );
     } finally {
       held.resolve(undefined);
     }
@@ -545,11 +577,14 @@ describe("promotion writes under two writers", () => {
 
       return deleted;
     });
+    // Teardown releases the holder and waits for both writers before it
+    // reads the ids to delete, whatever ended the test.
+    const writers: Promise<unknown>[] = [first];
     releaseOnTeardown(
       () => {
         held.resolve(undefined);
       },
-      async () => await first
+      async () => await Promise.allSettled(writers)
     );
     const holder = await readyOrFailed(locked.promise, first);
     const waiting = deferred<number>();
@@ -562,12 +597,17 @@ describe("promotion writes under two writers", () => {
         storeId,
       });
     });
+    writers.push(second);
 
     try {
       // The add holds the promotion before it writes: it waits for the
       // delete, then finds no promotion. Without that hold, its insert
       // would meet the deleted row's foreign key instead.
-      await waitUntilBlockedBy(db, await waiting.promise, holder);
+      await waitUntilBlockedBy(
+        db,
+        await readyOrFailed(waiting.promise, second),
+        holder
+      );
     } finally {
       held.resolve(undefined);
     }
@@ -601,11 +641,14 @@ describe("promotion writes under two writers", () => {
 
       return saved;
     });
+    // Teardown releases the holder and waits for both writers before it
+    // reads the ids to delete, whatever ended the test.
+    const writers: Promise<unknown>[] = [first];
     releaseOnTeardown(
       () => {
         held.resolve(undefined);
       },
-      async () => await first
+      async () => await Promise.allSettled(writers)
     );
     const holder = await readyOrFailed(locked.promise, first);
     const waiting = deferred<number>();
@@ -618,13 +661,18 @@ describe("promotion writes under two writers", () => {
         storeId,
       });
     });
+    writers.push(second);
 
     try {
       // The second save waits on the article until the first ends, then
       // reads what it wrote. Without that hold, neither would see the
       // other's row: each would delete nothing, and the article would end
       // in both promotions.
-      await waitUntilBlockedBy(db, await waiting.promise, holder);
+      await waitUntilBlockedBy(
+        db,
+        await readyOrFailed(waiting.promise, second),
+        holder
+      );
     } finally {
       held.resolve(undefined);
     }
