@@ -10,6 +10,7 @@ import {
 } from "../../fixtures";
 import { completeRpcAction } from "../../fixtures/complete-rpc-action";
 import { expectInPlace } from "../../fixtures/expect-in-place";
+import { AdminPromotionsPage } from "../../page-objects/admin-promotions.page";
 import { StorePage } from "../../page-objects/store.page";
 
 // FER-091: the cart charges a running promotion and says when one more
@@ -20,6 +21,13 @@ test.use({ storageState: { cookies: [], origins: [] } });
 
 const ORDER_CREATE = "/api/orpc/order/create";
 const CART_KEY = "feria:cart";
+/** The store's lime and its ink, as the browser computes them (FER-092). */
+const LIME = "rgb(200, 243, 29)";
+const INK = "rgb(21, 22, 15)";
+/** A navy an admin picks for a mark, and the white that reads on it. */
+const NAVY_HEX = "#1e3a8a";
+const NAVY = "rgb(30, 58, 138)";
+const WHITE = "rgb(255, 255, 255)";
 
 /** Three rings of $ 250 in a running "3 x $ 600" of the test's own. */
 async function setup({ db }: { db: DbFixture["db"] }) {
@@ -296,5 +304,62 @@ test.describe("A promotion's mark on its articles (FER-092)", () => {
     await page.goto(`/productos/${ring.slug}`);
     await expect(page.getByTestId("store-article")).toBeVisible();
     await expect(page.getByTestId("store-article-promotion")).toHaveCount(0);
+  });
+
+  test("the color picked in the promotion's editor fills its marks and its pill, with white words on a dark one, each mark flush with its photo's top right corner", async ({
+    authenticatedPage,
+    db,
+    page,
+  }) => {
+    const { articles, category, combo } = await setup({ db });
+    const [first] = articles;
+    await page.goto(`/${category.slug}`);
+    // The store's lime with its ink, until the promotion picks another.
+    await expect(marks(page)).toHaveCount(3);
+    await expect(marks(page).first()).toHaveCSS("background-color", LIME);
+    await expect(marks(page).first()).toHaveCSS("color", INK);
+
+    const promotions = new AdminPromotionsPage(authenticatedPage);
+    await promotions.goto(`/admin/promotions/${String(combo.id)}`);
+    const form = promotions.form();
+    const field = form.getByLabel("Color de la etiqueta");
+    // Picked once React owns the field, which its preview then shows; black
+    // first, so a value set before then is never the one left unread.
+    await expect(async () => {
+      await field.fill("#000000");
+      await field.fill(NAVY_HEX);
+      await expect(form.getByTestId("promotion-form-mark")).toHaveCSS(
+        "background-color",
+        NAVY,
+        { timeout: 1000 }
+      );
+    }).toPass();
+    await promotions.save({ markColor: NAVY_HEX });
+
+    // The page seen before takes it: the save dropped the store's cache.
+    await page.reload();
+    const tile = page
+      .getByTestId("store-catalog-grid")
+      .filter({ visible: true })
+      .getByTestId("store-article-card-tile")
+      .first();
+    const mark = tile.getByTestId("store-article-card-promotion");
+    await expect(mark).toHaveCSS("background-color", NAVY);
+    await expect(mark).toHaveCSS("color", WHITE);
+    const [markBox, tileBox] = await Promise.all([
+      mark.boundingBox(),
+      tile.boundingBox(),
+    ]);
+    // Its top and right edges are the photo's: no margin.
+    expect(markBox?.y).toBeCloseTo(tileBox?.y ?? Number.NaN, 0);
+    expect((markBox?.x ?? 0) + (markBox?.width ?? 0)).toBeCloseTo(
+      (tileBox?.x ?? Number.NaN) + (tileBox?.width ?? 0),
+      0
+    );
+
+    await page.goto(`/productos/${first?.slug ?? ""}`);
+    const pill = page.getByTestId("store-article-promotion");
+    await expect(pill).toHaveCSS("background-color", NAVY);
+    await expect(pill).toHaveCSS("color", WHITE);
   });
 });
