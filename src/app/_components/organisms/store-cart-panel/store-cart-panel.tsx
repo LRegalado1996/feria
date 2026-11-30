@@ -139,14 +139,13 @@ function PanelBody({
         ))}
       </ul>
       {/* One article short of another combo (FER-091): the push for it,
-          under the lines. */}
-      {cart.total ? (
-        <StorePromotionNudge
-          className="px-4 pb-4 md:px-6"
-          currency={cart.total.currency}
-          nudges={cart.nudges}
-        />
-      ) : null}
+          under the lines. There from the first line, so the first message
+          is announced too. */}
+      <StorePromotionNudge
+        className="px-4 pb-4 md:px-6"
+        currency={cart.total?.currency}
+        nudges={cart.nudges}
+      />
     </>
   );
 

@@ -562,7 +562,10 @@ export async function updatePromotion(
     })
     .from(promotion)
     .where(and(eq(promotion.id, values.id), eq(promotion.storeId, storeId)))
-    .for("update");
+    // Another save or a delete waits; an add holding the promotion (FOR
+    // KEY SHARE) does not, unless the save gives it a new address, which
+    // the address's unique index makes a key update.
+    .for("no key update");
 
   if (!found) {
     throw notFound();

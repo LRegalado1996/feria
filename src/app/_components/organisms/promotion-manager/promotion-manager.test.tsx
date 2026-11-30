@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { RequestHandler } from "msw";
 import type { ReactNode } from "react";
@@ -138,7 +138,7 @@ function setup({
     return { add, sheet: await screen.findByTestId("promotion-sheet") };
   };
 
-  return { openSheet, rows, spies, user };
+  return { openSheet, queryClient, rows, spies, user };
 }
 
 describe("PromotionManager: the list", () => {
@@ -235,6 +235,33 @@ describe("PromotionManager: the list", () => {
     await user.click(screen.getByRole("button", { name: "Try again" }));
 
     expect(await screen.findAllByTestId("promotion-row")).toHaveLength(2);
+  });
+
+  test("a failed re-read keeps the list it has, with no alert over it", async () => {
+    const { queryClient, rows } = setup();
+    expect(await rows()).toHaveLength(2);
+    server.use(
+      createOrpcErrorHandler("promotion.list", {
+        code: "INTERNAL_SERVER_ERROR",
+        message: "Internal server error",
+        status: 500,
+      })
+    );
+
+    await act(async () => {
+      await queryClient.refetchQueries();
+    });
+    // The cache tells its screens on a later turn: let that render land
+    // before reading what it left.
+    await act(async () => {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
+    });
+
+    expect(queryClient.getQueryCache().getAll()[0]?.state.status).toBe("error");
+    expect(screen.getAllByTestId("promotion-row")).toHaveLength(2);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });
 

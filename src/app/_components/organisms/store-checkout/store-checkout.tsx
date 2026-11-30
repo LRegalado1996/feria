@@ -143,28 +143,27 @@ function CheckoutBody() {
             />
           ))}
         </ul>
+        {/* One article short of another combo (FER-091). There from the
+            first line, so the first message is announced too. */}
+        <StorePromotionNudge
+          className="pt-4"
+          currency={cart.total?.currency}
+          nudges={cart.nudges}
+        />
         {cart.total ? (
-          <>
-            {/* One article short of another combo (FER-091). */}
-            <StorePromotionNudge
-              className="pt-4"
-              currency={cart.total.currency}
-              nudges={cart.nudges}
-            />
-            <StoreCartDiscounts
-              className="pt-4"
-              copy={copy.promotions}
-              currency={cart.total.currency}
-              discounts={cart.discounts.map((discount) => ({
-                bundlePriceAmount: discount.promotion.bundlePriceAmount,
-                bundleQuantity: discount.promotion.bundleQuantity,
-                bundles: discount.bundles,
-                discountAmount: discount.discountAmount,
-                id: String(discount.promotion.id),
-              }))}
-              locale={locale}
-            />
-          </>
+          <StoreCartDiscounts
+            className="pt-4"
+            copy={copy.promotions}
+            currency={cart.total.currency}
+            discounts={cart.discounts.map((discount) => ({
+              bundlePriceAmount: discount.promotion.bundlePriceAmount,
+              bundleQuantity: discount.promotion.bundleQuantity,
+              bundles: discount.bundles,
+              discountAmount: discount.discountAmount,
+              id: String(discount.promotion.id),
+            }))}
+            locale={locale}
+          />
         ) : null}
         {cart.total ? (
           <p

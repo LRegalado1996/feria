@@ -577,7 +577,8 @@ describe("updatePromotion", () => {
     ).resolves.toEqual({ discardedImageUrls: [], id: 4, slug: "combo" });
 
     expect(executed()).toEqual([LOCK]);
-    expect(locks()).toEqual([["update"]]);
+    // Beside an add's FOR KEY SHARE, which a FOR UPDATE would wait for.
+    expect(locks()).toEqual([["no key update"]]);
     expect(db.$["update.set"]).toHaveBeenCalledExactlyOnceWith({
       bundlePriceAmount: 60_000,
       bundleQuantity: 3,
