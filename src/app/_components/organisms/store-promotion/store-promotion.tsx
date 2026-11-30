@@ -49,12 +49,24 @@ const HEADING_CLASS =
 const SECTION_HEADING_CLASS =
   "font-display store-display-section leading-display font-extrabold uppercase";
 
-/** The terms as their paragraphs: one per blank line, lines kept. */
-function paragraphsOf(terms: string): string[] {
+/**
+ * The terms as their paragraphs: one per blank line, lines kept. Each
+ * carries a key of its own, its words and which time they come, since the
+ * admin writes the terms freely and may repeat a paragraph.
+ */
+function paragraphsOf(terms: string): { key: string; text: string }[] {
+  const times = new Map<string, number>();
+
   return terms
     .split(/\n\s*\n/u)
     .map((paragraph) => paragraph.trim())
-    .filter((paragraph) => paragraph !== "");
+    .filter((paragraph) => paragraph !== "")
+    .map((text) => {
+      const time = (times.get(text) ?? 0) + 1;
+      times.set(text, time);
+
+      return { key: `${String(time)}:${text}`, text };
+    });
 }
 
 /**
@@ -171,11 +183,10 @@ function StorePromotion({
             {paragraphs.map((paragraph) => (
               <p
                 className="whitespace-pre-line"
-                // A paragraph's words are its identity: they never repeat.
-                key={paragraph}
+                key={paragraph.key}
                 lang={promotion.terms?.lang}
               >
-                {paragraph}
+                {paragraph.text}
               </p>
             ))}
           </section>

@@ -75,7 +75,8 @@ function StorePromotionNudge({
                     rule,
                   })
                 : interpolate(copy.nudgeOne, { rule })}{" "}
-              {/* Its articles to choose the one that completes it. */}
+              {/* The message names no article: its page shows which
+                  ones complete the combo. */}
               <Link
                 className="underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-store-contrast"
                 href={localizePath(promotionPath(promotion.slug), locale)}
