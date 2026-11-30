@@ -89,7 +89,13 @@ function CheckoutBody() {
       className="grid gap-8 md:grid-cols-[minmax(0,1fr)_24rem] md:items-start"
       data-testid="store-checkout"
     >
-      <section aria-labelledby="store-checkout-summary">
+      <section
+        aria-labelledby="store-checkout-summary"
+        // A grid item is at least as wide as its widest content: without
+        // this, the suggestions' row (FER-094), which scrolls sideways on
+        // its own, would widen the page past a phone's edge.
+        className="min-w-0"
+      >
         <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-store-foreground pb-3">
           <h2
             className="font-display store-display-section leading-display font-extrabold uppercase"

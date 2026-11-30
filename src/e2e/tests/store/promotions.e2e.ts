@@ -435,4 +435,44 @@ test.describe("Suggestions to complete a promotion in the cart (FER-094)", () =>
       page.getByTestId("store-promotion-suggestions-status")
     ).toHaveText(/^Agregaste Aro perla al carrito\.\u2060?$/u);
   });
+
+  test("on a phone, the row of suggestions scrolls on its own and never pushes the checkout past the screen's edge", async ({
+    db,
+    page,
+  }) => {
+    const tag = uniqueTag();
+    const rings = await db.seed.createCategory({
+      nameEs: `Anillos ${tag}`,
+      slug: `anillos-${tag}`,
+    });
+    const [held, ...others] = await Promise.all(
+      [
+        "Anillo sello",
+        "Anillo perla",
+        "Anillo liso",
+        "Anillo halo",
+        "Anillo flor",
+      ].map(
+        async (title) =>
+          await db.seed.createArticle({
+            categoryId: rings.id,
+            priceAmount: 25_000,
+            title,
+          })
+      )
+    );
+    await db.seed.createPromotion({
+      isActive: true,
+      nameEs: `Combo ${tag}`,
+      productIds: [held?.id ?? 0, ...others.map((ring) => ring.id)],
+      slug: `combo-${tag}`,
+    });
+    await page.setViewportSize({ height: 800, width: 360 });
+
+    await openCheckoutWith(page, [{ productId: held?.id ?? 0, quantity: 2 }]);
+
+    // Four cards are wider than the phone: the row scrolls, the page not.
+    await expect(page.getByTestId("store-promotion-suggestion")).toHaveCount(4);
+    await new StorePage(page).expectNoHorizontalScroll();
+  });
 });
