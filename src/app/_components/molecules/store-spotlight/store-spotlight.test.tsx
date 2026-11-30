@@ -64,7 +64,7 @@ describe("StoreSpotlight", () => {
     ["en", `On offer: 3 for UYU\u00A0600`],
     ["es", `En promo: 3 x $\u00A0600`],
   ] as const)(
-    "in %s, an article in a running promotion carries its rule alone in the photo's top right corner, in its color, heard as %j (FER-092)",
+    "in %s, an article in a running promotion carries its rule alone flush with the photo's right edge, a little below its top, in its color, heard as %j (FER-092)",
     (locale, heard) => {
       const { within: inBlock } = setup({
         article: makeArticle({
@@ -81,7 +81,7 @@ describe("StoreSpotlight", () => {
       expect(mark.textContent).toBe(heard);
       expect(mark.querySelector("svg")).toBeNull();
       expect(mark).toHaveAttribute("data-tone", "mark");
-      expect(mark).toHaveClass("absolute", "top-0", "right-0");
+      expect(mark).toHaveClass("absolute", "top-3", "right-0");
       expect(mark.style.getPropertyValue("--store-mark")).toBe("#1e3a8a");
       expect(mark.closest('[data-slot="store-spotlight-tile"]')).not.toBeNull();
     }
