@@ -412,6 +412,11 @@ describe("getPromotion", () => {
       params: [20, 21],
       sql: '"product_image"."productId" in ($1, $2)',
     });
+    // Every read in one snapshot: an edit never shows half old, half new.
+    expect(db.$.transaction).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Function),
+      { accessMode: "read only", isolationLevel: "repeatable read" }
+    );
   });
 
   test("a promotion with no articles reads no photos, and a store with none reads no titles", async () => {

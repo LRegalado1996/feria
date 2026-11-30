@@ -283,6 +283,20 @@ export async function getPromotion(
   db: DatabaseClient,
   { id, storeId, today }: StoreScope & { id: number; today: string }
 ) {
+  // One snapshot: the rule, the texts and the articles from the same
+  // moment, or an edit committing between two reads would show its new
+  // name beside the old rule, which the editor's next save would send back.
+  return await db.transaction(
+    async (tx) => await readPromotion(tx, { id, storeId, today }),
+    { accessMode: "read only", isolationLevel: "repeatable read" }
+  );
+}
+
+/** `getPromotion`'s reads, inside its snapshot. */
+async function readPromotion(
+  db: DatabaseClient,
+  { id, storeId, today }: StoreScope & { id: number; today: string }
+) {
   const [found] = await db
     .select()
     .from(promotion)
