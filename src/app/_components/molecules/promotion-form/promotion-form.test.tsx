@@ -416,6 +416,66 @@ describe("PromotionForm", () => {
     });
   });
 
+  test("removing the computer cover keeps the phone one removed when a read lands before the save", async () => {
+    const { onSave, photo, reread, save, user } = setup({
+      promotion: makePromotion({ cover: STORED }),
+    });
+
+    await user.click(
+      within(photo("Cover for computers")).getByRole("button", {
+        name: "Remove photo: Cover for computers",
+      })
+    );
+    // The same promotion read again, as after another tab's save.
+    reread(makePromotion({ cover: STORED }));
+    await save();
+
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalledExactlyOnceWith({
+        ...UNCHANGED,
+        cover: null,
+        coverPhone: null,
+      });
+    });
+  });
+
+  test("after a save, removing the photo it saved sends the removal, before the promotion is read again", async () => {
+    const { onSave, photo, save, upload, user } = setup();
+    const uploaded = { height: 800, url: UPLOADED, width: 2400 };
+    let finish: (outcome: PromotionFormOutcome) => void = () => undefined;
+    onSave.mockImplementationOnce(
+      async () =>
+        await new Promise<PromotionFormOutcome>((resolve) => {
+          finish = resolve;
+        })
+    );
+
+    await upload("Cover for computers");
+    await save();
+    await waitFor(() => {
+      expect(onSave.mock.calls).toEqual([[{ ...UNCHANGED, cover: uploaded }]]);
+    });
+    act(() => {
+      finish("saved");
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId("promotion-form-submit")).toBeEnabled();
+    });
+    await user.click(
+      within(photo("Cover for computers")).getByRole("button", {
+        name: "Remove photo: Cover for computers",
+      })
+    );
+    await save();
+
+    await waitFor(() => {
+      expect(onSave.mock.calls).toEqual([
+        [{ ...UNCHANGED, cover: uploaded }],
+        [{ ...UNCHANGED, cover: null }],
+      ]);
+    });
+  });
+
   test("a phone photo that lands after the computer one was removed is dropped", async () => {
     const { choose, finishUpload, onSave, photo, save, user } = setup({
       holdsUpload: true,
