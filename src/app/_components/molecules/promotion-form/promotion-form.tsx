@@ -417,15 +417,19 @@ function PromotionForm({
               />
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              {/* The mark as the store draws it, in the colors picked. */}
-              <StoreBadge
-                aria-hidden="true"
-                data-testid="promotion-form-mark"
-                {...markProps({ markColor, markTextColor })}
-                tone="mark"
-              >
-                {rule === "" ? markColor : rule}
-              </StoreBadge>
+              {/* The mark as the store draws it, in the colors picked,
+                  while the rule reads as one: the store never shows a
+                  mark without its words. */}
+              {rule === "" ? null : (
+                <StoreBadge
+                  aria-hidden="true"
+                  data-testid="promotion-form-mark"
+                  {...markProps({ markColor, markTextColor })}
+                  tone="mark"
+                >
+                  {rule}
+                </StoreBadge>
+              )}
               <Button
                 disabled={
                   markColor === PROMOTION_MARK_COLOR_DEFAULT &&

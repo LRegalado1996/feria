@@ -223,19 +223,24 @@ describe("PromotionForm", () => {
     });
   });
 
-  test("says no rule while the number of articles is past the limit, and says it again once it is a rule", async () => {
+  test("says no rule and previews no label while the number of articles is past the limit, never the label's color as its words, and both come back once it is a rule", async () => {
     const { field, user } = setup();
 
     await user.clear(field("Number of articles"));
     await user.type(field("Number of articles"), "11");
 
     expect(screen.queryByTestId("promotion-form-rule")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("promotion-form-mark")).not.toBeInTheDocument();
+    expect(screen.queryByText("#c8f31d")).not.toBeInTheDocument();
 
     await user.clear(field("Number of articles"));
     await user.type(field("Number of articles"), "10");
 
     expect(screen.getByTestId("promotion-form-rule")).toHaveTextContent(
       "10 for UYU 600"
+    );
+    expect(screen.getByTestId("promotion-form-mark").textContent).toBe(
+      "10 for UYU\u00A0600"
     );
   });
 
