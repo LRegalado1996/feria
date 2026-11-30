@@ -123,9 +123,13 @@ function PromotionEditor({ promotionId }: PromotionEditorProps) {
       }
 
       toast.success(message);
+
+      return true;
     } catch (error) {
       reportError(error, { action: "Promotions.add_category" });
       toast.error(copy.articles.errors.category);
+
+      return false;
     }
   };
 
