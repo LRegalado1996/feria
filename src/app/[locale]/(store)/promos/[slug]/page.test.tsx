@@ -23,7 +23,14 @@ const {
   frameProps: vi.fn<(props: Record<string, unknown>) => void>(),
   promotionProps: vi.fn<(props: Record<string, unknown>) => void>(),
   readPromotionPage:
-    vi.fn<(store: unknown, slug: string, locale: string) => Promise<unknown>>(),
+    vi.fn<
+      (
+        store: unknown,
+        slug: string,
+        locale: string,
+        today: string
+      ) => Promise<unknown>
+    >(),
   readStore: vi.fn<() => Promise<PublicStore | null>>(),
   shellOf: vi.fn((store: { name: string }, locale: string) => ({
     shellOf: `${store.name} ${locale}`,
@@ -123,6 +130,8 @@ async function setup({
   locale = "es",
   promotion = makePromotion(),
 }: { locale?: Locale; promotion?: Promotion | null } = {}) {
+  // 23:30 on December 5 in Montevideo: the store's day is still the 5th.
+  vi.setSystemTime(new Date("2026-12-06T02:30:00.000Z"));
   readStore.mockResolvedValue(makeStore());
   readPromotionPage.mockResolvedValue(promotion);
   const page = await PromotionPage({ params: makeParams(locale) });
@@ -144,10 +153,12 @@ describe("PromotionPage", () => {
     async (locale) => {
       const { main } = await setup({ locale });
 
+      // On the store's day, read with the request: the cache's key.
       expect(readPromotionPage).toHaveBeenCalledExactlyOnceWith(
         makeStore(),
         "combo",
-        locale
+        locale,
+        "2026-12-05"
       );
       expect(main.tagName).toBe("MAIN");
       expect(promotionProps).toHaveBeenCalledExactlyOnceWith({
