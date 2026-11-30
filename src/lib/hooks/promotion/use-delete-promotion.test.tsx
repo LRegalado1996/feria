@@ -44,9 +44,12 @@ function setup({ fails }: { fails?: keyof typeof FAILURES } = {}) {
       : createOrpcHandler("promotion.delete", write)
   );
   const wrapper = createQueryWrapper();
-  // The deleted promotion's editor and another's, both read before.
-  wrapper.queryClient.setQueryData(editorKey(31), { id: 31 });
-  wrapper.queryClient.setQueryData(editorKey(32), { id: 32 });
+  // The deleted promotion's editor and another's, both in the cache.
+  for (const id of [31, 32]) {
+    wrapper.queryClient
+      .getQueryCache()
+      .build(wrapper.queryClient, { queryKey: editorKey(id) });
+  }
   const invalidateQueries = vi.spyOn(wrapper.queryClient, "invalidateQueries");
   const { result } = renderHook(() => useDeletePromotion(), { wrapper });
   const metas = () =>
