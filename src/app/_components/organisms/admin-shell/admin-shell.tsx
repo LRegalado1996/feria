@@ -1,4 +1,5 @@
 import {
+  BadgePercent,
   ChartColumn,
   Folder,
   Funnel,
@@ -40,6 +41,7 @@ const SECTION_ICONS = {
   metrics: ChartColumn,
   orders: ShoppingBag,
   products: Tag,
+  promotions: BadgePercent,
   settings: Settings,
   users: Users,
 } satisfies Record<AdminSection, LucideIcon>;
@@ -136,8 +138,13 @@ function AdminSidebar({
         }))}
         label={dictionary.shell.navigation}
       />
+      {/* On a phone sign-out sits beside the login, so the menu keeps its
+          height with every section and sign-out stays on a short screen
+          (375 x 720); from md it is a row of its own under the language
+          and the theme. The order in the page stays the same at every
+          width. */}
       <div
-        className="shrink-0 space-y-2 border-t border-sidebar-border p-3"
+        className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-t border-sidebar-border p-3 md:grid-cols-1"
         data-testid="admin-account"
       >
         <div className="min-w-0 px-3 py-1">
@@ -147,7 +154,7 @@ function AdminSidebar({
             {login.email}
           </p>
         </div>
-        <div className="flex items-center justify-between gap-2 pl-3">
+        <div className="col-span-2 flex items-center justify-between gap-2 pl-3 md:col-span-1">
           <LocaleToggle />
           <div className="flex items-center gap-1">
             {/* An icon beside the theme, not a row of its own: the phone's
@@ -172,7 +179,7 @@ function AdminSidebar({
           </div>
         </div>
         <SignOutButton
-          className="w-full justify-start"
+          className="col-start-2 row-start-1 md:col-start-auto md:row-start-auto md:w-full md:justify-start"
           redirectTo={ADMIN_SIGN_IN}
         />
       </div>

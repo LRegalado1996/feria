@@ -21,6 +21,7 @@ function makeArticle(
     id: 6,
     lang: "en",
     priceAmount: 79_000,
+    promotion: null,
     title: "Fish bubble gun",
     ...overrides,
   };
@@ -59,6 +60,41 @@ function setup({
 }
 
 describe("StoreSpotlight", () => {
+  test.each([
+    ["en", `On offer: 3 for UYU\u00A0600`],
+    ["es", `En promo: 3 x $\u00A0600`],
+  ] as const)(
+    "in %s, an article in a running promotion carries its rule alone flush with the photo's right edge, a little below its top, in its colors, heard as %j (FER-092)",
+    (locale, heard) => {
+      const { within: inBlock } = setup({
+        article: makeArticle({
+          promotion: {
+            bundlePriceAmount: 60_000,
+            bundleQuantity: 3,
+            markColor: "#1e3a8a",
+            markTextColor: "#ffffff",
+          },
+        }),
+        locale,
+      });
+
+      const mark = inBlock.getByTestId("store-spotlight-promotion");
+      expect(mark.textContent).toBe(heard);
+      expect(mark.querySelector("svg")).toBeNull();
+      expect(mark).toHaveAttribute("data-tone", "mark");
+      expect(mark).toHaveClass("absolute", "top-3", "right-0");
+      expect(mark.style.getPropertyValue("--store-mark")).toBe("#1e3a8a");
+      expect(mark.style.getPropertyValue("--store-mark-ink")).toBe("#ffffff");
+      expect(mark.closest('[data-slot="store-spotlight-tile"]')).not.toBeNull();
+    }
+  );
+
+  test("an article in no running promotion carries no mark", () => {
+    const { within: inBlock } = setup();
+
+    expect(inBlock.queryByTestId("store-spotlight-promotion")).toBeNull();
+  });
+
   test("is a region named by the article: its name an h2 that is the one link to it, marked with its language", () => {
     const { block, within: inside } = setup();
 

@@ -200,6 +200,7 @@ describe("proxy: the store's addresses", () => {
         { isHome: true, isPublished: true, slug: "home" },
         { isHome: false, isPublished: false, slug: "ofertas" },
       ],
+      promotions: ["combo"],
       ...overrides,
     };
   }
@@ -264,6 +265,9 @@ describe("proxy: the store's addresses", () => {
     ["/bijouterie/no-such", "es"],
     ["/en/no-such-page", "en"],
     ["/en/bijouterie/no-such", "en"],
+    // A promotion that does not run today has no page (FER-093).
+    ["/promos/pausada", "es"],
+    ["/en/promos/pausada", "en"],
   ])(
     "sends %s, which names nothing, to the not-found page in its language, which no cache keeps",
     async (path, locale) => {
@@ -272,6 +276,17 @@ describe("proxy: the store's addresses", () => {
       expect(await answer(path)).toEqual(notFound(locale));
     }
   );
+
+  test("lets a running promotion's page go on to its route (FER-093)", async () => {
+    setup({ fresh: null });
+
+    expect(await answer("/promos/combo")).toEqual({
+      cacheControl: null,
+      redirectedTo: null,
+      rewrittenTo: `${ORIGIN}/es/promos/combo`,
+      status: 200,
+    });
+  });
 
   test("decides an unknown address on a read that started once the request arrived, never on the kept one", async () => {
     setup();

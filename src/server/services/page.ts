@@ -549,9 +549,15 @@ export async function getPageContent(
     ]);
     // `loadCards` keeps published articles only: a curated draft drops out.
     const cards = new Map(
-      (await loadCards(tx, { currencyCode, ids: [...ids], locale })).map(
-        (card) => [card.id, card]
-      )
+      (
+        await loadCards(tx, {
+          currencyCode,
+          ids: [...ids],
+          locale,
+          storeId,
+          today,
+        })
+      ).map((card) => [card.id, card])
     );
     const cardsOf = (list: readonly number[]) =>
       list.flatMap((id) => cards.get(id) ?? []);

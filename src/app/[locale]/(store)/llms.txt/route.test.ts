@@ -13,12 +13,17 @@ const services = vi.hoisted(() => ({
   listIndexableArticles: vi.fn(),
   listIndexableCategories: vi.fn(),
   listIndexablePages: vi.fn(),
+  listRunningPromotionPages: vi.fn(),
 }));
 
 vi.mock("next/server", () => ({ connection: services.connection }));
 
 vi.mock("@/server/services/page-settings", () => ({
   listIndexablePages: services.listIndexablePages,
+}));
+
+vi.mock("@/server/services/promotion-page", () => ({
+  listRunningPromotionPages: services.listRunningPromotionPages,
 }));
 
 vi.mock("@/server/services/seo", () => ({
@@ -60,6 +65,9 @@ function setup({
   services.listIndexablePages.mockResolvedValue([
     { name: "Regalos", path: "/regalos", updatedAt: new Date() },
   ]);
+  services.listRunningPromotionPages.mockResolvedValue([
+    { name: "Armá tu combo", slug: "combo", updatedAt: new Date() },
+  ]);
 
   return {
     get: async (locale: string) =>
@@ -88,6 +96,8 @@ describe("GET /[locale]/llms.txt", () => {
   ])(
     "serves the store's file in %s as Markdown, every link without a store in it",
     async (locale, heading, categoryUrl, articleUrl, otherLanguageUrl) => {
+      // 01:00 UTC on Dec 6 is still Dec 5 in Montevideo: the store's day.
+      vi.setSystemTime(new Date("2026-12-06T01:00:00.000Z"));
       const { get } = setup();
 
       const response = await get(locale);
@@ -118,6 +128,17 @@ describe("GET /[locale]/llms.txt", () => {
       expect(services.listIndexablePages).toHaveBeenCalledExactlyOnceWith(db, {
         locale,
         storeId: 7,
+      });
+      // The promotions running on the store's day (FER-093).
+      expect(body).toContain(
+        `(${ORIGIN}${locale === "en" ? "/en" : ""}/promos/combo)`
+      );
+      expect(
+        services.listRunningPromotionPages
+      ).toHaveBeenCalledExactlyOnceWith(db, {
+        locale,
+        storeId: 7,
+        today: "2026-12-05",
       });
     }
   );

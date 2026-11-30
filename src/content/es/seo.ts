@@ -7,5 +7,6 @@ export const seo = {
     contact: "Contacto",
     otherLanguage: "English version",
     pages: "Páginas",
+    promotions: "Promociones",
   },
 };

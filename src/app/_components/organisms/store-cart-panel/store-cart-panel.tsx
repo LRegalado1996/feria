@@ -6,7 +6,10 @@ import { Dialog as DialogPrimitive } from "radix-ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { StoreButton } from "@/app/_components/atoms/store-button";
+import { StoreCartDiscounts } from "@/app/_components/molecules/store-cart-discounts";
 import { StoreCartLine } from "@/app/_components/molecules/store-cart-line";
+import { StorePromotionNudge } from "@/app/_components/molecules/store-promotion-nudge";
+import { StorePromotionSuggestions } from "@/app/_components/molecules/store-promotion-suggestions";
 import { CHECKOUT_PATH, isPlainClick, isSamePage } from "@/lib/cart/paths";
 import { ALL_ARTICLES_PATH } from "@/lib/catalog/paths";
 import {
@@ -45,6 +48,33 @@ function followedLink(
     event.target instanceof Element ? event.target.closest("a[href]") : null;
 
   return link instanceof HTMLAnchorElement && isPlainClick(event) ? link : null;
+}
+
+/**
+ * Under the panel's lines, one article short of another combo (FER-091):
+ * the push for it, there from the first line so that its first message is
+ * announced too, then what would complete it (FER-094).
+ */
+function PanelPromotions({
+  cart,
+}: {
+  cart: Pick<ReturnType<typeof useCartLines>, "lines" | "nudges" | "total">;
+}) {
+  return (
+    <div className="px-4 pb-4 md:px-6">
+      <StorePromotionNudge
+        currency={cart.total?.currency}
+        nudges={cart.nudges}
+      />
+      {cart.total ? (
+        <StorePromotionSuggestions
+          cartIds={cart.lines.map((line) => line.item.productId)}
+          currency={cart.total.currency}
+          nudges={cart.nudges}
+        />
+      ) : null}
+    </div>
+  );
 }
 
 /** What the open panel shows: the cart, its total and the way on. */
@@ -112,29 +142,32 @@ function PanelBody({
 
   const blocked = cart.hold === "blocked";
   let body: ReactNode = (
-    <ul className="flex flex-col">
-      {cart.lines.map(({ flag, item, product }, index) => (
-        <StoreCartLine
-          flag={flag}
-          justAdded={added?.productId === item.productId}
-          key={item.productId}
-          onQuantity={(quantity) => {
-            cart.setQuantity(item.productId, quantity);
+    <>
+      <ul className="flex flex-col">
+        {cart.lines.map(({ flag, item, product }, index) => (
+          <StoreCartLine
+            flag={flag}
+            justAdded={added?.productId === item.productId}
+            key={item.productId}
+            onQuantity={(quantity) => {
+              cart.setQuantity(item.productId, quantity);
 
-            if (quantity <= 0) {
-              setRemoved((previous) => ({
-                count: (previous?.count ?? 0) + 1,
-                index,
-                title: product?.title ?? copy.flags.goneTitle,
-              }));
-            }
-          }}
-          product={product}
-          quantity={item.quantity}
-          seenPriceAmount={item.seenPriceAmount}
-        />
-      ))}
-    </ul>
+              if (quantity <= 0) {
+                setRemoved((previous) => ({
+                  count: (previous?.count ?? 0) + 1,
+                  index,
+                  title: product?.title ?? copy.flags.goneTitle,
+                }));
+              }
+            }}
+            product={product}
+            quantity={item.quantity}
+            seenPriceAmount={item.seenPriceAmount}
+          />
+        ))}
+      </ul>
+      <PanelPromotions cart={cart} />
+    </>
   );
 
   if (cart.status === "empty") {
@@ -226,6 +259,20 @@ function PanelBody({
       </div>
       {cart.status === "empty" ? null : (
         <div className="flex flex-col gap-3 bg-store-contrast px-4 pt-4 pb-5 text-store-background md:px-6">
+          {cart.total ? (
+            <StoreCartDiscounts
+              copy={copy.promotions}
+              currency={cart.total.currency}
+              discounts={cart.discounts.map((discount) => ({
+                bundlePriceAmount: discount.promotion.bundlePriceAmount,
+                bundleQuantity: discount.promotion.bundleQuantity,
+                bundles: discount.bundles,
+                discountAmount: discount.discountAmount,
+                id: String(discount.promotion.id),
+              }))}
+              locale={locale}
+            />
+          ) : null}
           {cart.total ? (
             <p
               className="flex items-baseline justify-between gap-4"

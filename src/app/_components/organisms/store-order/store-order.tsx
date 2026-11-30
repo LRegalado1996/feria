@@ -8,6 +8,7 @@ import {
   StoreArticleCard,
 } from "@/app/_components/molecules/store-article-card";
 import { StoreArticleRow } from "@/app/_components/molecules/store-article-row";
+import { StoreCartDiscounts } from "@/app/_components/molecules/store-cart-discounts";
 import { StoreOrderStepper } from "@/app/_components/molecules/store-order-stepper";
 import type { StoreRelatedArticle } from "@/app/_components/organisms/store-article";
 import type { Dictionary } from "@/content";
@@ -15,6 +16,7 @@ import { articlePath } from "@/lib/catalog/paths";
 import type { Locale } from "@/lib/i18n/config";
 import { interpolate } from "@/lib/i18n/interpolate";
 import { localizePath } from "@/lib/i18n/paths";
+import { withRowKeys } from "@/lib/promotion/row-keys";
 import type { OrderStatus } from "@/lib/schemas/order";
 import { cn } from "@/lib/utils";
 import { type Currency, formatPrice } from "@/lib/utils/format";
@@ -44,6 +46,14 @@ export interface StoreOrderProps {
     customerPhone: string;
     items: { quantity: number; title: string; unitPriceAmount: number }[];
     note: string | null;
+    /** What its promotions took off, as it was charged (FER-091). */
+    promotions: {
+      bundleCount: number;
+      bundlePriceAmount: number | null;
+      bundleQuantity: number | null;
+      discountAmount: number;
+      name: string;
+    }[];
     status: OrderStatus;
     totalAmount: number;
   };
@@ -148,6 +158,18 @@ function StoreOrder({
               </li>
             ))}
           </ul>
+          <StoreCartDiscounts
+            copy={copy.cart.promotions}
+            currency={order.currencyCode}
+            discounts={withRowKeys(order.promotions).map((promotion) => ({
+              bundlePriceAmount: promotion.bundlePriceAmount,
+              bundleQuantity: promotion.bundleQuantity,
+              bundles: promotion.bundleCount,
+              discountAmount: promotion.discountAmount,
+              id: promotion.key,
+            }))}
+            locale={locale}
+          />
           <p
             className="flex items-baseline justify-between gap-4"
             data-testid="store-order-total"
@@ -208,6 +230,7 @@ function StoreOrder({
                 locale={locale}
                 name={item.title}
                 nameLang={item.lang}
+                promotion={item.promotion}
                 sizes={STORE_CARD_SIZES.row}
                 unavailable={!item.isAvailable}
               />

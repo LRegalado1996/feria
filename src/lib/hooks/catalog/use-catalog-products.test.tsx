@@ -27,6 +27,7 @@ function makeItem(id: number): CatalogPage["items"][number] {
     isAvailable: true,
     lang: "es",
     priceAmount: id * 100,
+    promotion: null,
     slug: `articulo-${id}`,
     title: `Artículo ${id}`,
   };

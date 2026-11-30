@@ -29,6 +29,7 @@ test("mounts each domain router at its own key, and nothing else", () => {
     "order",
     "page",
     "product",
+    "promotion",
     "store",
     "upload",
     "user",

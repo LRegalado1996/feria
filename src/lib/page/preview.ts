@@ -17,7 +17,11 @@ import {
 import { resolvePageSections } from "./layout";
 import { isShowing } from "./schedule";
 
-/** An article as the preview's cards show it: the catalog card's fields. */
+/**
+ * An article as the preview's cards show it: the catalog card's fields. A
+ * promotion's mark (FER-092) is the storefront's alone: the preview draws
+ * the page's arrangement, not its prices.
+ */
 export interface PagePreviewArticle {
   cover: { alt: string; height: number; url: string; width: number } | null;
   currencyCode: Currency;
@@ -25,6 +29,7 @@ export interface PagePreviewArticle {
   isAvailable: boolean;
   lang: Locale;
   priceAmount: number;
+  promotion: null;
   slug: string;
   title: string;
 }
@@ -124,6 +129,7 @@ export function previewPageContent(
       isAvailable: article.isAvailable,
       lang: title.lang,
       priceAmount: article.priceAmount ?? 0,
+      promotion: null,
       slug: article.slug,
       title: title.text,
     };

@@ -22,6 +22,9 @@ import {
   productAttributeValue,
   productImage,
   productTranslation,
+  promotion,
+  promotionProduct,
+  promotionTranslation,
   store,
   user,
 } from "../../server/db/schema";
@@ -66,6 +69,20 @@ interface BannerOptions {
   placement: "cover" | "rows";
   titleEn?: string;
   titleEs: string;
+}
+
+interface PromotionOptions {
+  /** In minor units of the store's currency: 60 000 (600) by default. */
+  bundlePriceAmount?: number;
+  bundleQuantity?: number;
+  /** Its page's lead in Spanish (FER-093). */
+  descriptionEs?: string;
+  isActive?: boolean;
+  nameEs: string;
+  productIds?: number[];
+  slug: string;
+  /** Its page's terms in Spanish, a paragraph per blank line (FER-093). */
+  termsEs?: string;
 }
 
 interface FilterOptions {
@@ -125,6 +142,15 @@ export interface DbFixture {
         slug: string;
       }) => Promise<{ id: number; slug: string }>;
       /**
+       * A promotion of the store (FER-090), "`bundleQuantity` articles for
+       * `bundlePriceAmount`" (3 for $ 600 unless given), named in Spanish,
+       * holding `productIds`: paused unless `isActive`, with no days.
+       */
+      createPromotion: (options: PromotionOptions) => Promise<{
+        id: number;
+        slug: string;
+      }>;
+      /**
        * A filter of the store (FER-033) at the end of its list, named in
        * Spanish, with its values in order.
        */
@@ -169,12 +195,14 @@ export const test = userTest.extend<DbFixture>({
         bannerIds: number[];
         categoryIds: number[];
         filterIds: number[];
+        promotionIds: number[];
         userIds: string[];
       } = {
         articleIds: [],
         bannerIds: [],
         categoryIds: [],
         filterIds: [],
+        promotionIds: [],
         userIds: [],
       };
 
@@ -225,6 +253,53 @@ export const test = userTest.extend<DbFixture>({
                   ]
                 : []),
             ]);
+
+            return created;
+          },
+
+          createPromotion: async ({
+            bundlePriceAmount = 60_000,
+            bundleQuantity = 3,
+            descriptionEs,
+            isActive = false,
+            nameEs,
+            productIds = [],
+            slug,
+            termsEs,
+          }) => {
+            const [created] = await db
+              .insert(promotion)
+              .values({
+                bundlePriceAmount,
+                bundleQuantity,
+                isActive,
+                kind: "bundle_price",
+                slug,
+                storeId,
+              })
+              .returning({ id: promotion.id, slug: promotion.slug });
+
+            if (!created) {
+              throw new Error("Inserting a promotion returned no row");
+            }
+
+            seeded.promotionIds.push(created.id);
+            await db.insert(promotionTranslation).values({
+              description: descriptionEs,
+              locale: "es",
+              name: nameEs,
+              promotionId: created.id,
+              terms: termsEs,
+            });
+
+            if (productIds.length > 0) {
+              await db.insert(promotionProduct).values(
+                productIds.map((productId) => ({
+                  productId,
+                  promotionId: created.id,
+                }))
+              );
+            }
 
             return created;
           },
@@ -456,6 +531,7 @@ export const test = userTest.extend<DbFixture>({
             filterIds: [...seeded.filterIds, ...createdRows.filterIds],
             filterValueIds: createdRows.filterValueIds,
             orderTokens: createdRows.orderTokens,
+            promotionIds: [...seeded.promotionIds, ...createdRows.promotionIds],
             userIds: [...seeded.userIds, ...createdRows.userIds],
           });
         } finally {
@@ -477,7 +553,8 @@ export const test = userTest.extend<DbFixture>({
 /**
  * Deletes a test's rows, in the order their references allow. The orders
  * first: an order line's article is set to null when the article goes, and
- * nothing would lead to the order after that. Then the home's banners (with
+ * nothing would lead to the order after that. Then the promotions (with
+ * their texts and lists of articles), the home's banners (with
  * their texts and places), then the articles, which hold
  * their category (`product_store_category_fk` refuses a category with
  * articles), the filters with their values, the categories, and the logins
@@ -493,6 +570,7 @@ async function deleteCreated(
     filterIds: number[];
     filterValueIds: number[];
     orderTokens: string[];
+    promotionIds: number[];
     userIds: string[];
   }
 ): Promise<void> {
@@ -513,6 +591,8 @@ async function deleteCreated(
       inArray(customerOrder.token, rows.orderTokens)
     )
   );
+  // A promotion's texts and its list of articles go with it (FER-090).
+  await db.delete(promotion).where(inArray(promotion.id, rows.promotionIds));
   // Before their articles and categories, which a banner may lead to.
   await db.delete(banner).where(inArray(banner.id, rows.bannerIds));
   await db.delete(product).where(inArray(product.id, rows.articleIds));

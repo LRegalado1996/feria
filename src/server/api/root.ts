@@ -7,6 +7,7 @@ import { metricsRouter } from "@/server/api/routers/metrics";
 import { orderRouter } from "@/server/api/routers/order";
 import { pageRouter } from "@/server/api/routers/page";
 import { productRouter } from "@/server/api/routers/product";
+import { promotionRouter } from "@/server/api/routers/promotion";
 import { storeRouter } from "@/server/api/routers/store";
 import { uploadRouter } from "@/server/api/routers/upload";
 import { userRouter } from "@/server/api/routers/user";
@@ -21,6 +22,7 @@ export const appRouter = {
   order: orderRouter,
   page: pageRouter,
   product: productRouter,
+  promotion: promotionRouter,
   store: storeRouter,
   upload: uploadRouter,
   user: userRouter,

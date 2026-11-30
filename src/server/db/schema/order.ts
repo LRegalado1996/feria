@@ -11,10 +11,12 @@ import {
 } from "drizzle-orm/pg-core";
 
 import { ORDER_QUANTITY_MAX, ORDER_STATUSES } from "@/lib/schemas/order";
+import { PROMOTION_KINDS } from "@/lib/schemas/promotion";
 
 import { user } from "./auth";
 import { product } from "./catalog";
 import { localeEnum } from "./locale";
+import { promotion } from "./promotion";
 import { currencyCodeEnum, store } from "./store";
 
 const moment = () =>
@@ -90,6 +92,48 @@ export const orderItem = pgTable(
       "order_item_quantity",
       sql`${table.quantity} BETWEEN 1 AND ${sql.raw(String(ORDER_QUANTITY_MAX))}`
     ),
+  ]
+);
+
+const kinds = sql.raw(PROMOTION_KINDS.map((kind) => `'${kind}'`).join(", "));
+
+/**
+ * A promotion an order was priced with (FER-091): its name in the order's
+ * language and its rule as they were, how many combos it made and what it
+ * took off, copied at purchase time like an item's title and price, so
+ * editing or deleting the promotion never changes what an order was
+ * charged. `customer_order.totalAmount` is the items' sum less these.
+ */
+export const orderPromotion = pgTable(
+  "order_promotion",
+  {
+    id: integer().primaryKey().generatedByDefaultAsIdentity(),
+    orderId: integer()
+      .notNull()
+      .references(() => customerOrder.id, { onDelete: "cascade" }),
+    // Kept when the promotion is deleted: the copied name and rule stay.
+    promotionId: integer().references(() => promotion.id, {
+      onDelete: "set null",
+    }),
+    name: text().notNull(),
+    kind: text().notNull(),
+    bundleQuantity: integer(),
+    bundlePriceAmount: integer(),
+    bundleCount: integer().notNull(),
+    discountAmount: integer().notNull(),
+  },
+  (table) => [
+    // Each promotion once per order; a deleted promotion's null never
+    // clashes. Leads with the order, so it also serves that foreign key.
+    unique().on(table.orderId, table.promotionId),
+    index().on(table.promotionId),
+    check("order_promotion_kind", sql`${table.kind} IN (${kinds})`),
+    check(
+      "order_promotion_bundle_price_rule",
+      sql`(${table.kind} = 'bundle_price') = (${table.bundleQuantity} IS NOT NULL AND ${table.bundlePriceAmount} IS NOT NULL)`
+    ),
+    check("order_promotion_bundles", sql`${table.bundleCount} >= 1`),
+    check("order_promotion_discount", sql`${table.discountAmount} > 0`),
   ]
 );
 

@@ -48,6 +48,8 @@ function makeProduct(
     isAvailable: true,
     lang: "es",
     priceAmount: id * 10_000,
+    promotion: null,
+    promotions: [],
     slug: `articulo-${id}`,
     title: `Artículo ${id}`,
     ...overrides,
@@ -183,6 +185,58 @@ afterEach(() => {
 });
 
 describe("StoreCheckout", () => {
+  test("takes a running promotion off the total and, one article short, says one more completes it (FER-091)", async () => {
+    const combo = {
+      bundlePriceAmount: 60_000,
+      bundleQuantity: 3,
+      id: 31,
+      name: "Armá tu combo",
+      slug: "combo",
+    };
+    const suggest = vi.fn(async (_input: unknown) => [
+      {
+        articles: [{ ...makeProduct(21), promotion: null }],
+        promotionId: 31,
+      },
+    ]);
+    server.use(createOrpcHandler("catalog.cartSuggestions", suggest));
+    const { shown, total } = setup({
+      cart: [makeLine(4, 2), makeLine(9, 3)],
+      products: [
+        makeProduct(4, { priceAmount: 25_000, promotions: [combo] }),
+        makeProduct(9, { priceAmount: 25_000, promotions: [combo] }),
+      ],
+    });
+
+    await shown();
+
+    await waitFor(() => {
+      expect(total()).toBe("TotalUYU 1,100");
+    });
+    expect(
+      screen
+        .getAllByTestId("store-cart-discount")
+        .map((row) => row.textContent?.replaceAll("\u00A0", " "))
+    ).toEqual(["Promo 3 for UYU 600−UYU 150"]);
+    expect(
+      screen
+        .getAllByTestId("store-promotion-nudge")
+        .map((row) => row.textContent?.replaceAll("\u00A0", " "))
+    ).toEqual([
+      "Add one more article to get 2 combos of 3 for UYU 600 See the deal",
+    ]);
+    // Then what would complete it, to add from the checkout (FER-094).
+    const row = await screen.findByTestId("store-promotion-suggestions");
+    expect(
+      within(row).getByRole("button", { name: "Add: Artículo 21" })
+    ).toBeVisible();
+    expect(suggest).toHaveBeenCalledExactlyOnceWith({
+      cartIds: [4, 9],
+      locale: "en",
+      promotionIds: [31],
+    });
+  });
+
   test("sums up the stored articles at the shop's prices now, read only, with the total", async () => {
     const { cartProducts, lines, quantities, shown, total } = setup();
 
@@ -383,6 +437,10 @@ describe("StoreCheckout", () => {
     expect(submit()).toHaveAccessibleDescription(
       "We could not fetch the current prices."
     );
+    // The promotion's region is there already, empty, so the first message
+    // that the prices bring is announced (FER-091).
+    const nudges = screen.getByTestId("store-promotion-nudges");
+    expect(nudges).toBeEmptyDOMElement();
     server.use(createOrpcHandler("catalog.cartProducts", cartProducts));
     cartProducts.mockResolvedValue([makeProduct(4), makeProduct(9)]);
     const retry = screen.getByRole("button", { name: "Try again" });
@@ -401,6 +459,7 @@ describe("StoreCheckout", () => {
       ids: [4, 9],
       locale: "en",
     });
+    expect(screen.getByTestId("store-promotion-nudges")).toBe(nudges);
   });
 
   test.each([

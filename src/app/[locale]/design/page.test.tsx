@@ -396,7 +396,7 @@ describe("DesignPage", () => {
     expect(within(section).getByText("sample articles")).toBeInTheDocument();
   });
 
-  test("shows six sample articles in a row, on the seed's photos, one new, one reduced and one sold out", async () => {
+  test("shows six sample articles in a row, on the seed's photos, one new, one reduced, one in a promotion and one sold out", async () => {
     await setup();
     const section = screen.getByTestId("design-cards");
     const row = within(section).getByRole("region", { name: "Just arrived" });
@@ -417,7 +417,14 @@ describe("DesignPage", () => {
         (card) =>
           card.querySelector('[data-slot="store-badge"]')?.textContent ?? null
       )
-    ).toEqual(["New", null, null, null, null, "New"]);
+    ).toEqual([
+      "New",
+      null,
+      `On offer: 3 for UYU${NBSP}600`,
+      null,
+      null,
+      "New",
+    ]);
     expect(cards.map((card) => card.querySelector("p")?.textContent)).toEqual([
       `UYU${NBSP}1,290`,
       `UYU${NBSP}1,290Was UYU${NBSP}1,290UYU${NBSP}890`,

@@ -15,9 +15,25 @@ describe("StoreBadge", () => {
 
     expect(badge.tagName).toBe("SPAN");
     expect(badge).toHaveAttribute("data-slot", "store-badge");
+    expect(badge).toHaveAttribute("data-tone", "plain");
     expect(badge).toHaveClass(
       "font-display",
       "uppercase",
+      "bg-store-background",
+      "text-store-foreground"
+    );
+  });
+
+  test("as a promotion's mark, takes the fill and the words its promotion picked, the accent and the ink when none is set", () => {
+    const { badge } = setup({ tone: "mark" });
+
+    expect(badge).toHaveAttribute("data-tone", "mark");
+    expect(badge).toHaveClass(
+      "font-display",
+      "bg-[var(--store-mark,var(--store-accent))]",
+      "text-[var(--store-mark-ink,var(--store-foreground))]"
+    );
+    expect(badge).not.toHaveClass(
       "bg-store-background",
       "text-store-foreground"
     );

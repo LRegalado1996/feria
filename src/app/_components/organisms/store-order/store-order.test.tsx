@@ -23,6 +23,7 @@ function makeArticle(id: number): StoreRelatedArticle {
     isAvailable: id !== 8,
     lang: "es",
     priceAmount: id * 1000,
+    promotion: null,
     slug: `articulo-${id}`,
     title: `Artículo ${id}`,
   };
@@ -42,6 +43,7 @@ function makeOrder(
       { quantity: 1, title: "Aros dorados", unitPriceAmount: 50_050 },
     ],
     note: null,
+    promotions: [],
     status: "received",
     totalAmount: 300_050,
     ...overrides,
@@ -89,6 +91,64 @@ function setup({
 }
 
 describe("StoreOrder", () => {
+  test("says what each of its promotions took off, as it was charged, before the total (FER-091)", () => {
+    setup({
+      order: makeOrder({
+        items: [{ quantity: 3, title: "Anillo", unitPriceAmount: 25_000 }],
+        promotions: [
+          {
+            bundleCount: 1,
+            bundlePriceAmount: 60_000,
+            bundleQuantity: 3,
+            discountAmount: 15_000,
+            name: "Armá tu combo",
+          },
+        ],
+        totalAmount: 60_000,
+      }),
+    });
+
+    expect(
+      screen
+        .getAllByTestId("store-cart-discount")
+        .map((row) => row.textContent?.replaceAll("\u00A0", " "))
+    ).toEqual(["Promo 3 for UYU 600−UYU 150"]);
+    expect(screen.getByTestId("store-order-total")).toHaveTextContent(
+      "TotalUYU 600"
+    );
+  });
+
+  test("two promotions of one name and rule each keep their line, sharing no key", () => {
+    // React says so when two rows share a key, and may then drop one.
+    const error = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    const combo = {
+      bundleCount: 1,
+      bundlePriceAmount: 60_000,
+      bundleQuantity: 3,
+      discountAmount: 15_000,
+      name: "Combo",
+    };
+    setup({
+      order: makeOrder({
+        items: [{ quantity: 6, title: "Anillo", unitPriceAmount: 25_000 }],
+        promotions: [combo, { ...combo }],
+        totalAmount: 120_000,
+      }),
+    });
+
+    expect(screen.getAllByTestId("store-cart-discount")).toHaveLength(2);
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
+  });
+
+  test("an order priced with no promotion lists none", () => {
+    setup();
+
+    expect(screen.queryByTestId("store-cart-discounts")).toBeNull();
+  });
+
   test("says the order was received, with its code to say at the stall", () => {
     setup();
 
@@ -290,7 +350,18 @@ describe("StoreOrder", () => {
   test("under the band, a row of one category's articles to order again, leading to its page", () => {
     setup({
       again: {
-        articles: [makeArticle(7), makeArticle(8)],
+        articles: [
+          {
+            ...makeArticle(7),
+            promotion: {
+              bundlePriceAmount: 60_000,
+              bundleQuantity: 3,
+              markColor: "#c8f31d",
+              markTextColor: "#15160f",
+            },
+          },
+          makeArticle(8),
+        ],
         href: "/en/aros",
         name: "Earrings",
       },
@@ -304,6 +375,14 @@ describe("StoreOrder", () => {
         .getAllByRole("heading", { level: 3 })
         .map((heading) => heading.textContent)
     ).toEqual(["Artículo 7", "Artículo 8"]);
+    // One in a running promotion carries its mark (FER-092).
+    expect(
+      within(row)
+        .getAllByTestId("store-article-card-promotion")
+        .map(
+          (mark) => mark.closest("article")?.querySelector("h3")?.textContent
+        )
+    ).toEqual(["Artículo 7"]);
     expect(
       within(row).getByRole("link", { name: "Artículo 7" })
     ).toHaveAttribute("href", "/en/productos/articulo-7");

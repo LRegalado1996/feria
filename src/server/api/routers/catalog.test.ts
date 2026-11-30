@@ -14,6 +14,7 @@ const services = vi.hoisted(() => ({
   getPublishedProductRef: vi.fn(),
   listCartProducts: vi.fn(),
   listCatalogFilters: vi.fn(),
+  listPromotionSuggestions: vi.fn(),
   listShownCategories: vi.fn(),
   listPublishedProducts: vi.fn(),
   listRelatedProducts: vi.fn(),
@@ -32,6 +33,10 @@ vi.mock("@/server/services/catalog", () => ({
   listShownCategories: services.listShownCategories,
   listPublishedProducts: services.listPublishedProducts,
   listRelatedProducts: services.listRelatedProducts,
+}));
+
+vi.mock("@/server/services/promotion-suggestions", () => ({
+  listPromotionSuggestions: services.listPromotionSuggestions,
 }));
 
 vi.mock("@/server/services/store", () => ({
@@ -80,6 +85,8 @@ function setup({ storeExists = true } = {}) {
     db: mockCtx.db,
     cartProducts: async (input: unknown) =>
       await call(catalogRouter.cartProducts, input as never, options),
+    cartSuggestions: async (input: unknown) =>
+      await call(catalogRouter.cartSuggestions, input as never, options),
     categories: async (input: unknown) =>
       await call(catalogRouter.categories, input as never, options),
     filters: async (input: unknown) =>
@@ -278,7 +285,7 @@ describe("catalog router", () => {
     expect(services.listCatalogFilters).not.toHaveBeenCalled();
   });
 
-  test("gets one published article by its slug in the store", async () => {
+  test("gets one published article by its slug in the store, marked by the promotions of the store's day", async () => {
     const { db, product } = setup();
     services.getPublishedProduct.mockResolvedValue({ id: 3, slug: "cadena" });
 
@@ -291,10 +298,11 @@ describe("catalog router", () => {
       locale: "es",
       slug: "cadena",
       storeId: 7,
+      today: "2026-11-24",
     });
   });
 
-  test("lists the related articles of the article's own category, without it", async () => {
+  test("lists the related articles of the article's own category, without it, marked by the promotions of the store's day", async () => {
     const { db, related } = setup();
     services.getPublishedProductRef.mockResolvedValue({ categoryId: 4, id: 3 });
     services.listRelatedProducts.mockResolvedValue([{ id: 9 }]);
@@ -309,6 +317,7 @@ describe("catalog router", () => {
       locale: "en",
       productId: 3,
       storeId: 7,
+      today: "2026-11-24",
     });
     expect(services.getPublishedProductRef).toHaveBeenCalledExactlyOnceWith(
       db,
@@ -366,11 +375,13 @@ describe("catalog.cartProducts", () => {
       { id: 3 },
     ]);
     expect(services.getStore).toHaveBeenCalledExactlyOnceWith(db);
+    // The promotions are the ones running on the store's day, the 24th.
     expect(services.listCartProducts).toHaveBeenCalledExactlyOnceWith(db, {
       currencyCode: "USD",
       ids: [9, 3],
       locale: "en",
       storeId: 7,
+      today: "2026-11-24",
     });
   });
 
@@ -388,6 +399,7 @@ describe("catalog.cartProducts", () => {
       ids: [4, 12],
       locale: "es",
       storeId: 7,
+      today: "2026-11-24",
     });
   });
 
@@ -412,6 +424,7 @@ describe("catalog.cartProducts", () => {
       ids: makeIds(20),
       locale: "es",
       storeId: 7,
+      today: "2026-11-24",
     });
   });
 
@@ -438,5 +451,59 @@ describe("catalog.cartProducts", () => {
       cartProducts({ ids: [3], locale: "fr" })
     ).rejects.toMatchObject(INPUT_INVALID);
     expect(services.getStore).not.toHaveBeenCalled();
+  });
+});
+
+describe("catalog.cartSuggestions", () => {
+  test("reads what completes the promotions asked, beside the cart, in the store's currency and on its day", async () => {
+    const { cartSuggestions, db } = setup();
+    const suggestions = [{ articles: [{ id: 21 }], promotionId: 8 }];
+    services.listPromotionSuggestions.mockResolvedValue(suggestions);
+
+    await expect(
+      cartSuggestions({
+        cartIds: ["4", "5"],
+        locale: "en",
+        promotionIds: ["8"],
+      })
+    ).resolves.toEqual(suggestions);
+    expect(services.getStore).toHaveBeenCalledExactlyOnceWith(db);
+    // 23:30 on the 24th in Montevideo: that day's promotions.
+    expect(services.listPromotionSuggestions).toHaveBeenCalledExactlyOnceWith(
+      db,
+      {
+        cartIds: [4, 5],
+        currencyCode: "USD",
+        locale: "en",
+        promotionIds: [8],
+        storeId: 7,
+        today: "2026-11-24",
+      }
+    );
+  });
+
+  test("answers NOT_FOUND before the store's row exists, asking for no suggestion", async () => {
+    const { cartSuggestions } = setup({ storeExists: false });
+
+    await expect(
+      cartSuggestions({ cartIds: [4], locale: "es", promotionIds: [8] })
+    ).rejects.toMatchObject(STORE_NOT_FOUND);
+    expect(services.listPromotionSuggestions).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ["an empty cart", { cartIds: [], promotionIds: [8] }],
+    ["21 articles", { cartIds: makeIds(21), promotionIds: [8] }],
+    ["no promotion", { cartIds: [4], promotionIds: [] }],
+    ["six promotions", { cartIds: [4], promotionIds: makeIds(6) }],
+    ["a promotion asked twice", { cartIds: [4], promotionIds: [8, 8] }],
+  ])("refuses %s before resolving the store", async (_case, ask) => {
+    const { cartSuggestions } = setup();
+
+    await expect(
+      cartSuggestions({ ...ask, locale: "es" })
+    ).rejects.toMatchObject(INPUT_INVALID);
+    expect(services.getStore).not.toHaveBeenCalled();
+    expect(services.listPromotionSuggestions).not.toHaveBeenCalled();
   });
 });

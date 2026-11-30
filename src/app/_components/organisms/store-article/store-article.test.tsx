@@ -30,6 +30,14 @@ vi.mock("@/lib/hooks/ui", async (importOriginal) => ({
 const NBSP = "\u00A0";
 
 const WHATSAPP = "https://wa.me/59899123456?text=Hola";
+/** The 3 x $ 600 at its page's address, its mark navy with white words. */
+const COMBO = {
+  bundlePriceAmount: 60_000,
+  bundleQuantity: 3,
+  markColor: "#1e3a8a",
+  markTextColor: "#ffffff",
+  slug: "combo",
+};
 
 function makeArticle(
   overrides: Partial<StoreArticleData> = {}
@@ -51,6 +59,7 @@ function makeArticle(
     isAvailable: true,
     lang: "es",
     priceAmount: 120_000,
+    promotion: null,
     slug: "collar-de-perlas",
     title: "Collar de perlas",
     ...overrides,
@@ -68,6 +77,7 @@ function makeRelated(
     isAvailable: true,
     lang: "es",
     priceAmount: id * 1000,
+    promotion: null,
     slug: `articulo-${id}`,
     title: `Artículo ${id}`,
     ...overrides,
@@ -352,6 +362,57 @@ describe("StoreArticle", () => {
     expect(
       name.nextElementSibling?.nextElementSibling?.nextElementSibling
     ).toHaveAttribute("data-slot", "store-article-purchase");
+  });
+
+  test.each([
+    ["es", `3 x $${NBSP}600 · Ver la promo`, "/promos/combo"],
+    ["en", `3 for UYU${NBSP}600 · See the deal`, "/en/promos/combo"],
+  ] as const)(
+    "in %s, an article in a running promotion says %j under its price, leading to the promotion's page (FER-092)",
+    (locale, name, href) => {
+      setup({ article: makeArticle({ promotion: COMBO }), locale });
+
+      const link = screen.getByTestId("store-article-promotion");
+      expect(link).toHaveAccessibleName(name);
+      expect(link).toHaveAttribute("href", href);
+      // In its promotion's colors, as its mark on the photos.
+      expect(link.style.getPropertyValue("--store-mark")).toBe("#1e3a8a");
+      expect(link.style.getPropertyValue("--store-mark-ink")).toBe("#ffffff");
+      expect(link).toHaveClass(
+        "bg-[var(--store-mark,var(--store-accent))]",
+        "text-[var(--store-mark-ink,var(--store-foreground))]"
+      );
+      expect(link.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+    }
+  );
+
+  test("an article in no running promotion has none under its price", () => {
+    setup();
+
+    expect(screen.queryByTestId("store-article-promotion")).toBeNull();
+  });
+
+  test("a sold-out article in a promotion does not lead to it: it cannot complete a combo", () => {
+    setup({
+      article: makeArticle({ isAvailable: false, promotion: COMBO }),
+    });
+
+    expect(screen.queryByTestId("store-article-promotion")).toBeNull();
+  });
+
+  test("a related article in a running promotion carries its mark on its photo", () => {
+    setup({
+      related: {
+        others: [],
+        same: [makeRelated(7, { promotion: COMBO }), makeRelated(8)],
+      },
+    });
+
+    expect(
+      screen
+        .getAllByTestId("store-article-card-promotion")
+        .map((mark) => mark.closest("article")?.querySelector("a")?.textContent)
+    ).toEqual(["Artículo 7"]);
   });
 
   test("shows no description when there is none", () => {

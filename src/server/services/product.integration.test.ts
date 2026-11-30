@@ -243,6 +243,7 @@ describe("drafts without a title (FER-017)", () => {
         locale: "es",
         slug: draft.slug,
         storeId,
+        today: "2026-12-05",
       })
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
     await expect(

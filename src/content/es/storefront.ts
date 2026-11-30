@@ -23,6 +23,9 @@ export const storefront = {
     galleryRestart: "Volver a la primera foto",
     home: "Home",
     increase: "Una unidad más",
+    // After the promotion's mark under the price, leading to its page
+    // (FER-092): "3 x $ 600 · Ver la promo".
+    promotion: "Ver la promo",
     quantity: "Cantidad",
     related: "También te puede gustar",
     unavailable: "Agotado por ahora",
@@ -34,6 +37,10 @@ export const storefront = {
   articleCard: {
     badgeNew: "Nuevo",
     noImage: "Sin foto",
+    // A promotion's mark on the photo (FER-092): what a screen reader hears
+    // before the rule, then the rule as the store says it, "3 x $ 600".
+    promotion: "En promo:",
+    promotionRule: "{quantity} x {price}",
     unavailable: "Agotado",
   },
   banner: {
@@ -64,6 +71,8 @@ export const storefront = {
         "Revisá que esté todo bien: te escribimos a ese celular por WhatsApp.",
       name: "Nombre",
       phone: "Celular",
+      // What the promotions take off the order (FER-091).
+      saving: "Ahorrás",
       title: "¿Confirmás el pedido?",
       total: "Total",
       units: "Unidades",
@@ -106,6 +115,22 @@ export const storefront = {
       // The title's name for a screen reader, which hears the units.
       units: "Tu carrito, {count} unidades",
       unitsOne: "Tu carrito, 1 unidad",
+    },
+    // What the cart's promotions take off, and the push for one more
+    // article (FER-091): {rule} is the promotion's own words, "3 x $ 600".
+    promotions: {
+      // The row under the message (FER-094): articles that complete the
+      // combo, each with its button, named with the article.
+      add: "Agregar",
+      addTitle: "Agregar: {title}",
+      discount: "Promo {rule}",
+      discountAmount: "−{amount}",
+      discountMany: "{count} promos de {rule}",
+      nudge: "Agregá un artículo más y aprovechá {count} promos de {rule}",
+      nudgeOne: "Agregá un artículo más y aprovechá la promo de {rule}",
+      see: "Ver la promo",
+      rule: "{quantity} x {price}",
+      suggestions: "Completá la promo {rule} con uno de estos:",
     },
     quantity: "Cantidad de {title}",
     remove: "Quitar {title}",
@@ -253,6 +278,15 @@ export const storefront = {
     },
     title: "Pedido {code}",
     total: "Total",
+  },
+  // A promotion's page (FER-093), at `/promos/<slug>`.
+  promotion: {
+    articles: "Artículos de la promo",
+    // Its description for search engines when the admin wrote none.
+    description:
+      "{rule} en {store}: llevá {quantity} artículos de la promo por {price}.",
+    empty: "Esta promo todavía no tiene artículos a la venta.",
+    terms: "Bases y condiciones",
   },
   // A page of the store built from sections (FER-060).
   page: {

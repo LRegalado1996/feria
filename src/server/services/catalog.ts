@@ -42,6 +42,10 @@ import {
   productTranslation,
   store,
 } from "@/server/db/schema";
+import {
+  findPromotionMarks,
+  findRunningPromotions,
+} from "@/server/services/promotion";
 
 /** The store a catalog read or write is about, already resolved and trusted. */
 interface StoreScope {
@@ -413,8 +417,9 @@ function orderOf(sort: ProductSort, day: string) {
 
 /**
  * The cards of these articles, in the order given: title and alt text in
- * `locale` (or the language they have), the cover (first image by position)
- * and the price with the store's currency.
+ * `locale` (or the language they have), the cover (first image by position),
+ * the price with the store's currency, and the mark of the store's
+ * promotion running on `today` that it is in (FER-092), or `null`.
  */
 export async function loadCards(
   db: DatabaseClient,
@@ -422,7 +427,15 @@ export async function loadCards(
     currencyCode,
     ids,
     locale,
-  }: { currencyCode: Currency; ids: number[]; locale: Locale }
+    storeId,
+    today,
+  }: StoreScope & {
+    currencyCode: Currency;
+    ids: number[];
+    locale: Locale;
+    /** The business day in the store's time zone (`businessDay()`). */
+    today: string;
+  }
 ) {
   if (ids.length === 0) {
     return [];
@@ -452,6 +465,11 @@ export async function loadCards(
     },
   });
   const byId = new Map(rows.map((row) => [row.id, row]));
+  const marks = await findPromotionMarks(db, {
+    productIds: rows.map((row) => row.id),
+    storeId,
+    today,
+  });
 
   return ids.flatMap((id) => {
     const row = byId.get(id);
@@ -480,6 +498,7 @@ export async function loadCards(
         isAvailable: row.isAvailable,
         lang: title?.locale ?? locale,
         priceAmount: row.priceAmount ?? 0,
+        promotion: marks.get(row.id) ?? null,
         slug: row.slug,
         title: title?.title ?? "",
       },
@@ -493,7 +512,10 @@ export type ProductCard = Awaited<ReturnType<typeof loadCards>>[number];
  * The cart's articles as the shop has them now (FER-026): the cards of the
  * ones still published in this store, in the order asked; an id of another
  * store, a draft or a deleted article is left out, which the cart shows as
- * gone. Prices are the shop's, never the cart's.
+ * gone. Prices are the shop's, never the cart's. Each card names the
+ * promotions running on `today` that hold it (FER-091), with their rule,
+ * address and name in `locale`, for the cart to price itself as an order
+ * will be.
  */
 export async function listCartProducts(
   db: DatabaseClient,
@@ -502,7 +524,13 @@ export async function listCartProducts(
     ids,
     locale,
     storeId,
-  }: StoreScope & { currencyCode: Currency; ids: number[]; locale: Locale }
+    today,
+  }: StoreScope & {
+    currencyCode: Currency;
+    ids: number[];
+    locale: Locale;
+    today: string;
+  }
 ) {
   const owned = await db
     .select({ id: product.id })
@@ -515,12 +543,36 @@ export async function listCartProducts(
       )
     );
   const ownIds = new Set(owned.map((row) => row.id));
-
-  return await loadCards(db, {
+  const cards = await loadCards(db, {
     currencyCode,
     ids: ids.filter((id) => ownIds.has(id)),
     locale,
+    storeId,
+    today,
   });
+  const promotions = await findRunningPromotions(db, {
+    locale,
+    productIds: cards.map((card) => card.id),
+    storeId,
+    today,
+  });
+
+  return cards.map((card) => ({
+    ...card,
+    promotions: promotions.flatMap(({ productIds, ...promotion }) =>
+      productIds.includes(card.id)
+        ? [
+            {
+              bundlePriceAmount: promotion.bundlePriceAmount,
+              bundleQuantity: promotion.bundleQuantity,
+              id: promotion.id,
+              name: promotion.name,
+              slug: promotion.slug,
+            },
+          ]
+        : []
+    ),
+  }));
 }
 
 /**
@@ -589,6 +641,9 @@ export async function listPublishedProducts(
     currencyCode,
     ids: rows.map((row) => row.id),
     locale,
+    storeId,
+    // The marks are today's, whichever day the list's order was dealt for.
+    today: day,
   });
 
   return {
@@ -631,8 +686,9 @@ function cursorAt(
 }
 
 /**
- * One published article of the store by its slug, with every image in order
- * and the texts in `locale` (or Spanish), or NOT_FOUND: a draft and another
+ * One published article of the store by its slug, with every image in order,
+ * the texts in `locale` (or Spanish) and the mark of the promotion running
+ * on `today` that it is in (FER-092), or NOT_FOUND: a draft and another
  * store's article are as absent as a missing one.
  */
 export async function getPublishedProduct(
@@ -642,7 +698,14 @@ export async function getPublishedProduct(
     locale,
     slug,
     storeId,
-  }: StoreScope & { currencyCode: Currency; locale: Locale; slug: string }
+    today,
+  }: StoreScope & {
+    currencyCode: Currency;
+    locale: Locale;
+    slug: string;
+    /** The business day in the store's time zone, for its mark (FER-092). */
+    today: string;
+  }
 ) {
   const found = await db.query.product.findFirst({
     columns: {
@@ -694,6 +757,11 @@ export async function getPublishedProduct(
   const categoryName = found.category
     ? pickTranslation(found.category.translations, locale)
     : null;
+  const marks = await findPromotionMarks(db, {
+    productIds: [found.id],
+    storeId,
+    today,
+  });
 
   return {
     category: found.category
@@ -716,6 +784,7 @@ export async function getPublishedProduct(
     isAvailable: found.isAvailable,
     lang: text?.locale ?? locale,
     priceAmount: found.priceAmount ?? 0,
+    promotion: marks.get(found.id) ?? null,
     publishedAt: found.publishedAt,
     seoDescription: text?.seoDescription ?? null,
     seoTitle: text?.seoTitle ?? null,
@@ -793,12 +862,15 @@ export async function listRelatedProducts(
     locale,
     productId,
     storeId,
+    today,
   }: StoreScope & {
     categoryId: number | null;
     currencyCode: Currency;
     limit: number;
     locale: Locale;
     productId: number;
+    /** The business day in the store's time zone, for the marks (FER-092). */
+    today: string;
   }
 ) {
   if (categoryId === null) {
@@ -823,6 +895,8 @@ export async function listRelatedProducts(
     currencyCode,
     ids: rows.map((row) => row.id),
     locale,
+    storeId,
+    today,
   });
 }
 
@@ -841,11 +915,14 @@ export async function listRelatedPool(
     locale,
     productId,
     storeId,
+    today,
   }: StoreScope & {
     categoryId: number | null;
     currencyCode: Currency;
     locale: Locale;
     productId: number;
+    /** The business day in the store's time zone, for the marks (FER-092). */
+    today: string;
   }
 ) {
   const others = and(
@@ -888,6 +965,8 @@ export async function listRelatedPool(
     // both: it stays where the first one found it, once.
     ids: [...sameIds, ...restIds.filter((id) => !inCategory.has(id))],
     locale,
+    storeId,
+    today,
   });
 
   return {
@@ -939,7 +1018,14 @@ export async function listCategoryArticles(
     currencyCode,
     locale,
     storeId,
-  }: StoreScope & { categoryId: number; currencyCode: Currency; locale: Locale }
+    today,
+  }: StoreScope & {
+    categoryId: number;
+    currencyCode: Currency;
+    locale: Locale;
+    /** The business day in the store's time zone, for the marks (FER-092). */
+    today: string;
+  }
 ) {
   const ids = (
     await db
@@ -956,5 +1042,5 @@ export async function listCategoryArticles(
       .limit(RELATED_PICK_MAX)
   ).map((row) => row.id);
 
-  return await loadCards(db, { currencyCode, ids, locale });
+  return await loadCards(db, { currencyCode, ids, locale, storeId, today });
 }

@@ -24,6 +24,7 @@ export const storefront: Dictionary["storefront"] = {
     galleryRestart: "Back to the first photo",
     home: "Home",
     increase: "One unit more",
+    promotion: "See the deal",
     quantity: "Quantity",
     related: "You may also like",
     unavailable: "Sold out for now",
@@ -35,6 +36,8 @@ export const storefront: Dictionary["storefront"] = {
   articleCard: {
     badgeNew: "New",
     noImage: "No photo",
+    promotion: "On offer:",
+    promotionRule: "{quantity} for {price}",
     unavailable: "Sold out",
   },
   banner: {
@@ -63,6 +66,7 @@ export const storefront: Dictionary["storefront"] = {
         "Check that everything is right: we write to that mobile on WhatsApp.",
       name: "Name",
       phone: "Mobile",
+      saving: "You save",
       title: "Confirm your order?",
       total: "Total",
       units: "Units",
@@ -102,6 +106,18 @@ export const storefront: Dictionary["storefront"] = {
       placeOrder: "Place the order",
       units: "Your cart, {count} units",
       unitsOne: "Your cart, 1 unit",
+    },
+    promotions: {
+      add: "Add",
+      addTitle: "Add: {title}",
+      discount: "Promo {rule}",
+      discountAmount: "−{amount}",
+      discountMany: "{count} combos of {rule}",
+      nudge: "Add one more article to get {count} combos of {rule}",
+      nudgeOne: "Add one more article to get the {rule} deal",
+      see: "See the deal",
+      rule: "{quantity} for {price}",
+      suggestions: "Complete the {rule} deal with one of these:",
     },
     quantity: "Quantity of {title}",
     remove: "Remove {title}",
@@ -234,6 +250,15 @@ export const storefront: Dictionary["storefront"] = {
     },
     title: "Order {code}",
     total: "Total",
+  },
+  // A promotion's page (FER-093), at `/promos/<slug>`.
+  promotion: {
+    articles: "Articles in the promotion",
+    // Its description for search engines when the admin wrote none.
+    description:
+      "{rule} at {store}: take {quantity} articles of the promotion for {price}.",
+    empty: "This promotion has no articles for sale yet.",
+    terms: "Terms and conditions",
   },
   // A page of the store built from sections (FER-060).
   page: {

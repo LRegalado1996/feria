@@ -20,6 +20,7 @@ import {
 import {
   STORE_CARD_SIZES,
   StoreArticleCard,
+  type StoreArticleCardPromotion,
 } from "@/app/_components/molecules/store-article-card";
 import { StoreArticleRow } from "@/app/_components/molecules/store-article-row";
 import { StoreBanner } from "@/app/_components/molecules/store-banner";
@@ -34,6 +35,10 @@ import { type Dictionary, getDictionary } from "@/content";
 import { detectStableEnvironment, isProductionDeploy } from "@/lib/env/deploy";
 import { buildAlternates } from "@/lib/i18n/metadata";
 import { readLocale } from "@/lib/i18n/read-locale";
+import {
+  PROMOTION_MARK_COLOR_DEFAULT,
+  PROMOTION_MARK_TEXT_COLOR_DEFAULT,
+} from "@/lib/schemas/promotion";
 import type { Currency } from "@/lib/utils/format";
 
 interface DesignPageProps {
@@ -54,13 +59,14 @@ interface SampleArticle {
   name: string;
   photo: string;
   previousAmount?: number;
+  promotion?: StoreArticleCardPromotion;
   unavailable?: boolean;
 }
 
 /**
  * Placeholder articles, amounts in minor units, on the seed's photos: both
- * currencies, an amount with cents, a new article, a reduced one and one
- * sold out.
+ * currencies, an amount with cents, a new article, a reduced one, one in a
+ * running 3 x $ 600 (FER-092) and one sold out.
  */
 function buildSampleArticles(
   names: Dictionary["design"]["sample"]["articles"]
@@ -85,6 +91,12 @@ function buildSampleArticles(
       currency: "UYU",
       name: names.ring,
       photo: "/seed/ring-1.jpg",
+      promotion: {
+        bundlePriceAmount: 60_000,
+        bundleQuantity: 3,
+        markColor: PROMOTION_MARK_COLOR_DEFAULT,
+        markTextColor: PROMOTION_MARK_TEXT_COLOR_DEFAULT,
+      },
     },
     {
       amount: 1250,
@@ -439,6 +451,7 @@ export default async function DesignPage({ params }: DesignPageProps) {
                     locale={locale}
                     name={article.name}
                     previousAmount={article.previousAmount}
+                    promotion={article.promotion}
                     sizes={STORE_CARD_SIZES.row}
                     unavailable={article.unavailable}
                   />
@@ -479,6 +492,7 @@ export default async function DesignPage({ params }: DesignPageProps) {
                 id: 1,
                 lang: locale,
                 priceAmount: 79_000,
+                promotion: null,
                 title: sample.articles.bubbleGun,
               }}
               copy={storefront}

@@ -67,6 +67,8 @@ interface SetupOptions {
   locale?: Locale;
   /** What the first `onPlaced` throws, as a page that fails to move on. */
   placedFailure?: Error;
+  /** What the cart's promotions take off it (FER-091). */
+  saving?: number;
   total?: Total;
 }
 
@@ -76,6 +78,7 @@ function setup({
   items = makeItems(),
   locale = "en",
   placedFailure,
+  saving,
   total = { amount: 330_000, currency: "UYU" },
 }: SetupOptions = {}) {
   // Every body the server received, in order: the spy on what was sent.
@@ -128,6 +131,7 @@ function setup({
       items={current}
       onPlaced={onPlaced}
       onStale={onStale}
+      saving={saving}
       total={currentTotal}
     />
   );
@@ -306,6 +310,9 @@ describe("StoreCheckoutForm", () => {
         {
           customerName: "Ana Pérez",
           customerPhone: phone,
+          // What the shopper was shown (FER-091): another amount on the
+          // shop's side is refused for them to see it.
+          expectedTotalAmount: 330_000,
           items: makeItems(),
           locale: "en",
           note: "Sin bolsa",
@@ -651,6 +658,40 @@ describe("StoreCheckoutForm", () => {
     expect(screen.queryByTestId("store-checkout-confirm-total")).toBeNull();
   });
 
+  test("without prices yet, the order goes without an expected total, for the shop to price", async () => {
+    const { fill, received, send } = setup({ total: null });
+
+    await fill();
+    await send();
+
+    await waitFor(() => {
+      expect(received).toEqual([
+        expect.objectContaining({ customerName: "Ana Pérez" }),
+      ]);
+    });
+    expect(received[0]).not.toHaveProperty("expectedTotalAmount");
+  });
+
+  test("the summary says what the promotions take off, and the order carries the total after them", async () => {
+    const { ask, confirm, fill, received } = setup({
+      saving: 15_000,
+      total: { amount: 60_000, currency: "UYU" },
+    });
+
+    await fill();
+    await ask();
+    expect(
+      screen.getByTestId("store-checkout-confirm-saving")
+    ).toHaveTextContent(/^You saveUYU 150$/u);
+    await confirm();
+
+    await waitFor(() => {
+      expect(received).toEqual([
+        expect.objectContaining({ expectedTotalAmount: 60_000 }),
+      ]);
+    });
+  });
+
   test("before confirming, the summary follows the cart; once sent, it holds what was sent", async () => {
     const { ask, confirm, confirmButton, fill, received, rerender } = setup({
       answers: ["hang"],
@@ -863,6 +904,16 @@ describe("StoreCheckoutForm", () => {
         code: "BAD_REQUEST",
         message: "Article not available",
         status: 400,
+      },
+      "Something in your cart changed while you were looking. Check it and send again.",
+      true,
+    ],
+    [
+      "an order the shop makes another amount than the shopper saw",
+      {
+        code: "CONFLICT",
+        message: "Order total changed",
+        status: 409,
       },
       "Something in your cart changed while you were looking. Check it and send again.",
       true,

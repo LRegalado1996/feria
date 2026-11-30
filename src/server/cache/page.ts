@@ -1,12 +1,9 @@
 import { cacheLife, cacheTag, revalidateTag } from "next/cache";
 
 import type { Locale } from "@/lib/i18n/config";
-import {
-  businessDay,
-  type Currency,
-  secondsUntilNextBusinessDay,
-} from "@/lib/utils/format";
+import { businessDay, type Currency } from "@/lib/utils/format";
 import { catalogTag } from "@/server/cache/catalog";
+import { dayLife } from "@/server/cache/day-life";
 import { db } from "@/server/db";
 import {
   findHomePageId,
@@ -50,24 +47,6 @@ export function pageSettingsTag(storeId: number): string {
 /** The cached announcement every store page's frame shows (FER-020). */
 export function announcementTag(storeId: number): string {
   return `announcement:${storeId}`;
-}
-
-/**
- * The lifetime of a read made at `now`: fresh for an hour at most, and
- * never past the next midnight in the store's time zone, when a banner or
- * an announcement may start or end its days (FER-020). Going stale is not
- * expiring: the first request after midnight is still answered from the
- * stale entry while it regenerates, so one visitor may see yesterday's
- * banner or announcement; the next one gets today's, without anyone
- * touching the admin. `expire` stays a day on purpose: clamping it to
- * midnight too would turn the read into a dynamic hole in the last minutes
- * before midnight (an accepted decision, FER-020).
- */
-function dayLife(now: Date) {
-  return {
-    expire: 86_400,
-    revalidate: Math.min(3600, secondsUntilNextBusinessDay(now)),
-  };
 }
 
 /**

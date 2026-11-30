@@ -20,6 +20,8 @@ function makeProduct(id: number): CartProduct {
     isAvailable: true,
     lang: "es",
     priceAmount: id * 100,
+    promotion: null,
+    promotions: [],
     slug: `articulo-${id}`,
     title: `Artículo ${id}`,
   };

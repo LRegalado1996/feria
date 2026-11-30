@@ -317,6 +317,9 @@ export const admin = {
       note: "Nota del cliente",
       phone: "Teléfono",
       placed: "Hecho {time} · {date}",
+      // A promotion the order was priced with (FER-091): "3 x $ 600".
+      promotion: "Promo {rule}",
+      promotionMany: "{count} promos de {rule}",
       status: "Estado",
       title: "Pedido {code}",
       total: "Total",
@@ -830,6 +833,7 @@ export const admin = {
     orders: "Pedidos",
     pages: "Páginas",
     products: "Artículos",
+    promotions: "Promociones",
     settings: "Ajustes",
     users: "Usuarios",
   },

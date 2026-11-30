@@ -36,6 +36,7 @@ const ROW: PageContentSection<StorePageArticle> = {
       isAvailable: true,
       lang: "es",
       priceAmount: 69_000,
+      promotion: null,
       slug: "anillo-sello",
       title: "Anillo sello",
     },

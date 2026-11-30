@@ -140,6 +140,7 @@ function makeCard(slug: string, title: string) {
     isAvailable: true,
     lang: "es",
     priceAmount: 79_000,
+    promotion: null,
     slug,
     title,
   };

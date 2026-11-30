@@ -14,7 +14,13 @@ import {
   UPLOAD_TOKEN_TTL_MS,
 } from "@/lib/schemas/upload";
 import type { DatabaseClient } from "@/server/db";
-import { banner, category, productImage, store } from "@/server/db/schema";
+import {
+  banner,
+  category,
+  productImage,
+  promotion,
+  store,
+} from "@/server/db/schema";
 
 /**
  * The Blob store a deployment writes to: its read-write token (server only),
@@ -41,6 +47,8 @@ export const IMAGE_URL_COLUMNS = [
   store.catalogCoverPhoneUrl,
   banner.imageUrl,
   banner.imagePhoneUrl,
+  promotion.coverUrl,
+  promotion.coverPhoneUrl,
 ] as const;
 
 /**

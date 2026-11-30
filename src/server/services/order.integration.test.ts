@@ -1,6 +1,6 @@
 import { randomInt, randomUUID } from "node:crypto";
 
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 import {
@@ -17,11 +17,15 @@ import {
   product,
   productImage,
   productTranslation,
+  promotion,
+  promotionProduct,
+  promotionTranslation,
   store,
   user,
 } from "@/server/db/schema";
 import { createCategory } from "@/server/services/category";
 import { createProduct, publishProduct } from "@/server/services/product";
+import { deletePromotion, updatePromotion } from "@/server/services/promotion";
 import { theStoreId, uniqueTag } from "@/server/test/one-store";
 import {
   backendPid,
@@ -59,6 +63,7 @@ const created = {
   codes: new Set<string>(),
   currencies: [] as ("UYU" | "USD")[],
   productIds: [] as number[],
+  promotionIds: [] as number[],
   requestKeys: [] as string[],
   userIds: [] as string[],
 };
@@ -72,6 +77,9 @@ afterEach(async () => {
   await db
     .delete(customerOrder)
     .where(inArray(customerOrder.requestKey, created.requestKeys.splice(0)));
+  await db
+    .delete(promotion)
+    .where(inArray(promotion.id, created.promotionIds.splice(0)));
   await db
     .delete(product)
     .where(inArray(product.id, created.productIds.splice(0)));
@@ -620,6 +628,8 @@ describe("reading an order", () => {
       items: [{ quantity: 1, title: "Anillo", unitPriceAmount: 700 }],
       note: null,
       phoneVerified: false,
+      // Priced with no promotion (FER-091).
+      promotions: [],
       status: "received",
       totalAmount: 700,
     });
@@ -1107,5 +1117,346 @@ describe("one submit sent twice at once", () => {
     expect(await ordersWith(values.requestKey)).toEqual([
       { id: (await orderRow((await first).token)).id, name: "Ana" },
     ]);
+  });
+});
+
+/**
+ * A promotion of the store, "3 for 600" unless told otherwise, holding
+ * `productIds`, as an admin leaves it: on, with the days given.
+ */
+async function makePromotion(
+  storeId: number,
+  {
+    bundlePriceAmount = 60_000,
+    endsOn = null,
+    isActive = true,
+    productIds,
+    startsOn = null,
+  }: {
+    bundlePriceAmount?: number;
+    endsOn?: string | null;
+    isActive?: boolean;
+    productIds: number[];
+    startsOn?: string | null;
+  }
+) {
+  const tag = uniqueTag();
+  const [row] = await db
+    .insert(promotion)
+    .values({
+      bundlePriceAmount,
+      bundleQuantity: 3,
+      endsOn,
+      isActive,
+      kind: "bundle_price",
+      slug: `combo-${tag}`,
+      startsOn,
+      storeId,
+    })
+    .returning({ id: promotion.id, slug: promotion.slug });
+
+  if (!row) {
+    throw new Error("Inserting a promotion returned no row");
+  }
+
+  created.promotionIds.push(row.id);
+  await db
+    .insert(promotionTranslation)
+    .values({ locale: "es", name: `Combo ${tag}`, promotionId: row.id });
+  await db
+    .insert(promotionProduct)
+    .values(
+      productIds.map((productId) => ({ productId, promotionId: row.id }))
+    );
+
+  return { ...row, name: `Combo ${tag}` };
+}
+
+// 12:00 in Montevideo on December 5, the fair's first day.
+const FAIR_NOON = new Date("2026-12-05T15:00:00.000Z");
+
+describe("promotions in an order (FER-091)", () => {
+  test("three articles of a running 3 x 600 are charged 600, and the order keeps the promotion as it was charged", async () => {
+    const shop = await makeShop("UYU");
+    const ring = await makeArticle(shop.id, {
+      priceAmount: 25_000,
+      title: "Anillo",
+    });
+    const chain = await makeArticle(shop.id, {
+      priceAmount: 25_000,
+      title: "Cadena",
+    });
+    const combo = await makePromotion(shop.id, {
+      productIds: [ring.id, chain.id],
+    });
+
+    const { token } = await place(
+      shop,
+      orderValues({
+        expectedTotalAmount: 60_000,
+        items: [
+          { productId: ring.id, quantity: 2 },
+          { productId: chain.id, quantity: 1 },
+        ],
+      }),
+      { now: FAIR_NOON }
+    );
+
+    const row = await orderRow(token);
+    expect(row.totalAmount).toBe(60_000);
+    expect(
+      (await getOrder(db, { id: row.id, storeId: shop.id })).promotions
+    ).toEqual([
+      {
+        bundleCount: 1,
+        bundlePriceAmount: 60_000,
+        bundleQuantity: 3,
+        discountAmount: 15_000,
+        name: combo.name,
+      },
+    ]);
+
+    // Editing, then deleting the promotion leaves the order as charged.
+    await db.transaction(
+      async (tx) =>
+        await updatePromotion(tx, {
+          blobStore: null,
+          storeId: shop.id,
+          values: {
+            bundlePriceAmount: 50_000,
+            bundleQuantity: 3,
+            coverAltEn: null,
+            coverAltEs: null,
+            descriptionEn: null,
+            descriptionEs: null,
+            endsOn: null,
+            id: combo.id,
+            isActive: true,
+            nameEn: null,
+            nameEs: "Otro nombre",
+            slug: combo.slug,
+            startsOn: null,
+            termsEn: null,
+            termsEs: null,
+          },
+        })
+    );
+    await db.transaction(
+      async (tx) =>
+        await deletePromotion(tx, { id: combo.id, storeId: shop.id })
+    );
+
+    expect((await orderRow(token)).totalAmount).toBe(60_000);
+    expect(
+      (await getOrderByToken(db, { storeId: shop.id, token })).promotions
+    ).toEqual([
+      {
+        bundleCount: 1,
+        bundlePriceAmount: 60_000,
+        bundleQuantity: 3,
+        discountAmount: 15_000,
+        name: combo.name,
+      },
+    ]);
+  });
+
+  test.each([
+    ["paused", { isActive: false }, 75_000],
+    ["not started yet", { startsOn: "2026-12-06" }, 75_000],
+    ["over yesterday", { endsOn: "2026-12-04" }, 75_000],
+    ["on its last day", { endsOn: "2026-12-05" }, 60_000],
+    ["on its first day", { startsOn: "2026-12-05" }, 60_000],
+  ] as const)(
+    "a promotion %s is applied only while it runs",
+    async (_case, days, total) => {
+      const shop = await makeShop("UYU");
+      const ring = await makeArticle(shop.id, {
+        priceAmount: 25_000,
+        title: "Anillo",
+      });
+      await makePromotion(shop.id, { ...days, productIds: [ring.id] });
+
+      const { token } = await place(
+        shop,
+        orderValues({ items: [{ productId: ring.id, quantity: 3 }] }),
+        { now: FAIR_NOON }
+      );
+
+      expect((await orderRow(token)).totalAmount).toBe(total);
+    }
+  );
+
+  test("an order the checkout showed at another total is refused, and nothing is written", async () => {
+    const shop = await makeShop("UYU");
+    const ring = await makeArticle(shop.id, {
+      priceAmount: 25_000,
+      title: "Anillo",
+    });
+    await makePromotion(shop.id, { isActive: false, productIds: [ring.id] });
+    const values = orderValues({
+      // What a tab showed while the promotion still ran.
+      expectedTotalAmount: 60_000,
+      items: [{ productId: ring.id, quantity: 3 }],
+    });
+
+    await expect(place(shop, values, { now: FAIR_NOON })).rejects.toMatchObject(
+      {
+        code: "CONFLICT",
+        message: "Order total changed",
+      }
+    );
+    expect(await ordersWith(values.requestKey)).toEqual([]);
+  });
+
+  test("an edit of the promotion waits for an order being priced with it, which keeps the rule it read", async () => {
+    const shop = await makeShop("UYU");
+    const ring = await makeArticle(shop.id, {
+      priceAmount: 25_000,
+      title: "Anillo",
+    });
+    const combo = await makePromotion(shop.id, { productIds: [ring.id] });
+    const values = orderValues({
+      items: [{ productId: ring.id, quantity: 3 }],
+    });
+    const held = deferred();
+    const written = deferred();
+    const orderPid = deferred<number>();
+    const editPid = deferred<number>();
+    const writers: Promise<unknown>[] = [];
+    releaseOnTeardown(
+      () => {
+        held.resolve(undefined);
+      },
+      async () => await Promise.allSettled(writers)
+    );
+
+    const order = db.transaction(async (tx) => {
+      orderPid.resolve(await backendPid(tx));
+      const placed = await createOrder(tx, {
+        clientKey: null,
+        now: FAIR_NOON,
+        storeId: shop.id,
+        values,
+      });
+      written.resolve(undefined);
+      await held.promise;
+
+      return placed;
+    });
+    writers.push(order);
+    await readyOrFailed(written.promise, order);
+    const edit = db.transaction(async (tx) => {
+      editPid.resolve(await backendPid(tx));
+      await tx
+        .update(promotion)
+        .set({ bundlePriceAmount: 50_000 })
+        .where(eq(promotion.id, combo.id));
+    });
+    writers.push(edit);
+
+    try {
+      // Without the order's hold on the promotion, the edit would not wait.
+      await waitUntilBlockedBy(
+        db,
+        await readyOrFailed(editPid.promise, edit),
+        await readyOrFailed(orderPid.promise, order)
+      );
+    } finally {
+      held.resolve(undefined);
+      await Promise.allSettled([order, edit]);
+    }
+
+    const { token } = await order;
+    created.codes.add((await orderRow(token)).code);
+    expect((await orderRow(token)).totalAmount).toBe(60_000);
+    const [after] = await db
+      .select({ bundlePriceAmount: promotion.bundlePriceAmount })
+      .from(promotion)
+      .where(eq(promotion.id, combo.id));
+    expect(after?.bundlePriceAmount).toBe(50_000);
+  });
+
+  test("an order that waits on an edit of the promotion is priced by the edit's rule with the edit's articles, never a mix", async () => {
+    const shop = await makeShop("UYU");
+    const ring = await makeArticle(shop.id, {
+      priceAmount: 25_000,
+      title: "Anillo",
+    });
+    const chain = await makeArticle(shop.id, {
+      priceAmount: 25_000,
+      title: "Cadena",
+    });
+    const combo = await makePromotion(shop.id, {
+      productIds: [ring.id, chain.id],
+    });
+    // A tab from before FER-091: no total to compare, charged as priced.
+    const values = orderValues({
+      items: [
+        { productId: ring.id, quantity: 2 },
+        { productId: chain.id, quantity: 1 },
+      ],
+    });
+    const held = deferred();
+    const editPid = deferred<number>();
+    const orderPid = deferred<number>();
+    const writers: Promise<unknown>[] = [];
+    releaseOnTeardown(
+      () => {
+        held.resolve(undefined);
+      },
+      async () => await Promise.allSettled(writers)
+    );
+
+    // The edit takes the chain out and lowers the price, and holds both
+    // until the order is waiting on it.
+    const edit = db.transaction(async (tx) => {
+      await tx
+        .delete(promotionProduct)
+        .where(
+          and(
+            eq(promotionProduct.promotionId, combo.id),
+            eq(promotionProduct.productId, chain.id)
+          )
+        );
+      await tx
+        .update(promotion)
+        .set({ bundlePriceAmount: 50_000 })
+        .where(eq(promotion.id, combo.id));
+      editPid.resolve(await backendPid(tx));
+      await held.promise;
+    });
+    writers.push(edit);
+    const holder = await readyOrFailed(editPid.promise, edit);
+    const order = db.transaction(async (tx) => {
+      orderPid.resolve(await backendPid(tx));
+
+      return await createOrder(tx, {
+        clientKey: null,
+        now: FAIR_NOON,
+        storeId: shop.id,
+        values,
+      });
+    });
+    writers.push(order);
+
+    try {
+      // The order read the chain in the promotion, then waits to hold it.
+      await waitUntilBlockedBy(
+        db,
+        await readyOrFailed(orderPid.promise, order),
+        holder
+      );
+    } finally {
+      held.resolve(undefined);
+      await Promise.allSettled([edit, order]);
+    }
+
+    // Read again under the hold, the promotion holds the ring alone: two
+    // rings make no combo. Priced with the articles read before it, the
+    // order would have paid 50 000 for a combo the promotion no longer
+    // offers on these articles.
+    const { token } = await order;
+    created.codes.add((await orderRow(token)).code);
+    expect((await orderRow(token)).totalAmount).toBe(75_000);
   });
 });

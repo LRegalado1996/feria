@@ -52,8 +52,14 @@ export interface StoreCheckoutFormProps {
   /** An article changed under the cart: read the articles again. */
   onStale: () => void;
   /**
-   * What the cart comes to at the shop's prices now, for the confirmation's
-   * summary; `null` before them.
+   * What the cart's promotions take off it (FER-091), for the
+   * confirmation's summary; 0 without one.
+   */
+  saving?: number;
+  /**
+   * What the cart comes to at the shop's prices now, promotions taken off,
+   * for the confirmation's summary and for the order to be refused if the
+   * shop makes it another amount; `null` before them.
    */
   total: { amount: number; currency: Currency } | null;
 }
@@ -122,6 +128,7 @@ function StoreCheckoutForm({
   items,
   onPlaced,
   onStale,
+  saving = 0,
   total,
 }: StoreCheckoutFormProps) {
   const { storefront } = useDictionary();
@@ -148,6 +155,7 @@ function StoreCheckoutForm({
   // meanwhile. Before that it reads the cart as it is now, which is what
   // "Confirmar pedido" sends.
   const [sent, setSent] = useState<{
+    saving: number;
     total: StoreCheckoutFormProps["total"];
     units: number;
   } | null>(null);
@@ -172,7 +180,7 @@ function StoreCheckoutForm({
     setFailure(null);
     // What this submit orders, whatever the cart becomes while it is sent.
     const ordered = items;
-    setSent({ total, units: unitsOf(ordered) });
+    setSent({ saving, total, units: unitsOf(ordered) });
     let placed: Awaited<ReturnType<typeof createOrder.mutateAsync>>;
 
     // Only the order itself is guarded here: whatever throws before it is
@@ -191,6 +199,9 @@ function StoreCheckoutForm({
         locale,
         note: values.note,
         requestKey: checkoutRequestKey(signature),
+        // What the shopper was shown (FER-091): another amount on the
+        // shop's side is a cart to look at again, never a surprise.
+        ...(total ? { expectedTotalAmount: total.amount } : {}),
       });
     } catch (error) {
       const kind = checkoutFailure(error);
@@ -369,6 +380,7 @@ function StoreCheckoutForm({
         open={confirming !== null}
         phone={confirming?.customerPhone ?? ""}
         returnFocus={blockedReason === null ? submitButton : title}
+        saving={sent ? sent.saving : saving}
         sending={sending}
         total={sent ? sent.total : total}
         units={sent ? sent.units : unitsOf(items)}

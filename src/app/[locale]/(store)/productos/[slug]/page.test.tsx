@@ -148,6 +148,7 @@ function makeArticle(
     isAvailable: true,
     lang: "es",
     priceAmount: 125_050,
+    promotion: null,
     publishedAt: new Date("2026-11-01T12:00:00.000Z"),
     seoDescription: null,
     seoTitle: null,
@@ -175,6 +176,7 @@ function makeCard(): ProductCard {
     isAvailable: true,
     lang: "es",
     priceAmount: 9900,
+    promotion: null,
     slug: "cadena",
     title: "Cadena",
   };

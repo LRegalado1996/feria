@@ -232,6 +232,41 @@
       "when": 1795661492778,
       "tag": "0032_view_tracking",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1795749086848,
+      "tag": "0033_promotions",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1795752602842,
+      "tag": "0034_order_promotions",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1795754525086,
+      "tag": "0035_reserve_promos_address",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1795998186396,
+      "tag": "0036_promotion_mark_color",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796004660738,
+      "tag": "0037_promotion_mark_text_color",
+      "breakpoints": true
     }
   ]
 }

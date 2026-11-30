@@ -1,5 +1,6 @@
 import type { StoreAddresses } from "@/lib/catalog/store-address";
 import { captureExceptionWithScope } from "@/lib/sentry";
+import { businessDay } from "@/lib/utils/format";
 import { within } from "@/lib/utils/within";
 import { db } from "@/server/db";
 import { withStatementTimeout } from "@/server/db/statement-timeout";
@@ -134,7 +135,10 @@ const storeAddressBook = createStoreAddressBook({
     await withStatementTimeout(
       db,
       ADDRESSES_STATEMENT_TIMEOUT_MS,
-      async (tx) => await listStoreAddresses(tx)
+      // By the store's day, not UTC's (FER-093): a promotion's page answers
+      // until the store's midnight, as the cart applies it.
+      async (tx) =>
+        await listStoreAddresses(tx, { today: businessDay(new Date()) })
     ),
   report: (error) => {
     captureExceptionWithScope(error, { action: "Storefront.read_addresses" });

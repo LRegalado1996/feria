@@ -22,6 +22,8 @@ function makeProduct(overrides: Partial<CartProduct> = {}): CartProduct {
     isAvailable: true,
     lang: "es",
     priceAmount: 125_000,
+    promotion: null,
+    promotions: [],
     slug: "collar-de-perlas",
     title: "Collar de perlas",
     ...overrides,

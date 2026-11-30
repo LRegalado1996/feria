@@ -99,6 +99,10 @@ export const createOrderSchema = z.strictObject({
   // A v4 uuid, as `crypto.randomUUID()` makes: never the nil uuid or
   // another fixed one two checkouts could share.
   requestKey: z.uuidv4(),
+  // What the checkout showed the order come to (FER-091): an order that
+  // comes to another amount (a promotion ended, a price changed) is refused
+  // for the shopper to see it. Left out by a tab older than it.
+  expectedTotalAmount: z.number().int().min(0).max(INT4_MAX).optional(),
 });
 
 export type CreateOrderValues = z.infer<typeof createOrderSchema>;

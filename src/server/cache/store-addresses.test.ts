@@ -27,7 +27,11 @@ const TIMEOUT = 2000;
 
 /** A store whose one address is the category `slug`. */
 function makeAddresses(slug: string): StoreAddresses {
-  return { categories: [{ path: `/${slug}`, slug }], pages: [] };
+  return {
+    categories: [{ path: `/${slug}`, slug }],
+    pages: [],
+    promotions: [],
+  };
 }
 
 const FIRST = makeAddresses("primera");
@@ -261,7 +265,8 @@ describe("createStoreAddressBook: since", () => {
 describe("currentStoreAddresses and storeAddressesSince", () => {
   // One test: the book they read is the module's own, remembered across calls.
   test("read the store's addresses through the service, under a server-side limit, and trust them for the window", async () => {
-    vi.setSystemTime(new Date("2026-11-25T12:00:00.000Z"));
+    // 22:00 on the 25th in Montevideo, already the 26th in UTC.
+    vi.setSystemTime(new Date("2026-11-26T01:00:00.000Z"));
     const database = db as unknown as MockDatabase;
     const tx = createMockDatabase();
     database.$.transaction.mockImplementation(async (callback: unknown) =>
@@ -271,6 +276,7 @@ describe("currentStoreAddresses and storeAddressesSince", () => {
     tx.query.store.findFirst
       .mockRejectedValueOnce(outage)
       .mockResolvedValueOnce({ categories: [], homePageId: null, id: 7 });
+    tx.$["select.where"].mockResolvedValue([{ slug: "combo" }]);
 
     await expect(currentStoreAddresses()).resolves.toBeNull();
     expect(captureExceptionWithScope).toHaveBeenCalledExactlyOnceWith(outage, {
@@ -280,7 +286,12 @@ describe("currentStoreAddresses and storeAddressesSince", () => {
     await expect(storeAddressesSince(Date.now() + 1)).resolves.toEqual({
       categories: [],
       pages: [],
+      promotions: ["combo"],
     });
+    // The promotions that run on the store's day, not UTC's.
+    expect(renderQuery(tx.$["select.where"].mock.calls[0]?.[0]).params).toEqual(
+      [7, true, "2026-11-25", "2026-11-25"]
+    );
     expect(database.$.transaction.mock.calls).toEqual([
       [expect.any(Function)],
       [expect.any(Function)],

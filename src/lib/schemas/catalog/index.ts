@@ -518,6 +518,7 @@ export const RESERVED_CATEGORY_SLUGS = [
   "opengraph-image",
   "orders",
   "productos",
+  "promos",
   "robots",
   "seed",
   "sitemap",

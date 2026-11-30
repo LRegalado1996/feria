@@ -28,6 +28,7 @@ describe("admin paths", () => {
       "products",
       "categories",
       "filters",
+      "promotions",
       "pages",
       "settings",
       "users",

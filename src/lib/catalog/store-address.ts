@@ -1,3 +1,5 @@
+import { PROMOTIONS_PATH } from "@/lib/catalog/paths";
+
 /**
  * Where the proxy sends an address no route of the store answers: three
  * segments, one more than a category's page under its group takes, so it
@@ -25,14 +27,23 @@ export const OWN_ROUTES: readonly string[] = [
   "/orders/*",
   "/productos",
   "/productos/*",
+  "/promos/*",
 ];
 
-/** What the proxy knows of the store's addresses: its categories and pages. */
+/**
+ * What the proxy knows of the store's addresses: its categories, its pages
+ * and its running promotions.
+ */
 export interface StoreAddresses {
   /** Every category and group, shown or not, at its page's address. */
   categories: readonly { path: string; slug: string }[];
   /** Every page built from sections (FER-060), drafts included. */
   pages: readonly { isHome: boolean; isPublished: boolean; slug: string }[];
+  /**
+   * The slugs of the promotions running on the day the addresses were
+   * read (FER-093): the only ones with a page.
+   */
+  promotions: readonly string[];
 }
 
 /**
@@ -105,21 +116,37 @@ function categoryAnswer(
 }
 
 /**
+ * Whether `segments` is a promotion's page (FER-093), `/promos/<slug>`: a
+ * route of its own the proxy still decides, since only the promotions
+ * running today have a page, and the route could no longer answer 404
+ * once its response started.
+ */
+function isPromotionAddress(segments: readonly string[]): boolean {
+  return segments.length === 2 && segments[0] === PROMOTIONS_PATH.slice(1);
+}
+
+/**
  * Whether the proxy decides `pathname` (without its language): an address
- * of one or two segments that `[group]` or `[group]/[category]` answers.
- * Not the home, one of {@link OWN_ROUTES}, three segments or more (the
- * catch-all's real 404 already), or one with an empty segment.
+ * of one or two segments that `[group]` or `[group]/[category]` answers,
+ * or a promotion's page. Not the home, another of {@link OWN_ROUTES},
+ * three segments or more (the catch-all's real 404 already), or one with
+ * an empty segment.
  */
 export function decidesAddress(pathname: string): boolean {
   const segments = segmentsOf(pathname);
 
-  return segments !== null && segments.length <= 2 && !ownRoute(segments);
+  return (
+    segments !== null &&
+    (isPromotionAddress(segments) ||
+      (segments.length <= 2 && !ownRoute(segments)))
+  );
 }
 
 /**
  * The answer for `pathname` (without its language) as the store's routes
- * give it: a page built from sections first, then a category, the one
- * named by the last segment, as `(store)/catalog-page.tsx` reads it.
+ * give it: a promotion's page while it runs (FER-093); else a page built
+ * from sections first, then a category, the one named by the last segment,
+ * as `(store)/catalog-page.tsx` reads it.
  * `null` for every address the proxy does not decide ({@link decidesAddress}).
  */
 export function answerAddress(
@@ -135,6 +162,12 @@ export function answerAddress(
   const [first, second] = segments;
   // The address as the route reads it, escapes decoded.
   const asked = `/${segments.join("/")}`;
+
+  if (isPromotionAddress(segments)) {
+    return second !== undefined && addresses.promotions.includes(second)
+      ? { kind: "page" }
+      : { kind: "unknown" };
+  }
 
   if (second !== undefined) {
     return categoryAnswer(addresses, second, asked) ?? { kind: "unknown" };
