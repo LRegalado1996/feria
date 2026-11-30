@@ -132,6 +132,7 @@ function StoreArticleCard({
       <div
         className="relative aspect-square overflow-hidden bg-store-surface"
         data-slot="store-article-card-tile"
+        data-testid="store-article-card-tile"
       >
         {image ? (
           <Image
