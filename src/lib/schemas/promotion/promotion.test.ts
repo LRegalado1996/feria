@@ -332,6 +332,23 @@ describe("createCreatePromotionFormSchema", () => {
       )
     ).toEqual(issues);
   });
+
+  test.each([
+    ["a Spanish name", { nameEs: "x".repeat(60) }],
+    ["an English name", { nameEn: "x".repeat(60) }],
+  ])("takes %s of 60 characters, the limit", (_case, overrides) => {
+    expect(
+      issuesOf(
+        schema.safeParse({
+          bundlePrice: 600,
+          bundleQuantity: 3,
+          nameEn: "",
+          nameEs: "Combo",
+          ...overrides,
+        })
+      )
+    ).toEqual([]);
+  });
 });
 
 describe("createPromotionFormSchema", () => {
@@ -376,6 +393,14 @@ describe("createPromotionFormSchema", () => {
     [{ coverAltEs: "x".repeat(201) }, [["coverAltEs", "alt too long"]]],
   ])("refuses %o with the screen's words", (overrides, issues) => {
     expect(issuesOf(schema.safeParse(makeFields(overrides)))).toEqual(issues);
+  });
+
+  test.each([
+    ["a lead of 300 characters", { descriptionEs: "x".repeat(300) }],
+    ["terms of 4000 characters", { termsEs: "x".repeat(4000) }],
+    ["a cover text of 200 characters", { coverAltEs: "x".repeat(200) }],
+  ])("takes %s, the limit", (_case, overrides) => {
+    expect(issuesOf(schema.safeParse(makeFields(overrides)))).toEqual([]);
   });
 
   test("takes the last day equal to the first, and the English texts with the English name", () => {
