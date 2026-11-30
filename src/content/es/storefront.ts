@@ -122,6 +122,7 @@ export const storefront = {
       // The row under the message (FER-094): articles that complete the
       // combo, each with its button, named with the article.
       add: "Agregar",
+      addTitle: "Agregar: {title}",
       discount: "Promo {rule}",
       discountAmount: "−{amount}",
       discountMany: "{count} promos de {rule}",

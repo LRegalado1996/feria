@@ -109,6 +109,7 @@ export const storefront: Dictionary["storefront"] = {
     },
     promotions: {
       add: "Add",
+      addTitle: "Add: {title}",
       discount: "Promo {rule}",
       discountAmount: "−{amount}",
       discountMany: "{count} combos of {rule}",

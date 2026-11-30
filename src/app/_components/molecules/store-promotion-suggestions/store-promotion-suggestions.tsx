@@ -127,7 +127,9 @@ function StorePromotionSuggestions({
                   <StoreButton
                     // Its visible word first, so a voice command that says
                     // it works; the article tells the buttons apart.
-                    aria-label={`${copy.add}: ${article.title}`}
+                    aria-label={interpolate(copy.addTitle, {
+                      title: article.title,
+                    })}
                     className="mt-2 w-full px-3"
                     onClick={() => {
                       const { outcome } = add(
