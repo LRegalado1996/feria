@@ -193,6 +193,13 @@ describe("StoreCheckout", () => {
       name: "Armá tu combo",
       slug: "combo",
     };
+    const suggest = vi.fn(async (_input: unknown) => [
+      {
+        articles: [{ ...makeProduct(21), promotion: null }],
+        promotionId: 31,
+      },
+    ]);
+    server.use(createOrpcHandler("catalog.cartSuggestions", suggest));
     const { shown, total } = setup({
       cart: [makeLine(4, 2), makeLine(9, 3)],
       products: [
@@ -218,6 +225,16 @@ describe("StoreCheckout", () => {
     ).toEqual([
       "Add one more article to get 2 combos of 3 for UYU 600 See the deal",
     ]);
+    // Then what would complete it, to add from the checkout (FER-094).
+    const row = await screen.findByTestId("store-promotion-suggestions");
+    expect(
+      within(row).getByRole("button", { name: "Add: Artículo 21" })
+    ).toBeVisible();
+    expect(suggest).toHaveBeenCalledExactlyOnceWith({
+      cartIds: [4, 9],
+      locale: "en",
+      promotionIds: [31],
+    });
   });
 
   test("sums up the stored articles at the shop's prices now, read only, with the total", async () => {

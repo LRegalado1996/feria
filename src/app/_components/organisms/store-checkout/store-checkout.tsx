@@ -10,6 +10,7 @@ import { StoreCartDiscounts } from "@/app/_components/molecules/store-cart-disco
 import { StoreCartLine } from "@/app/_components/molecules/store-cart-line";
 import { StoreCheckoutForm } from "@/app/_components/molecules/store-checkout-form";
 import { StorePromotionNudge } from "@/app/_components/molecules/store-promotion-nudge";
+import { StorePromotionSuggestions } from "@/app/_components/molecules/store-promotion-suggestions";
 import type { Dictionary } from "@/content";
 import { ALL_ARTICLES_PATH } from "@/lib/catalog/paths";
 import { type CartHold, useCartLines, useCartPanel } from "@/lib/hooks/cart";
@@ -88,7 +89,13 @@ function CheckoutBody() {
       className="grid gap-8 md:grid-cols-[minmax(0,1fr)_24rem] md:items-start"
       data-testid="store-checkout"
     >
-      <section aria-labelledby="store-checkout-summary">
+      <section
+        aria-labelledby="store-checkout-summary"
+        // A grid item is at least as wide as its widest content: without
+        // this, the suggestions' row (FER-094), which scrolls sideways on
+        // its own, would widen the page past a phone's edge.
+        className="min-w-0"
+      >
         <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-store-foreground pb-3">
           <h2
             className="font-display store-display-section leading-display font-extrabold uppercase"
@@ -151,19 +158,27 @@ function CheckoutBody() {
           nudges={cart.nudges}
         />
         {cart.total ? (
-          <StoreCartDiscounts
-            className="pt-4"
-            copy={copy.promotions}
-            currency={cart.total.currency}
-            discounts={cart.discounts.map((discount) => ({
-              bundlePriceAmount: discount.promotion.bundlePriceAmount,
-              bundleQuantity: discount.promotion.bundleQuantity,
-              bundles: discount.bundles,
-              discountAmount: discount.discountAmount,
-              id: String(discount.promotion.id),
-            }))}
-            locale={locale}
-          />
+          <>
+            {/* What would complete it (FER-094). */}
+            <StorePromotionSuggestions
+              cartIds={cart.lines.map((line) => line.item.productId)}
+              currency={cart.total.currency}
+              nudges={cart.nudges}
+            />
+            <StoreCartDiscounts
+              className="pt-4"
+              copy={copy.promotions}
+              currency={cart.total.currency}
+              discounts={cart.discounts.map((discount) => ({
+                bundlePriceAmount: discount.promotion.bundlePriceAmount,
+                bundleQuantity: discount.promotion.bundleQuantity,
+                bundles: discount.bundles,
+                discountAmount: discount.discountAmount,
+                id: String(discount.promotion.id),
+              }))}
+              locale={locale}
+            />
+          </>
         ) : null}
         {cart.total ? (
           <p

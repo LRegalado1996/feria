@@ -20,6 +20,7 @@ import {
   waitUntilBlockedBy,
 } from "@/server/test/two-writers";
 
+import { storeOrderRank } from "./catalog";
 import { createCategory, updateCategoryPage } from "./category";
 import { createProduct } from "./product";
 import {
@@ -35,6 +36,7 @@ import {
   setArticlePromotions,
   updatePromotion,
 } from "./promotion";
+import { listPromotionSuggestions } from "./promotion-suggestions";
 
 vi.mock("@/env", () => ({
   env: {
@@ -564,6 +566,87 @@ describe("an article's mark (FER-092)", () => {
         [band.id, mark],
       ])
     );
+  });
+});
+
+describe("the cart's suggestions (FER-094)", () => {
+  test("offer a running promotion's buyable articles outside the cart, those of the cart's categories first, and none of a paused one", async () => {
+    const storeId = await theStoreId(db);
+    const tag = uniqueTag();
+    const rings = await addCategory(storeId, `Anillos ${tag}`);
+    const earrings = await addCategory(storeId, `Aros ${tag}`);
+    const inCart = await addArticle(storeId, rings.id, `En el carrito ${tag}`);
+    const ring = await addArticle(storeId, rings.id, `Anillo ${tag}`);
+    const soldOut = await addArticle(storeId, rings.id, `Agotado ${tag}`);
+    const draft = await addArticle(storeId, rings.id, `Borrador ${tag}`);
+    const earring = await addArticle(storeId, earrings.id, `Aro ${tag}`);
+    await db
+      .update(product)
+      .set({ publishedAt: new Date(), status: "published" })
+      .where(inArray(product.id, [inCart.id, ring.id, soldOut.id, earring.id]));
+    await db
+      .update(product)
+      .set({ isAvailable: false })
+      .where(eq(product.id, soldOut.id));
+    const combo = await addPromotion(storeId, `Combo ${tag}`);
+    const paused = await addPromotion(storeId, `Pausada ${tag}`);
+    await db
+      .update(promotion)
+      .set({ isActive: true })
+      .where(eq(promotion.id, combo.id));
+    const fill = async (id: number, productIds: number[]) =>
+      await db.transaction(
+        async (tx) =>
+          await addPromotionProducts(tx, { id, productIds, storeId })
+      );
+    // The earring before the ring in the promotion: the cart's category
+    // still comes first.
+    await fill(combo.id, [
+      earring.id,
+      inCart.id,
+      ring.id,
+      soldOut.id,
+      draft.id,
+    ]);
+    await fill(paused.id, [earring.id]);
+    // A day whose store order deals the earring before the ring: the cart's
+    // category has to be what puts the ring first.
+    const rankOn = async (id: number, day: string) =>
+      (
+        await db
+          .select({ rank: storeOrderRank(day) })
+          .from(product)
+          .where(eq(product.id, id))
+      )[0]?.rank ?? 0;
+    let day: string | undefined;
+    for (let date = 1; date <= 28 && day === undefined; date += 1) {
+      const candidate = `2026-12-${String(date).padStart(2, "0")}`;
+      // One day at a time: the first that deals them that way.
+      // oxlint-disable-next-line no-await-in-loop -- each try depends on the last (1 here)
+      if (
+        (await rankOn(earring.id, candidate)) <
+        (await rankOn(ring.id, candidate))
+      ) {
+        day = candidate;
+      }
+    }
+    expect(day).toBeDefined();
+
+    const suggestions = await listPromotionSuggestions(db, {
+      cartIds: [inCart.id],
+      currencyCode: "UYU",
+      locale: "es",
+      promotionIds: [combo.id, paused.id],
+      storeId,
+      today: day ?? TODAY,
+    });
+
+    expect(
+      suggestions.map(({ articles, promotionId }) => [
+        promotionId,
+        articles.map((article) => article.title),
+      ])
+    ).toEqual([[combo.id, [`Anillo ${tag}`, `Aro ${tag}`]]]);
   });
 });
 

@@ -1,4 +1,7 @@
-import { listCartProductsSchema } from "@/lib/schemas/cart";
+import {
+  listCartProductsSchema,
+  listPromotionSuggestionsSchema,
+} from "@/lib/schemas/cart";
 import {
   getProductSchema,
   listCatalogFiltersSchema,
@@ -20,6 +23,7 @@ import {
   listPublishedProducts,
   listRelatedProducts,
 } from "@/server/services/catalog";
+import { listPromotionSuggestions } from "@/server/services/promotion-suggestions";
 import { getStore } from "@/server/services/store";
 
 /** The storefront's reads (FER-010): published articles only, no session. */
@@ -42,6 +46,29 @@ export const catalogRouter = {
       method: "GET",
       path: "/cart-products",
       summary: "The cart's articles with their current price and stock",
+      tags: ["catalog"],
+    }),
+
+  cartSuggestions: publicProcedure
+    .input(listPromotionSuggestionsSchema)
+    .handler(async ({ context, input }) => {
+      const store = await getStore(context.db);
+
+      return await listPromotionSuggestions(context.db, {
+        cartIds: input.cartIds,
+        currencyCode: store.currencyCode,
+        locale: input.locale,
+        promotionIds: input.promotionIds,
+        storeId: store.id,
+        // The promotions running now, in the store's own day (FER-094).
+        today: businessDay(new Date()),
+      });
+    })
+    .route({
+      method: "GET",
+      path: "/cart-suggestions",
+      summary:
+        "Articles that complete the promotions a cart is one article short of",
       tags: ["catalog"],
     }),
 

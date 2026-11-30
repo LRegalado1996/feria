@@ -119,6 +119,10 @@ export const storefront = {
     // What the cart's promotions take off, and the push for one more
     // article (FER-091): {rule} is the promotion's own words, "3 x $ 600".
     promotions: {
+      // The row under the message (FER-094): articles that complete the
+      // combo, each with its button, named with the article.
+      add: "Agregar",
+      addTitle: "Agregar: {title}",
       discount: "Promo {rule}",
       discountAmount: "−{amount}",
       discountMany: "{count} promos de {rule}",
@@ -126,6 +130,7 @@ export const storefront = {
       nudgeOne: "Agregá un artículo más y aprovechá la promo de {rule}",
       see: "Ver la promo",
       rule: "{quantity} x {price}",
+      suggestions: "Completá la promo {rule} con uno de estos:",
     },
     quantity: "Cantidad de {title}",
     remove: "Quitar {title}",
