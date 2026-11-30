@@ -212,10 +212,13 @@ async function readStoreArticles(db: DatabaseClient, storeId: number) {
             )
           );
 
+  const englishOf = new Map(
+    english.map((title) => [title.productId, title.title])
+  );
+
   return rows.map((row) => ({
     ...row,
-    titleEn:
-      english.find((title) => title.productId === row.productId)?.title ?? null,
+    titleEn: englishOf.get(row.productId) ?? null,
     titleEs: row.titleEs ?? "",
   }));
 }
@@ -248,13 +251,20 @@ async function readPromotionArticles(
           .where(inArray(productImage.productId, [...memberIds]))
           .orderBy(asc(productImage.position), asc(productImage.id));
 
+  // Each article's first photo, in the read's order (position, then id).
+  const firstImage = new Map<number, (typeof images)[number]>();
+
+  for (const image of images) {
+    if (!firstImage.has(image.productId)) {
+      firstImage.set(image.productId, image);
+    }
+  }
+
   return {
     articles: storeArticles
       .filter((article) => memberIds.has(article.productId))
       .map((article) => {
-        const first = images.find(
-          (image) => image.productId === article.productId
-        );
+        const first = firstImage.get(article.productId);
 
         return {
           ...article,
