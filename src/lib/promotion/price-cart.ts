@@ -514,17 +514,15 @@ function nudgesFor(
 }
 
 /**
- * What a cart comes to under the running promotions (FER-091), the one
- * resolver both the cart's preview and the order's commit call, so the
- * server's answer is the cart's (docs/agents/database.md § Multi-step
- * writes): the best price of its lines (`bestApplied`), and the nudges of
- * the promotions one more article would give another combo of
- * (`nudgesFor`).
+ * What a cart's lines are charged under the running promotions (FER-091),
+ * the one resolver both the cart's preview and the order's commit call, so
+ * the server's answer is the cart's (docs/agents/database.md § Multi-step
+ * writes): the best price of its lines (`bestApplied`).
  */
-export function priceCart(
+export function chargeCart(
   lines: readonly PricedLine[],
   rules: readonly BundleRule[]
-): CartPrice {
+): Omit<CartPrice, "nudges"> {
   const subtotalAmount = lines.reduce(
     (sum, line) => sum + line.unitPriceAmount * line.quantity,
     0
@@ -533,8 +531,23 @@ export function priceCart(
 
   return {
     applied,
-    nudges: nudgesFor(lines, rules, applied),
     subtotalAmount,
     totalAmount: subtotalAmount - savedBy(applied),
   };
+}
+
+/**
+ * What the cart shows: what its lines are charged (`chargeCart`), and the
+ * nudges of the promotions one more article would give another combo of
+ * (`nudgesFor`). The order's commit charges alone: a nudge is a search per
+ * candidate it has no use for, inside the transaction that holds the
+ * articles and the promotions.
+ */
+export function priceCart(
+  lines: readonly PricedLine[],
+  rules: readonly BundleRule[]
+): CartPrice {
+  const charge = chargeCart(lines, rules);
+
+  return { ...charge, nudges: nudgesFor(lines, rules, charge.applied) };
 }
