@@ -995,9 +995,10 @@ describe("removePromotionProduct", () => {
         storeId: STORE_ID,
       })
     ).resolves.toEqual({ id: 4, productId: 9 });
+    // The article is the store's in the same statement.
     expect(renderQuery(db.$["delete.where"].mock.calls[0]?.[0])).toEqual({
-      params: [4, 9],
-      sql: '("promotion_product"."promotionId" = $1 and "promotion_product"."productId" = $2)',
+      params: [4, 9, STORE_ID],
+      sql: '("promotion_product"."promotionId" = $1 and "promotion_product"."productId" = $2 and "promotion_product"."productId" in (select "product"."id" from "product" where "product"."storeId" = $3))',
     });
   });
 

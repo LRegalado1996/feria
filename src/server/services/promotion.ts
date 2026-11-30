@@ -777,7 +777,9 @@ export async function removePromotionProduct(
     .where(
       and(
         eq(promotionProduct.promotionId, found.id),
-        eq(promotionProduct.productId, productId)
+        eq(promotionProduct.productId, productId),
+        // The article too is the store's, in the statement that uses it.
+        sql`${promotionProduct.productId} in (select ${product.id} from ${product} where ${product.storeId} = ${storeId})`
       )
     )
     .returning({ productId: promotionProduct.productId });
