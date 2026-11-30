@@ -168,7 +168,7 @@ describe("StoreArticleCard", () => {
     ["en", `On offer: 3 for UYU${NBSP}600`],
     ["es", `En promo: 3 x $${NBSP}600`],
   ] as const)(
-    "in %s, an article in a running promotion carries its rule alone in the tile's top right corner, flush, in its promotion's color, heard as %j (FER-092)",
+    "in %s, an article in a running promotion carries its rule alone flush with the tile's right edge, as far below its top as the new badge, in its promotion's color, heard as %j (FER-092)",
     (locale, heard) => {
       const { card, tile } = setup({ locale, promotion: COMBO });
       const mark = within(card).getByTestId("store-article-card-promotion");
@@ -182,7 +182,7 @@ describe("StoreArticleCard", () => {
       expect(mark.querySelector("svg")).toBeNull();
       expect(mark).toHaveAttribute("data-tone", "mark");
       expect(tile).toContainElement(mark);
-      expect(mark).toHaveClass("absolute", "top-0", "right-0");
+      expect(mark).toHaveClass("absolute", "top-2.5", "right-0");
       // Dark blue takes the white words.
       expect(mark.style.getPropertyValue("--store-mark")).toBe("#1e3a8a");
       expect(mark).toHaveAttribute("data-ink", "light");

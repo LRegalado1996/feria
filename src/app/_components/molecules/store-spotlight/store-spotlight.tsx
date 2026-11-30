@@ -134,7 +134,9 @@ function StoreSpotlight({
           )}
           {article.promotion ? (
             <StoreBadge
-              className="absolute top-0 right-0"
+              // Flush with the photo's right edge, a little below its top:
+              // the larger photo takes the larger room.
+              className="absolute top-3 right-0"
               data-testid="store-spotlight-promotion"
               {...markProps(article.promotion.markColor)}
               tone="mark"

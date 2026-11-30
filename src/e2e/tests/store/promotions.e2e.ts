@@ -306,7 +306,7 @@ test.describe("A promotion's mark on its articles (FER-092)", () => {
     await expect(page.getByTestId("store-article-promotion")).toHaveCount(0);
   });
 
-  test("the color picked in the promotion's editor fills its marks and its pill, with white words on a dark one, each mark flush with its photo's top right corner", async ({
+  test("the color picked in the promotion's editor fills its marks and its pill, with white words on a dark one, each mark flush with its photo's right edge and a little below its top", async ({
     authenticatedPage,
     db,
     page,
@@ -350,8 +350,10 @@ test.describe("A promotion's mark on its articles (FER-092)", () => {
       mark.boundingBox(),
       tile.boundingBox(),
     ]);
-    // Its top and right edges are the photo's: no margin.
-    expect(markBox?.y).toBeCloseTo(tileBox?.y ?? Number.NaN, 0);
+    // Its right edge is the photo's, and 8 to 12 px of the photo above it.
+    const below = (markBox?.y ?? Number.NaN) - (tileBox?.y ?? Number.NaN);
+    expect(below).toBeGreaterThanOrEqual(8);
+    expect(below).toBeLessThanOrEqual(12);
     expect((markBox?.x ?? 0) + (markBox?.width ?? 0)).toBeCloseTo(
       (tileBox?.x ?? Number.NaN) + (tileBox?.width ?? 0),
       0

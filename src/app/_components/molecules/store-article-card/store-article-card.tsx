@@ -159,11 +159,12 @@ function StoreArticleCard({
             {articleCard.badgeNew}
           </StoreBadge>
         ) : null}
-        {/* The promotion's mark: words alone, in its promotion's color, in
-            the photo's top right corner, flush with its edges. */}
+        {/* The promotion's mark: words alone, in its promotion's color,
+            flush with the photo's right edge and as far below its top as
+            "Nuevo", so the two sit level. */}
         {mark && promotion ? (
           <StoreBadge
-            className="absolute top-0 right-0"
+            className="absolute top-2.5 right-0"
             data-testid="store-article-card-promotion"
             {...markProps(promotion.markColor)}
             tone="mark"
