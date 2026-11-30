@@ -1,4 +1,14 @@
-import { and, asc, eq, inArray, isNotNull, notInArray, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  inArray,
+  isNotNull,
+  lte,
+  notInArray,
+  sql,
+} from "drizzle-orm";
+import { QueryBuilder } from "drizzle-orm/pg-core";
 
 import type { Locale } from "@/lib/i18n/config";
 import type { Currency } from "@/lib/utils/format";
@@ -19,7 +29,9 @@ export const PROMOTION_SUGGESTIONS_MAX = 6;
  * category an article of the cart is in first, then the rest, each part in
  * the store's own order of the day (FER-019). A promotion that does not
  * run, or another store's, is left out; one with nothing left to suggest
- * answers no articles.
+ * answers no articles. However many promotions are asked, the same reads:
+ * the promotions, the cart's categories, every promotion's articles at
+ * once, and their cards once.
  */
 export async function listPromotionSuggestions(
   db: DatabaseClient,
@@ -83,38 +95,69 @@ export async function listPromotionSuggestions(
     asc(product.id),
   ];
 
-  return await Promise.all(
-    running.map(async ({ id }) => {
-      const members = await db
-        .select({ id: product.id })
-        .from(promotionProduct)
-        .innerJoin(product, eq(product.id, promotionProduct.productId))
-        .where(
-          and(
-            eq(promotionProduct.promotionId, id),
-            eq(product.storeId, storeId),
-            eq(product.status, "published"),
-            eq(product.isAvailable, true),
-            notInArray(product.id, cartIds)
-          )
-        )
-        .orderBy(...order)
-        .limit(PROMOTION_SUGGESTIONS_MAX);
-      const cards = await loadCards(db, {
+  // Each article's place in its own promotion's row, so the limit holds
+  // per promotion in the database: one over the whole catalog still sends
+  // six. A subquery is SQL wherever it runs, so it is built apart from `db`.
+  const ranked = new QueryBuilder()
+    .select({
+      id: product.id,
+      place:
+        sql<number>`row_number() over (partition by ${promotionProduct.promotionId} order by ${sql.join(order, sql`, `)})`.as(
+          "place"
+        ),
+      promotionId: promotionProduct.promotionId,
+    })
+    .from(promotionProduct)
+    .innerJoin(product, eq(product.id, promotionProduct.productId))
+    .where(
+      and(
+        inArray(
+          promotionProduct.promotionId,
+          running.map((row) => row.id)
+        ),
+        eq(product.storeId, storeId),
+        eq(product.status, "published"),
+        eq(product.isAvailable, true),
+        notInArray(product.id, cartIds)
+      )
+    )
+    .as("ranked");
+  const members = await db
+    .select({ id: ranked.id, promotionId: ranked.promotionId })
+    .from(ranked)
+    .where(lte(ranked.place, PROMOTION_SUGGESTIONS_MAX))
+    .orderBy(asc(ranked.promotionId), asc(ranked.place));
+  const idsOf = new Map<number, number[]>();
+
+  for (const member of members) {
+    idsOf.set(member.promotionId, [
+      ...(idsOf.get(member.promotionId) ?? []),
+      member.id,
+    ]);
+  }
+
+  const cards = new Map(
+    (
+      await loadCards(db, {
         currencyCode,
-        ids: members.map((member) => member.id),
+        // An article in two of the promotions is read once.
+        ids: [...new Set(members.map((member) => member.id))],
         locale,
         storeId,
         today,
-      });
-
-      return {
-        // Read again by the cards: one sold out meanwhile is not offered.
-        articles: cards.filter((card) => card.isAvailable),
-        promotionId: id,
-      };
-    })
+      })
+    ).map((card) => [card.id, card])
   );
+
+  return running.map(({ id }) => ({
+    // Read again by the cards: one sold out meanwhile is not offered.
+    articles: (idsOf.get(id) ?? []).flatMap((productId) => {
+      const card = cards.get(productId);
+
+      return card?.isAvailable ? [card] : [];
+    }),
+    promotionId: id,
+  }));
 }
 
 export type PromotionSuggestions = Awaited<
