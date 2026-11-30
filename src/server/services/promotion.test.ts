@@ -271,6 +271,7 @@ describe("getPromotion", () => {
     id: 4,
     isActive: true,
     kind: "bundle_price",
+    markColor: "#1e3a8a",
     slug: "combo",
     startsOn: null,
     storeId: STORE_ID,
@@ -381,6 +382,7 @@ describe("getPromotion", () => {
       id: 4,
       isActive: true,
       kind: "bundle_price",
+      markColor: "#1e3a8a",
       nameEn: null,
       nameEs: "Armá tu combo",
       slug: "combo",
@@ -611,6 +613,22 @@ describe("updatePromotion", () => {
     expect(
       db.$["select.where"].mock.calls.map(([where]) => renderQuery(where).sql)
     ).toEqual([FIND_SQL]);
+  });
+
+  // Left out, it is not written: "saves the edit under the lock..." pins
+  // the whole write without it.
+  test("writes the label's color it is sent", async () => {
+    const { db } = setup({ reads: { [FIND_SQL]: [makeStored()] } });
+
+    await updatePromotion(db as never, {
+      blobStore: BLOB_STORE,
+      storeId: STORE_ID,
+      values: makeUpdate({ markColor: "#1e3a8a" }),
+    });
+
+    expect(db.$["update.set"].mock.calls[0]?.[0]).toMatchObject({
+      markColor: "#1e3a8a",
+    });
   });
 
   test("writes the English texts under the English name", async () => {
@@ -1447,9 +1465,25 @@ describe("findPromotionMarks", () => {
   const MARKS_SQL =
     '("promotion"."storeId" = $1 and "promotion_product"."productId" in ($2, $3, $4, $5) and "promotion"."kind" = $6 and ("promotion"."isActive" = $7 and ("promotion"."startsOn" is null or "promotion"."startsOn" <= $8) and ("promotion"."endsOn" is null or "promotion"."endsOn" >= $9)))';
   // 3 for $ 600 and 4 for $ 800 leave an article at $ 200; 2 for $ 450, at $ 225.
-  const COMBO = { bundlePriceAmount: 60_000, bundleQuantity: 3, slug: "combo" };
-  const PAIRS = { bundlePriceAmount: 45_000, bundleQuantity: 2, slug: "pares" };
-  const FOUR = { bundlePriceAmount: 80_000, bundleQuantity: 4, slug: "cuatro" };
+  // Each mark keeps its own promotion's color.
+  const COMBO = {
+    bundlePriceAmount: 60_000,
+    bundleQuantity: 3,
+    markColor: "#c8f31d",
+    slug: "combo",
+  };
+  const PAIRS = {
+    bundlePriceAmount: 45_000,
+    bundleQuantity: 2,
+    markColor: "#1e3a8a",
+    slug: "pares",
+  };
+  const FOUR = {
+    bundlePriceAmount: 80_000,
+    bundleQuantity: 4,
+    markColor: "#b42318",
+    slug: "cuatro",
+  };
 
   function setupMarks(rows: unknown[]) {
     const harness = setup({ reads: { [MARKS_SQL]: rows } });

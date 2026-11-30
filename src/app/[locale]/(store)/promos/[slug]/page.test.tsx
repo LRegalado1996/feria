@@ -109,6 +109,7 @@ function makePromotion(overrides: Partial<Promotion> = {}): Promotion {
     cover: null,
     description: { lang: "es", text: "Llevá tres por menos." },
     lang: "es",
+    markColor: "#c8f31d",
     name: "Armá tu combo",
     slug: "combo",
     terms: null,

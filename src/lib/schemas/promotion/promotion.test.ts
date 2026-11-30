@@ -20,6 +20,7 @@ const MESSAGES = {
   datesOutOfOrder: "dates out of order",
   descriptionTooLong: "description too long",
   englishNeedsName: "english needs name",
+  markColorInvalid: "mark color invalid",
   nameRequired: "name required",
   nameTooLong: "name too long",
   priceDecimals: "price decimals",
@@ -65,6 +66,7 @@ function makeFields(overrides: Record<string, unknown> = {}) {
     descriptionEs: "",
     endsOn: "",
     isActive: true,
+    markColor: "#c8f31d",
     nameEn: "",
     nameEs: "Combo",
     slug: "combo",
@@ -154,6 +156,17 @@ describe("updatePromotionSchema", () => {
         makeUpdate({ descriptionEs: " ", id: "4", termsEs: " Bases " })
       )
     ).toEqual(makeUpdate({ termsEs: "Bases" }));
+  });
+
+  test("takes a label color as #rrggbb, lowercased, or leaves it out for a tab older than it", () => {
+    expect(
+      updatePromotionSchema.parse(makeUpdate({ markColor: "#1E3A8A" }))
+        .markColor
+    ).toBe("#1e3a8a");
+    expect(updatePromotionSchema.parse(makeUpdate()).markColor).toBeUndefined();
+    expect(
+      updatePromotionSchema.safeParse(makeUpdate({ markColor: "red" })).success
+    ).toBe(false);
   });
 
   test.each([
@@ -368,6 +381,7 @@ describe("createPromotionFormSchema", () => {
       descriptionEs: null,
       endsOn: null,
       isActive: true,
+      markColor: "#c8f31d",
       nameEn: null,
       nameEs: "Combo",
       slug: "combo-feria",
@@ -401,6 +415,15 @@ describe("createPromotionFormSchema", () => {
     ["a cover text of 200 characters", { coverAltEs: "x".repeat(200) }],
   ])("takes %s, the limit", (_case, overrides) => {
     expect(issuesOf(schema.safeParse(makeFields(overrides)))).toEqual([]);
+  });
+
+  test("lowercases the label's color, and refuses one that is not #rrggbb", () => {
+    expect(schema.parse(makeFields({ markColor: " #1E3A8A " })).markColor).toBe(
+      "#1e3a8a"
+    );
+    expect(
+      issuesOf(schema.safeParse(makeFields({ markColor: "blue" })))
+    ).toEqual([["markColor", "mark color invalid"]]);
   });
 
   test("takes the last day equal to the first, and the English texts with the English name", () => {

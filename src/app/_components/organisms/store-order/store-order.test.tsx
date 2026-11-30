@@ -328,7 +328,11 @@ describe("StoreOrder", () => {
         articles: [
           {
             ...makeArticle(7),
-            promotion: { bundlePriceAmount: 60_000, bundleQuantity: 3 },
+            promotion: {
+              bundlePriceAmount: 60_000,
+              bundleQuantity: 3,
+              markColor: "#c8f31d",
+            },
           },
           makeArticle(8),
         ],

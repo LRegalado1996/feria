@@ -529,6 +529,11 @@ describe("an article's mark (FER-092)", () => {
       .update(promotion)
       .set({ isActive: true })
       .where(inArray(promotion.id, [combo.id, pairs.id]));
+    // The combo's own color; the others keep the lime.
+    await db
+      .update(promotion)
+      .set({ markColor: "#1e3a8a" })
+      .where(eq(promotion.id, combo.id));
     const fill = async (id: number, productIds: number[]) =>
       await db.transaction(
         async (tx) =>
@@ -545,16 +550,17 @@ describe("an article's mark (FER-092)", () => {
       today: TODAY,
     });
 
+    // Each mark in the color of the promotion it names.
+    const mark = {
+      bundlePriceAmount: 60_000,
+      bundleQuantity: 3,
+      markColor: "#1e3a8a",
+      slug: combo.slug,
+    };
     expect(marks).toEqual(
       new Map([
-        [
-          signet.id,
-          { bundlePriceAmount: 60_000, bundleQuantity: 3, slug: combo.slug },
-        ],
-        [
-          band.id,
-          { bundlePriceAmount: 60_000, bundleQuantity: 3, slug: combo.slug },
-        ],
+        [signet.id, mark],
+        [band.id, mark],
       ])
     );
   });

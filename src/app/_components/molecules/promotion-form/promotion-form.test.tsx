@@ -1,4 +1,10 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
 
@@ -55,6 +61,7 @@ function makePromotion(
     endsOn: null,
     id: 4,
     isActive: false,
+    markColor: "#c8f31d",
     nameEn: null,
     nameEs: "Armá tu combo",
     slug: "combo",
@@ -78,6 +85,7 @@ const UNCHANGED = {
   endsOn: null,
   id: 4,
   isActive: false,
+  markColor: "#c8f31d",
   nameEn: null,
   nameEs: "Armá tu combo",
   slug: "combo",
@@ -538,6 +546,33 @@ describe("PromotionForm", () => {
     await waitFor(() => {
       expect(onSave.mock.calls).toEqual([[sent], [sent]]);
     });
+  });
+
+  test("picks the label's color: shows the label in it with the words that read on it, sends it, and goes back to the lime", async () => {
+    const { onSave, save, user } = setup();
+    const color = screen.getByLabelText("Label color");
+    const back = screen.getByRole("button", { name: "Back to lime" });
+    const mark = screen.getByTestId("promotion-form-mark");
+
+    expect(color).toHaveValue("#c8f31d");
+    expect(back).toBeDisabled();
+    fireEvent.change(color, { target: { value: "#1e3a8a" } });
+
+    // The rule's sign and figure never break apart: a no-break space.
+    expect(mark.textContent).toBe("3 for UYU\u00A0600");
+    expect(mark.style.getPropertyValue("--store-mark")).toBe("#1e3a8a");
+    expect(mark).toHaveAttribute("data-ink", "light");
+    await save();
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalledExactlyOnceWith({
+        ...UNCHANGED,
+        markColor: "#1e3a8a",
+      });
+    });
+
+    await user.click(back);
+    expect(color).toHaveValue("#c8f31d");
+    expect(mark).toHaveAttribute("data-ink", "dark");
   });
 
   test("follows a newer read, keeping what this admin is typing", async () => {

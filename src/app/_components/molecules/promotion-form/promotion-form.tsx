@@ -6,6 +6,7 @@ import { type UseFormReturn, useForm, useWatch } from "react-hook-form";
 
 import { Button } from "@/app/_components/atoms/button";
 import { Input } from "@/app/_components/atoms/input";
+import { StoreBadge } from "@/app/_components/atoms/store-badge";
 import {
   Form,
   FormControl,
@@ -21,9 +22,11 @@ import { reportError } from "@/lib/errors/client";
 import { useDictionary, useLocale } from "@/lib/hooks/i18n";
 import { interpolate } from "@/lib/i18n/interpolate";
 import { bundleLabel, typedBundle } from "@/lib/promotion/labels";
+import { markProps } from "@/lib/promotion/mark-color";
 import { PRICE_MINOR_UNITS } from "@/lib/schemas/catalog";
 import {
   createPromotionFormSchema,
+  PROMOTION_MARK_COLOR_DEFAULT,
   type PromotionFormFields,
   type PromotionFormValues,
   type UpdatePromotionValues,
@@ -43,6 +46,7 @@ export interface PromotionFormPromotion {
   endsOn: string | null;
   id: number;
   isActive: boolean;
+  markColor: string;
   nameEn: string | null;
   nameEs: string;
   slug: string;
@@ -88,6 +92,7 @@ function fieldsOf(promotion: PromotionFormPromotion): PromotionFormFields {
     descriptionEs: promotion.descriptionEs ?? "",
     endsOn: promotion.endsOn ?? "",
     isActive: promotion.isActive,
+    markColor: promotion.markColor,
     nameEn: promotion.nameEn ?? "",
     nameEs: promotion.nameEs,
     slug: promotion.slug,
@@ -238,6 +243,7 @@ function PromotionForm({
         endsOn: values.endsOn,
         id: stored.id,
         isActive: values.isActive,
+        markColor: values.markColor,
         nameEn: values.nameEn,
         nameEs: values.nameEs,
         slug: values.slug,
@@ -351,6 +357,46 @@ function PromotionForm({
               </p>
             )}
           </div>
+          <FormField
+            control={form.control}
+            name="markColor"
+            render={({ field }) => (
+              <FormItem className="min-w-0">
+                <FormLabel>{copy.fields.markColor}</FormLabel>
+                <div className="flex flex-wrap items-center gap-3">
+                  <FormControl>
+                    <input
+                      {...field}
+                      className="h-10 w-16 cursor-pointer rounded-md border border-input bg-background p-1 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                      type="color"
+                    />
+                  </FormControl>
+                  {/* The mark as the store draws it, in the color picked. */}
+                  <StoreBadge
+                    aria-hidden="true"
+                    data-testid="promotion-form-mark"
+                    {...markProps(field.value)}
+                    tone="mark"
+                  >
+                    {rule === "" ? field.value : rule}
+                  </StoreBadge>
+                  <Button
+                    disabled={field.value === PROMOTION_MARK_COLOR_DEFAULT}
+                    onClick={() => {
+                      field.onChange(PROMOTION_MARK_COLOR_DEFAULT);
+                    }}
+                    size="sm"
+                    type="button"
+                    variant="ghost"
+                  >
+                    {copy.fields.markColorReset}
+                  </Button>
+                </div>
+                <FormDescription>{copy.fields.markColorHint}</FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
           <FormField
             control={form.control}
             name="slug"

@@ -16,7 +16,11 @@ const NBSP = " ";
 
 const PHOTO = { alt: "A pearl necklace on a stand", src: "/pearl.jpg" };
 /** The 3 x $ 600's rule. */
-const COMBO = { bundlePriceAmount: 60_000, bundleQuantity: 3 };
+const COMBO = {
+  bundlePriceAmount: 60_000,
+  bundleQuantity: 3,
+  markColor: "#1e3a8a",
+};
 
 /** The card, its words those of the page's language unless given. */
 function setup(props: Partial<StoreArticleCardProps> = {}) {
@@ -156,11 +160,7 @@ describe("StoreArticleCard", () => {
 
       expect(badge).toHaveTextContent(text);
       expect(tile).toContainElement(badge as HTMLElement);
-      expect(badge?.parentElement).toHaveClass(
-        "absolute",
-        "top-2.5",
-        "left-2.5"
-      );
+      expect(badge).toHaveClass("absolute", "top-2.5", "left-2.5");
     }
   );
 
@@ -168,19 +168,24 @@ describe("StoreArticleCard", () => {
     ["en", `On offer: 3 for UYU${NBSP}600`],
     ["es", `En promo: 3 x $${NBSP}600`],
   ] as const)(
-    "in %s, an article in a running promotion carries its rule on the tile's corner, in the accent, heard as %j (FER-092)",
+    "in %s, an article in a running promotion carries its rule alone in the tile's top right corner, flush, in its promotion's color, heard as %j (FER-092)",
     (locale, heard) => {
       const { card, tile } = setup({ locale, promotion: COMBO });
       const mark = within(card).getByTestId("store-article-card-promotion");
 
       expect(mark.textContent).toBe(heard);
-      // The words before the rule are for a screen reader only.
+      // The words before the rule are for a screen reader only, and no
+      // icon sits beside it.
       expect(mark.querySelector(".sr-only")?.textContent).toBe(
         `${heard.split(":")[0] ?? ""}: `
       );
-      expect(mark).toHaveAttribute("data-tone", "accent");
+      expect(mark.querySelector("svg")).toBeNull();
+      expect(mark).toHaveAttribute("data-tone", "mark");
       expect(tile).toContainElement(mark);
-      expect(mark.parentElement).toHaveClass("absolute", "top-2.5", "left-2.5");
+      expect(mark).toHaveClass("absolute", "top-0", "right-0");
+      // Dark blue takes the white words.
+      expect(mark.style.getPropertyValue("--store-mark")).toBe("#1e3a8a");
+      expect(mark).toHaveAttribute("data-ink", "light");
     }
   );
 
@@ -191,7 +196,7 @@ describe("StoreArticleCard", () => {
       [...card.querySelectorAll<HTMLElement>('[data-slot="store-badge"]')].map(
         (badge) => badge.dataset.tone
       )
-    ).toEqual(["plain", "accent"]);
+    ).toEqual(["plain", "mark"]);
   });
 
   test("a sold-out article carries no promotion's mark: it cannot complete a combo", () => {

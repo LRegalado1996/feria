@@ -31,7 +31,12 @@ const NBSP = "\u00A0";
 
 const WHATSAPP = "https://wa.me/59899123456?text=Hola";
 /** The 3 x $ 600 at its page's address. */
-const COMBO = { bundlePriceAmount: 60_000, bundleQuantity: 3, slug: "combo" };
+const COMBO = {
+  bundlePriceAmount: 60_000,
+  bundleQuantity: 3,
+  markColor: "#1e3a8a",
+  slug: "combo",
+};
 
 function makeArticle(
   overrides: Partial<StoreArticleData> = {}
@@ -369,7 +374,13 @@ describe("StoreArticle", () => {
       const link = screen.getByTestId("store-article-promotion");
       expect(link).toHaveAccessibleName(name);
       expect(link).toHaveAttribute("href", href);
-      expect(link).toHaveClass("bg-store-accent", "text-store-foreground");
+      // In its promotion's color: dark blue takes the white words.
+      expect(link.style.getPropertyValue("--store-mark")).toBe("#1e3a8a");
+      expect(link).toHaveAttribute("data-ink", "light");
+      expect(link).toHaveClass(
+        "text-store-foreground",
+        "data-[ink=light]:text-store-background"
+      );
       expect(link.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
     }
   );

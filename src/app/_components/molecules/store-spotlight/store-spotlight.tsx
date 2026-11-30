@@ -1,4 +1,4 @@
-import { Gift, ImageOff } from "lucide-react";
+import { ImageOff } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -9,6 +9,7 @@ import { StoreSpotlightButton } from "@/app/_components/molecules/store-spotligh
 import type { Dictionary } from "@/content";
 import type { Locale } from "@/lib/i18n/config";
 import { bundleLabel } from "@/lib/promotion/labels";
+import { markProps } from "@/lib/promotion/mark-color";
 import { cn } from "@/lib/utils";
 import type { Currency } from "@/lib/utils/format";
 
@@ -133,11 +134,11 @@ function StoreSpotlight({
           )}
           {article.promotion ? (
             <StoreBadge
-              className="absolute top-3 left-3"
+              className="absolute top-0 right-0"
               data-testid="store-spotlight-promotion"
-              tone="accent"
+              {...markProps(article.promotion.markColor)}
+              tone="mark"
             >
-              <Gift aria-hidden="true" />
               <span className="sr-only">{copy.articleCard.promotion} </span>
               {bundleLabel(article.promotion, {
                 currency: article.currencyCode,

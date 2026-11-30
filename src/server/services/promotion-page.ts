@@ -79,6 +79,7 @@ export async function getPromotionPage(
       coverWidth: promotion.coverWidth,
       id: promotion.id,
       kind: promotion.kind,
+      markColor: promotion.markColor,
       slug: promotion.slug,
     })
     .from(promotion)
@@ -149,6 +150,7 @@ export async function getPromotionPage(
     ),
     description: textIn(texts, "description", locale),
     lang: text?.locale ?? locale,
+    markColor: found.markColor,
     name,
     slug: found.slug,
     terms: textIn(texts, "terms", locale),
