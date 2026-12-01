@@ -39,8 +39,26 @@ const PHOTO = `https://${HOST}/production/product/a.webp`;
 const ORIGIN = "https://market.example.com";
 const TILE = "#f3f3f2";
 
-/** The deployment with its Blob store, or without one. */
-function setup({ withStore = true }: { withStore?: boolean } = {}) {
+/**
+ * The deployment with its Blob store, or without one, and a photo that
+ * answers, one that cannot be fetched (`fetched: false`) or bytes that are
+ * no photo (`shrinks: false`, failing with `failure`).
+ */
+function setup({
+  fetched = true,
+  shrinks = true,
+  withStore = true,
+}: { fetched?: boolean; shrinks?: boolean; withStore?: boolean } = {}) {
+  const failure = new Error("Input buffer contains unsupported image format");
+
+  if (!fetched) {
+    sharePhotoSource.mockResolvedValueOnce(null);
+  }
+
+  if (!shrinks) {
+    cardPhoto.mockRejectedValueOnce(failure);
+  }
+
   readBlobStore.mockReturnValueOnce(
     withStore
       ? {
@@ -50,6 +68,8 @@ function setup({ withStore = true }: { withStore?: boolean } = {}) {
         }
       : null
   );
+
+  return { failure };
 }
 
 describe("readSharePhoto", () => {
@@ -107,23 +127,23 @@ describe("readCardPhoto (FER-099)", () => {
     });
   });
 
-  test("a photo that cannot be fetched is none, and nothing is made small", async () => {
-    setup();
-    sharePhotoSource.mockResolvedValueOnce(null);
+  test("a photo that cannot be fetched is none, nothing is made small, and it is asked again in a minute, not an hour", async () => {
+    setup({ fetched: false });
 
     await expect(readCardPhoto(PHOTO, ORIGIN, TILE)).resolves.toBeNull();
     expect(cardPhoto).not.toHaveBeenCalled();
     expect(captureExceptionWithScope).not.toHaveBeenCalled();
+    expect(cacheLife).toHaveBeenCalledExactlyOnceWith("minutes");
   });
 
   test("a photo that cannot be made small is none too, reported, for the card to leave it out", async () => {
-    setup();
-    const failure = new Error("Input buffer contains unsupported image format");
-    cardPhoto.mockRejectedValueOnce(failure);
+    const { failure } = setup({ shrinks: false });
 
     await expect(readCardPhoto(PHOTO, ORIGIN, TILE)).resolves.toBeNull();
     expect(captureExceptionWithScope).toHaveBeenCalledExactlyOnceWith(failure, {
       action: "ShareCard.shrink_photo",
     });
+    // Bytes that are no photo stay so: asked again in an hour.
+    expect(cacheLife).toHaveBeenCalledExactlyOnceWith("hours");
   });
 });

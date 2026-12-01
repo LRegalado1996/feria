@@ -367,14 +367,20 @@ describe("PromotionPage", () => {
   });
 });
 
+/** The page's metadata for `promotion` in `locale`, the store's row there. */
+async function setupMetadata({
+  locale = "es",
+  promotion = makePromotion(),
+}: { locale?: Locale; promotion?: Promotion } = {}) {
+  readStore.mockResolvedValue(makeStore());
+  readPromotionPage.mockResolvedValue(promotion);
+
+  return await generateMetadata({ params: makeParams(locale) });
+}
+
 describe("the promotion page's metadata", () => {
   test("is titled with its name and the store's, described by its lead, with its address in both languages", async () => {
-    readStore.mockResolvedValue(makeStore());
-    readPromotionPage.mockResolvedValue(makePromotion());
-
-    await expect(
-      generateMetadata({ params: makeParams("es") })
-    ).resolves.toEqual({
+    await expect(setupMetadata()).resolves.toEqual({
       alternates: {
         canonical: "/promos/combo",
         languages: {
@@ -400,17 +406,15 @@ describe("the promotion page's metadata", () => {
 
   test("a long lead is told to search engines on one line, cut at a word to a result's length", async () => {
     const sentence = "Combiná aros, collares y pulseras de la feria.";
-    readStore.mockResolvedValue(makeStore());
-    readPromotionPage.mockResolvedValue(
-      makePromotion({
+
+    const metadata = await setupMetadata({
+      promotion: makePromotion({
         description: {
           lang: "es",
           text: `${sentence}\n\n${sentence.repeat(5)}`,
         },
-      })
-    );
-
-    const metadata = await generateMetadata({ params: makeParams("es") });
+      }),
+    });
 
     expect(metadata.description?.length).toBeLessThanOrEqual(160);
     expect(metadata.description?.startsWith(`${sentence} Combiná`)).toBe(true);
@@ -430,22 +434,17 @@ describe("the promotion page's metadata", () => {
   ] as const)(
     "in %s, without a lead of its own, is described by its rule",
     async (locale, description) => {
-      readStore.mockResolvedValue(makeStore());
-      readPromotionPage.mockResolvedValue(makePromotion({ description: null }));
-
       await expect(
-        generateMetadata({ params: makeParams(locale) })
+        setupMetadata({
+          locale,
+          promotion: makePromotion({ description: null }),
+        })
       ).resolves.toMatchObject({ description });
     }
   );
 
   test("in English, a lead only in Spanish shows on the page, but search engines are told the rule in English", async () => {
-    readStore.mockResolvedValue(makeStore());
-    readPromotionPage.mockResolvedValue(makePromotion());
-
-    await expect(
-      generateMetadata({ params: makeParams("en") })
-    ).resolves.toMatchObject({
+    await expect(setupMetadata({ locale: "en" })).resolves.toMatchObject({
       // Prices keep their no-break space.
       description:
         "3 for UYU\u00A0600 at Sample Store: take 3 articles of the promotion for UYU\u00A0600.",
@@ -453,19 +452,17 @@ describe("the promotion page's metadata", () => {
   });
 
   test("its cover is its share card", async () => {
-    readStore.mockResolvedValue(makeStore());
-    readPromotionPage.mockResolvedValue(
-      makePromotion({
-        cover: {
-          alt: "Tres anillos",
-          computer: { height: 900, url: "/seed/ring-1.jpg", width: 1600 },
-          phone: null,
-        },
-      })
-    );
-
     await expect(
-      generateMetadata({ params: makeParams("en") })
+      setupMetadata({
+        locale: "en",
+        promotion: makePromotion({
+          cover: {
+            alt: "Tres anillos",
+            computer: { height: 900, url: "/seed/ring-1.jpg", width: 1600 },
+            phone: null,
+          },
+        }),
+      })
     ).resolves.toMatchObject({
       openGraph: {
         images: [

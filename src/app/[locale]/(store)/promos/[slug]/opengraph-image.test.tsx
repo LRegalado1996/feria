@@ -14,54 +14,62 @@ type PromotionCard = NonNullable<
   Awaited<ReturnType<typeof PromotionCache.readPromotionCard>>
 >;
 
-const { cardJpeg, ImageResponse, readCardPhoto, readPromotionCard, readStore } =
-  vi.hoisted(() => ({
-    // The encoder has its own tests: here it answers bytes of its own.
-    cardJpeg: vi.fn(
-      async (_png: ArrayBuffer, _background: string): Promise<Buffer> =>
-        await Promise.resolve(Buffer.from([0xff, 0xd8, 0xff, 0xe0, 7]))
-    ),
-    // Records what it was asked to draw; the drawing itself is next/og's.
-    // Its PNG is four bytes, and it caches as the real one says it does.
-    ImageResponse: vi.fn(
-      class FakeImageResponse {
-        element: ReactElement;
-        headers = new Headers({
-          "cache-control": "public, immutable, no-transform, max-age=31536000",
-        });
-        options: unknown;
+const {
+  cacheLife,
+  cardJpeg,
+  ImageResponse,
+  readCardPhoto,
+  readPromotionCard,
+  readStore,
+} = vi.hoisted(() => ({
+  // How long the drawing keeps: an hour whole, a minute short of a photo.
+  cacheLife: vi.fn<(profile: string) => void>(),
+  // The encoder has its own tests: here it answers bytes of its own.
+  cardJpeg: vi.fn(
+    async (_png: ArrayBuffer, _background: string): Promise<Buffer> =>
+      await Promise.resolve(Buffer.from([0xff, 0xd8, 0xff, 0xe0, 7]))
+  ),
+  // Records what it was asked to draw; the drawing itself is next/og's.
+  // Its PNG is four bytes, and it caches as the real one says it does.
+  ImageResponse: vi.fn(
+    class FakeImageResponse {
+      element: ReactElement;
+      headers = new Headers({
+        "cache-control": "public, immutable, no-transform, max-age=31536000",
+      });
+      options: unknown;
 
-        constructor(element: ReactElement, options: unknown) {
-          this.element = element;
-          this.options = options;
-        }
-
-        async arrayBuffer(): Promise<ArrayBuffer> {
-          return await Promise.resolve(
-            new Uint8Array([0x89, 0x50, 0x4e, 0x47]).buffer
-          );
-        }
+      constructor(element: ReactElement, options: unknown) {
+        this.element = element;
+        this.options = options;
       }
-    ),
-    // Fetching and shrinking a photo have their own tests
-    // (`server/cache/share-photo.test.ts`): here a photo comes back as a
-    // data address named after it, and `/sin-foto.jpg` cannot be had.
-    readCardPhoto: vi.fn(
-      async (url: string, _origin: string, _background: string) =>
-        await Promise.resolve(
-          url === "/sin-foto.jpg" ? null : `data:image/jpeg;base64,${url}`
-        )
-    ),
-    readPromotionCard:
-      vi.fn<
-        (
-          store: PublicStore,
-          slug: string,
-          locale: Locale
-        ) => Promise<PromotionCard | null>
-      >(),
-    readStore: vi.fn<() => Promise<PublicStore | null>>(),
-  }));
+
+      async arrayBuffer(): Promise<ArrayBuffer> {
+        return await Promise.resolve(
+          new Uint8Array([0x89, 0x50, 0x4e, 0x47]).buffer
+        );
+      }
+    }
+  ),
+  // Fetching and shrinking a photo have their own tests
+  // (`server/cache/share-photo.test.ts`): here a photo comes back as a
+  // data address named after it, and `/sin-foto.jpg` cannot be had.
+  readCardPhoto: vi.fn(
+    async (url: string, _origin: string, _background: string) =>
+      await Promise.resolve(
+        url === "/sin-foto.jpg" ? null : `data:image/jpeg;base64,${url}`
+      )
+  ),
+  readPromotionCard:
+    vi.fn<
+      (
+        store: PublicStore,
+        slug: string,
+        locale: Locale
+      ) => Promise<PromotionCard | null>
+    >(),
+  readStore: vi.fn<() => Promise<PublicStore | null>>(),
+}));
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/server/cache/store", () => ({ readStore }));
@@ -73,7 +81,7 @@ vi.mock("@/server/cache/promotion", async (importOriginal) => ({
 vi.mock("@/server/cache/share-photo", () => ({ readCardPhoto }));
 vi.mock("next/og", () => ({ ImageResponse }));
 // The drawing's cache runs as a plain function outside a Next render.
-vi.mock("next/cache", () => ({ cacheLife: vi.fn() }));
+vi.mock("next/cache", () => ({ cacheLife }));
 vi.mock("@/lib/seo/card-jpeg", () => ({ cardJpeg }));
 
 // Distinct colors, so each part of the card shows which one it took.
@@ -213,9 +221,11 @@ describe("PromotionOpenGraphImage", () => {
       ["/uploads/a.jpg", "http://localhost:3000", "#ee0005"],
       ["/uploads/b.jpg", "http://localhost:3000", "#ee0005"],
     ]);
+    // Whole, the card is kept an hour.
+    expect(cacheLife).toHaveBeenCalledExactlyOnceWith("hours");
   });
 
-  test("leaves out a photo that cannot be had, drawing the rest", async () => {
+  test("leaves out a photo that cannot be had, drawing the rest, and draws the card again in a minute rather than an hour", async () => {
     const { draw } = setup({
       card: makeCard({ photos: ["/sin-foto.jpg", "/uploads/b.jpg"] }),
     });
@@ -223,6 +233,7 @@ describe("PromotionOpenGraphImage", () => {
     const { photos } = await draw();
 
     expect(photos).toEqual(["data:image/jpeg;base64,/uploads/b.jpg"]);
+    expect(cacheLife).toHaveBeenCalledExactlyOnceWith("minutes");
   });
 
   test("with no photo to draw, draws the words alone", async () => {
@@ -233,6 +244,8 @@ describe("PromotionOpenGraphImage", () => {
     expect(photos).toEqual([]);
     expect(rule.style.fontSize).toBe("132px");
     expect(readCardPhoto).not.toHaveBeenCalled();
+    // Nothing was missed: kept the hour.
+    expect(cacheLife).toHaveBeenCalledExactlyOnceWith("hours");
   });
 
   test("answers the card as a JPEG light enough for WhatsApp, flattened on the card's moss, cached as the renderer says", async () => {

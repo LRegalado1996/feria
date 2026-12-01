@@ -49,10 +49,11 @@ async function readCachedSharePhoto(
 /**
  * A photo for a card that draws several (FER-099: a promotion's), fetched
  * as `readSharePhoto` fetches one and made small (`cardPhoto`) on
- * `background`, the tile it is drawn on, cached across requests the same
- * way: only the small photo is kept. A photo that cannot be fetched is
- * `null`, as there; one that cannot be made small is `null` too, reported,
- * and the card leaves it out.
+ * `background`, the tile it is drawn on, cached across requests for an
+ * hour: only the small photo is kept. A photo that cannot be fetched is
+ * `null`, as there, but kept a minute: a card fetches several at once, and
+ * a slow fetch is likely to answer the next time. One that cannot be made
+ * small is `null` for the hour, reported, and the card leaves it out.
  */
 export async function readCardPhoto(
   url: string,
@@ -69,13 +70,15 @@ async function readCachedCardPhoto(
   background: string
 ): Promise<string | null> {
   "use cache";
-  cacheLife("hours");
-
   const source = await sharePhotoSource(url, { blobStore, origin });
 
   if (source === null) {
+    cacheLife("minutes");
+
     return null;
   }
+
+  cacheLife("hours");
 
   try {
     return await cardPhoto(source, background);

@@ -19,14 +19,25 @@ vi.mock("@/lib/sentry", () => ({ captureExceptionWithScope }));
 const PNG = [0x89, 0x50, 0x4e, 0x47];
 const CACHED = "public, immutable, no-transform, max-age=31536000";
 
-/** What the renderer answers: a four-byte PNG, cached as it says, or not. */
+/**
+ * What the renderer answers: a four-byte PNG, cached as it says, or not;
+ * and an encoder that works, or one that fails with `failure`.
+ */
 function setup({
   cacheControl = CACHED,
-}: { cacheControl?: string | null } = {}) {
+  encodes = true,
+}: { cacheControl?: string | null; encodes?: boolean } = {}) {
+  const failure = new Error("The encoder is not there");
+
+  if (!encodes) {
+    cardJpeg.mockRejectedValueOnce(failure);
+  }
+
   return {
     drawn: new Response(new Uint8Array(PNG), {
       headers: cacheControl === null ? {} : { "cache-control": cacheControl },
     }),
+    failure,
   };
 }
 
@@ -48,9 +59,7 @@ describe("encodeShareCard", () => {
   });
 
   test("an encoder that fails keeps the PNG, so a link still has its card, and is reported", async () => {
-    const failure = new Error("The encoder is not there");
-    cardJpeg.mockRejectedValueOnce(failure);
-    const { drawn } = setup();
+    const { drawn, failure } = setup({ encodes: false });
 
     const card = await encodeShareCard(drawn, "#262a1d");
 

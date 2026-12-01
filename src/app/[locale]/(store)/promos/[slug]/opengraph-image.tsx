@@ -91,22 +91,28 @@ type CardWords = Omit<PromotionCardWords, "photos"> & {
  * (FER-049): drawing it, fetching its photos and encoding it are work no
  * request should wait for twice, and work a static route may only do
  * inside a cached function. Its photos come through their own cached read,
- * already small (`readCardPhoto`), and one that cannot be had is left out.
+ * already small (`readCardPhoto`), and one that cannot be had is left out:
+ * the card is kept an hour whole, a minute without one of its photos, so a
+ * slow fetch costs one card a minute, not an hour of chats.
  */
 async function drawCard({ origin, photos, ...card }: CardWords) {
   "use cache";
-  cacheLife("hours");
-
-  const drawable = await Promise.all(
-    photos.map(
-      async (url) => await readCardPhoto(url, origin, STORE_THEME.surface)
+  const drawable = (
+    await Promise.all(
+      photos.map(
+        async (url) => await readCardPhoto(url, origin, STORE_THEME.surface)
+      )
     )
-  );
+  ).filter((photo) => photo !== null);
+
+  if (drawable.length < photos.length) {
+    cacheLife("minutes");
+  } else {
+    cacheLife("hours");
+  }
+
   const drawn = new ImageResponse(
-    promotionCardElement({
-      ...card,
-      photos: drawable.filter((photo) => photo !== null),
-    }),
+    promotionCardElement({ ...card, photos: drawable }),
     SHARE_CARD_SIZE
   );
 

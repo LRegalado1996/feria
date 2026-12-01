@@ -28,6 +28,8 @@ const PHOTO_GAP = 6;
 const PADDING_X = 56;
 const LOGO_WIDTH = 168;
 const PILL_PADDING_X = 36;
+/** The white ring around a pill whose fill is too close to the moss. */
+const RING_WIDTH = 3;
 /** The rule's size when it has all the room it wants. */
 const RULE_SIZE_MAX = 132;
 /** A name longer than this is set smaller, to fit its three lines. */
@@ -37,15 +39,17 @@ const NAME_LINES = 3;
 /**
  * About how wide the card's font (the renderer's Geist Regular) draws a
  * character, in ems, each class at its widest: spaces and stops, thin
- * letters, wide letters, then everything else, digits and `$` among them.
- * Measured on the font's own advance widths.
+ * letters, the widest letters and signs, then everything else, digits and
+ * `$` among them. Measured on the font's own advance widths: the stops'
+ * widest is `:` (0.297), the thin letters' `f` (0.395), the wide ones' `W`
+ * (0.945) and everything else's `N` and `Ñ` (0.743).
  */
 const EM_CLASSES: readonly [RegExp, number][] = [
-  [/[\s.,:]/u, 0.25],
-  [/[1IJfijlrt]/u, 0.4],
-  [/[MWmw]/u, 0.95],
+  [/[\s.,:]/u, 0.3],
+  [/[1Ifijlrt]/u, 0.4],
+  [/[%@MWmw]/u, 0.95],
 ];
-const EM_DEFAULT = 0.7;
+const EM_DEFAULT = 0.75;
 
 /**
  * A text's characters as the font draws them: a letter and the accent
@@ -164,10 +168,14 @@ function photoGrid(photos: readonly string[]): ReactElement | null {
 export function promotionCardElement(card: PromotionCardWords): ReactElement {
   const { markColor, markTextColor } = drawnMarkColors(card);
   const photos = photoGrid(card.photos);
+  const ringed = needsRing(markColor);
+  // The rule's room: its column, less the column's margins and the pill's
+  // own padding and ring.
   const room =
     (photos ? CARD_WIDTH - PHOTOS_WIDTH : CARD_WIDTH) -
     2 * PADDING_X -
-    2 * PILL_PADDING_X;
+    2 * PILL_PADDING_X -
+    (ringed ? 2 * RING_WIDTH : 0);
   const ruleSize = ruleFontSize(card.rule, room);
   const nameSize = card.name.length > NAME_LONG ? 36 : 42;
 
@@ -202,8 +210,10 @@ export function promotionCardElement(card: PromotionCardWords): ReactElement {
             style={{
               alignSelf: "flex-start",
               background: markColor,
-              ...(needsRing(markColor)
-                ? { border: `3px solid ${STORE_THEME.background}` }
+              ...(ringed
+                ? {
+                    border: `${String(RING_WIDTH)}px solid ${STORE_THEME.background}`,
+                  }
                 : {}),
               borderRadius: 999,
               color: markTextColor,
