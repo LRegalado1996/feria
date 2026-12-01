@@ -12,6 +12,7 @@ import {
   createCollectionFormSchema,
 } from "@/lib/schemas/collection";
 import { DICTIONARIES, renderWithI18n } from "@/test/i18n";
+import { required } from "@/test/required";
 
 import {
   CollectionArticles,
@@ -156,8 +157,8 @@ describe("CollectionArticles", () => {
       "2",
       "3",
     ]);
-    expect(within(drawn[0] as HTMLElement).getByText("Draft")).toBeVisible();
-    expect(within(drawn[2] as HTMLElement).getByText("Sold out")).toBeVisible();
+    expect(within(required(drawn[0])).getByText("Draft")).toBeVisible();
+    expect(within(required(drawn[2])).getByText("Sold out")).toBeVisible();
     // Only the ring has a photo; the others show a placeholder.
     expect(
       drawn.map((row) => row.querySelector("img")?.getAttribute("src") ?? null)
