@@ -57,7 +57,16 @@ vi.mock("@/server/services/attribute", () => ({
   createAttributeValue,
 }));
 
-/** The store's advisory locks and its pages' addresses, as the seed asks. */
+// The address space's own reads are `src/server/services/address-space.test.ts`'s
+// and, with real pages and lists, `seed.integration.test.ts`'s: here the
+// seed only has to read it under its locks and stay clear of what it holds.
+const { takenAddresses } = vi.hoisted(() => ({
+  takenAddresses: vi.fn<(...args: unknown[]) => Promise<Set<string>>>(),
+}));
+
+vi.mock("@/server/services/address-space", () => ({ takenAddresses }));
+
+/** The store's advisory locks, as the seed takes them. */
 const LOCKS = [
   {
     params: ["pages:7"],
@@ -69,16 +78,26 @@ const LOCKS = [
   },
 ];
 
-function pageSlugsRead(db: ReturnType<typeof createMockDatabase>) {
-  return db.query.page.findMany.mock.calls.map(([config]) => ({
-    columns: (config as { columns: unknown }).columns,
-    where: renderQuery((config as { where: unknown }).where),
-  }));
+/**
+ * The seed asked the address space once, of the store, and only after both
+ * locks were taken.
+ */
+function expectAddressesReadUnderTheLocks(
+  db: ReturnType<typeof createMockDatabase>
+) {
+  expect(takenAddresses).toHaveBeenCalledExactlyOnceWith(db, {
+    owner: null,
+    storeId: 7,
+  });
+  expect(db.$.execute.mock.invocationCallOrder[1] ?? 0).toBeLessThan(
+    takenAddresses.mock.invocationCallOrder[0] ?? 0
+  );
 }
 
-function setup({ hasCategories = false, pageSlugs = [] as string[] } = {}) {
+/** `taken`: the store's addresses another page, list or word holds. */
+function setup({ hasCategories = false, taken = [] as string[] } = {}) {
   const db = createMockDatabase();
-  db.query.page.findMany.mockResolvedValue(pageSlugs.map((slug) => ({ slug })));
+  takenAddresses.mockResolvedValue(new Set(taken));
   // Article ids count up from 101 in each test.
   let articleId = 100;
   createProduct.mockImplementation(async () => {
@@ -118,29 +137,21 @@ describe("seedCatalog", () => {
     expect(createAttribute).not.toHaveBeenCalled();
   });
 
-  test("leaves out the whole catalog when a page holds one of its addresses, reading them under the pages' then the categories' lock", async () => {
-    const { db, run } = setup({ pageSlugs: ["home", "aros"] });
+  test("leaves out the whole catalog when a page or a list holds one of its addresses, reading them under the pages' then the categories' lock", async () => {
+    const { db, run } = setup({ taken: ["home", "aros"] });
 
     await expect(run()).resolves.toBe(0);
     expect(
       db.$.execute.mock.calls.map(([statement]) => renderQuery(statement))
     ).toEqual(LOCKS);
-    expect(pageSlugsRead(db)).toEqual([
-      {
-        columns: { slug: true },
-        where: { params: [7], sql: '"page"."storeId" = $1' },
-      },
-    ]);
-    expect(db.$.execute.mock.invocationCallOrder[1] ?? 0).toBeLessThan(
-      db.query.page.findMany.mock.invocationCallOrder[0] ?? 0
-    );
+    expectAddressesReadUnderTheLocks(db);
     expect(db.$.insert).not.toHaveBeenCalled();
     expect(createProduct).not.toHaveBeenCalled();
     expect(createAttribute).not.toHaveBeenCalled();
   });
 
-  test("a page at an address of its own leaves the catalog to be seeded", async () => {
-    const { db, run } = setup({ pageSlugs: ["home", "regalos"] });
+  test("a page or a list at an address of its own leaves the catalog to be seeded", async () => {
+    const { db, run } = setup({ taken: ["home", "regalos"] });
 
     await expect(run()).resolves.toBe(SEED_ARTICLES.length);
     expect(db.$.insert).toHaveBeenCalledWith(category);
@@ -413,18 +424,17 @@ describe("seedCatalogPages", () => {
   function setupPages({
     after,
     before,
-    pageSlugs = [],
     storeCovered = false,
+    taken = [],
   }: {
     after?: ReturnType<typeof makeRow>[];
     before: ReturnType<typeof makeRow>[];
-    pageSlugs?: string[];
     storeCovered?: boolean;
+    /** The addresses another page, list or word of the site holds. */
+    taken?: string[];
   }) {
     const db = createMockDatabase();
-    db.query.page.findMany.mockResolvedValue(
-      pageSlugs.map((slug) => ({ slug }))
-    );
+    takenAddresses.mockResolvedValue(new Set(taken));
     let reads = 0;
     db.$["select.where"].mockImplementation(async () => {
       reads += 1;
@@ -455,7 +465,7 @@ describe("seedCatalogPages", () => {
     makeRow(5, "pulseras"),
   ];
 
-  test("takes the store's pages' then its categories' lock before it reads a page or a category", async () => {
+  test("takes the store's pages' then its categories' lock before it reads an address or a category", async () => {
     const { db, run } = setupPages({ before: FLAT });
 
     await run();
@@ -463,22 +473,14 @@ describe("seedCatalogPages", () => {
     expect(
       db.$.execute.mock.calls.map(([statement]) => renderQuery(statement))
     ).toEqual(LOCKS);
-    expect(pageSlugsRead(db)).toEqual([
-      {
-        columns: { slug: true },
-        where: { params: [7], sql: '"page"."storeId" = $1' },
-      },
-    ]);
+    expectAddressesReadUnderTheLocks(db);
     expect(db.$.execute.mock.invocationCallOrder[1] ?? 0).toBeLessThan(
-      Math.min(
-        db.$["select.where"].mock.invocationCallOrder[0] ?? 0,
-        db.query.page.findMany.mock.invocationCallOrder[0] ?? 0
-      )
+      db.$["select.where"].mock.invocationCallOrder[0] ?? 0
     );
   });
 
-  test("adds no group at an address a page holds, and so groups no category", async () => {
-    const { db, run } = setupPages({ before: FLAT, pageSlugs: ["bijouterie"] });
+  test("adds no group at an address a page or a list holds, and so groups no category", async () => {
+    const { db, run } = setupPages({ before: FLAT, taken: ["bijouterie"] });
 
     await expect(run()).resolves.toMatchObject({ grouped: 0, groups: 0 });
     expect(db.$.insert).not.toHaveBeenCalled();
