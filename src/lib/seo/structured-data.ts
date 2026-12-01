@@ -102,11 +102,18 @@ export function breadcrumbList(crumbs: Crumb[]) {
 /**
  * A catalog page as a schema.org `CollectionPage` (FER-043): its name, its
  * description and address, the trail to it, and the articles it shows first
- * as an `ItemList`, in their order on the page.
+ * as an `ItemList`, in their order on the page. A page that has them says
+ * too which images show it and which site it is part of (FER-099: a
+ * promotion's page, its cover or its articles' photos, and the store's
+ * site).
  */
 export function collectionPage(page: {
   breadcrumb: Crumb[];
   description: string;
+  /** Absolute addresses of the images that show the page. */
+  images?: string[];
+  /** The site the page is part of: the store's, at its home. */
+  isPartOf?: Crumb;
   items: Crumb[];
   locale: string;
   name: string;
@@ -119,6 +126,16 @@ export function collectionPage(page: {
     description: page.description,
     url: page.url,
     inLanguage: page.locale,
+    ...(page.images && page.images.length > 0 ? { image: page.images } : {}),
+    ...(page.isPartOf
+      ? {
+          isPartOf: {
+            "@type": "WebSite",
+            name: page.isPartOf.name,
+            url: page.isPartOf.url,
+          },
+        }
+      : {}),
     breadcrumb: breadcrumbList(page.breadcrumb),
     mainEntity: {
       "@type": "ItemList",

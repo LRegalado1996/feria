@@ -210,6 +210,46 @@ describe("collectionPage", () => {
       }).mainEntity
     ).toEqual({ "@type": "ItemList", itemListElement: [], numberOfItems: 0 });
   });
+
+  test("given them, says which images show the page and the store's site it is part of (FER-099)", () => {
+    const page = collectionPage({
+      breadcrumb: [],
+      description: "Llevá 3 por $ 600.",
+      images: ["https://lr.example/a.jpg", "https://lr.example/b.jpg"],
+      isPartOf: { name: "LR Market", url: "https://lr.example/" },
+      items: [],
+      locale: "es",
+      name: "Promo feria",
+      url: "https://lr.example/promos/feria",
+    });
+
+    expect(page).toMatchObject({
+      image: ["https://lr.example/a.jpg", "https://lr.example/b.jpg"],
+      isPartOf: {
+        "@type": "WebSite",
+        name: "LR Market",
+        url: "https://lr.example/",
+      },
+    });
+  });
+
+  test.each([
+    ["none given", undefined],
+    ["an empty list", []],
+  ])("with %s for its images and no site, names neither", (_case, images) => {
+    const page = collectionPage({
+      breadcrumb: [],
+      description: "",
+      images,
+      items: [],
+      locale: "es",
+      name: "Anillos",
+      url: "https://lr.example/anillos",
+    });
+
+    expect(Object.keys(page)).not.toContain("image");
+    expect(Object.keys(page)).not.toContain("isPartOf");
+  });
 });
 
 describe("productWithOffer", () => {

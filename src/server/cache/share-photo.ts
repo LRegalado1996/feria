@@ -1,7 +1,21 @@
 import { cacheLife } from "next/cache";
 
+import { captureExceptionWithScope } from "@/lib/sentry";
+import { cardPhoto } from "@/lib/seo/card-jpeg";
 import { sharePhotoSource } from "@/lib/seo/share-photo";
 import { readBlobStore } from "@/server/api/utils/blob-store";
+
+type BlobStoreKey = Parameters<typeof sharePhotoSource>[1]["blobStore"];
+
+/**
+ * The Blob store's host and folder, the token left out: what a cached read
+ * is keyed by.
+ */
+function blobStoreKey(): BlobStoreKey {
+  const store = readBlobStore();
+
+  return store ? { host: store.host, namespace: store.namespace } : null;
+}
 
 /**
  * What an article's share card draws for its photo (FER-049,
@@ -18,22 +32,56 @@ export async function readSharePhoto(
   url: string,
   origin: string
 ): Promise<string | null> {
-  const store = readBlobStore();
-
-  return await readCachedSharePhoto(
-    url,
-    store ? { host: store.host, namespace: store.namespace } : null,
-    origin
-  );
+  return await readCachedSharePhoto(url, blobStoreKey(), origin);
 }
 
 async function readCachedSharePhoto(
   url: string,
-  blobStore: Parameters<typeof sharePhotoSource>[1]["blobStore"],
+  blobStore: BlobStoreKey,
   origin: string
 ): Promise<string | null> {
   "use cache";
   cacheLife("hours");
 
   return await sharePhotoSource(url, { blobStore, origin });
+}
+
+/**
+ * A photo for a card that draws several (FER-099: a promotion's), fetched
+ * as `readSharePhoto` fetches one and made small (`cardPhoto`) on
+ * `background`, the tile it is drawn on, cached across requests the same
+ * way: only the small photo is kept. A photo that cannot be fetched is
+ * `null`, as there; one that cannot be made small is `null` too, reported,
+ * and the card leaves it out.
+ */
+export async function readCardPhoto(
+  url: string,
+  origin: string,
+  background: string
+): Promise<string | null> {
+  return await readCachedCardPhoto(url, blobStoreKey(), origin, background);
+}
+
+async function readCachedCardPhoto(
+  url: string,
+  blobStore: BlobStoreKey,
+  origin: string,
+  background: string
+): Promise<string | null> {
+  "use cache";
+  cacheLife("hours");
+
+  const source = await sharePhotoSource(url, { blobStore, origin });
+
+  if (source === null) {
+    return null;
+  }
+
+  try {
+    return await cardPhoto(source, background);
+  } catch (error) {
+    captureExceptionWithScope(error, { action: "ShareCard.shrink_photo" });
+
+    return null;
+  }
 }
