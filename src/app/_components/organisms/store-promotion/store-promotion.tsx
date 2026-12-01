@@ -14,6 +14,7 @@ import { bundleLabel } from "@/lib/promotion/labels";
 import { markProps } from "@/lib/promotion/mark-color";
 import { cn } from "@/lib/utils";
 import type { Currency } from "@/lib/utils/format";
+import { paragraphsOf } from "@/lib/utils/paragraphs";
 
 /** One of the promotion's articles, as the catalog's cards show them. */
 export interface StorePromotionArticle {
@@ -60,26 +61,6 @@ const HEADING_CLASS =
   "font-display store-display-page leading-display font-extrabold wrap-anywhere uppercase";
 const SECTION_HEADING_CLASS =
   "font-display store-display-section leading-display font-extrabold uppercase";
-
-/**
- * The terms as their paragraphs: one per blank line, lines kept. Each
- * carries a key of its own, its words and which time they come, since the
- * admin writes the terms freely and may repeat a paragraph.
- */
-function paragraphsOf(terms: string): { key: string; text: string }[] {
-  const times = new Map<string, number>();
-
-  return terms
-    .split(/\n\s*\n/u)
-    .map((paragraph) => paragraph.trim())
-    .filter((paragraph) => paragraph !== "")
-    .map((text) => {
-      const time = (times.get(text) ?? 0) + 1;
-      times.set(text, time);
-
-      return { key: `${String(time)}:${text}`, text };
-    });
-}
 
 /**
  * A promotion's page (FER-093): its cover with its name over it (or the
