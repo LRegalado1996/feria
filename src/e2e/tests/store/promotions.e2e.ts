@@ -4,6 +4,7 @@ import {
   type DbFixture,
   expect,
   ordersHolding,
+  STORE_SETTINGS,
   test,
   uniquePhone,
   uniqueTag,
@@ -223,6 +224,198 @@ test.describe("A promotion's page (FER-093)", () => {
       await expect(page.getByTestId("store-promotion")).toBeVisible();
     });
   });
+});
+
+/** The space a formatted price keeps between the currency and the amount. */
+const NBSP = "\u00A0";
+
+/** A JPEG's size, read off its frame header (baseline or progressive). */
+function readJpegSize(body: Buffer) {
+  expect([...body.subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
+  let at = 2;
+
+  while (at + 9 < body.length) {
+    const marker = body[at + 1];
+
+    if (marker === 0xc0 || marker === 0xc2) {
+      return {
+        height: body.readUInt16BE(at + 5),
+        width: body.readUInt16BE(at + 7),
+      };
+    }
+
+    at += 2 + body.readUInt16BE(at + 2);
+  }
+
+  throw new Error("The JPEG has no frame header");
+}
+
+test.describe("A promotion for chats, search engines and assistants (FER-099)", () => {
+  /** The card a promotion's page names, read as a chat reads it. */
+  async function shareCard(page: Page, path: string) {
+    const storePage = new StorePage(page);
+    const response = await page.goto(path);
+    expect(response?.status()).toBe(200);
+    const meta = async (key: string) => await storePage.readMeta(key);
+    const address = new URL((await meta("og:image")) ?? "", page.url());
+    // A Spanish card's address keeps its `/es`, which answers a redirect
+    // to the same card first (FER-087): a chat follows it.
+    const card = await page.request.get(`${address.pathname}${address.search}`);
+    const body = await card.body();
+
+    return {
+      alt: await meta("og:image:alt"),
+      body,
+      pathname: address.pathname,
+      status: card.status(),
+      twitter: {
+        alt: await meta("twitter:image:alt"),
+        card: await meta("twitter:card"),
+        image: await meta("twitter:image"),
+      },
+      type: card.headers()["content-type"],
+      url: address.href,
+    };
+  }
+
+  for (const [locale, prefix, rule, store] of [
+    ["es", "", `3 x $${NBSP}600`, "en"],
+    ["en", "/en", `3 for UYU${NBSP}600`, "at"],
+  ] as const) {
+    test(`in ${locale}, a link to a promotion without a cover shares a card of its own, a JPEG of 1200 by 630 that names it, never the brand's`, async ({
+      db,
+      page,
+    }) => {
+      const { combo } = await setup({ db });
+      const name = combo.slug.replace("combo-", "Combo ");
+
+      const card = await shareCard(page, `${prefix}/promos/${combo.slug}`);
+
+      expect(card.pathname).toMatch(
+        new RegExp(
+          String.raw`^/${locale}/promos/${combo.slug}/opengraph-image`,
+          "u"
+        )
+      );
+      expect(card.alt).toBe(`${name}: ${rule} ${store} ${STORE_SETTINGS.name}`);
+      // Chats that read Twitter's tags get the same card and words.
+      expect(card.twitter).toEqual({
+        alt: card.alt,
+        card: "summary_large_image",
+        image: card.url,
+      });
+      expect([card.status, card.type]).toEqual([200, "image/jpeg"]);
+      expect(readJpegSize(card.body)).toEqual({ height: 630, width: 1200 });
+      // WhatsApp shows no image for a heavy card (FER-049).
+      expect(card.body.byteLength).toBeLessThan(300 * 1024);
+    });
+  }
+
+  test("its card draws its articles' photos: heavier than the card of a promotion whose articles have none", async ({
+    db,
+    page,
+  }) => {
+    const { category, combo } = await setup({ db });
+    const tag = uniqueTag();
+    const bare = await Promise.all(
+      ["Anillo sin foto", "Anillo sin foto dos", "Anillo sin foto tres"].map(
+        async (title) =>
+          await db.seed.createArticle({
+            categoryId: category.id,
+            images: 0,
+            priceAmount: 25_000,
+            title,
+          })
+      )
+    );
+    const plain = await db.seed.createPromotion({
+      isActive: true,
+      nameEs: `Combo ${tag}`,
+      productIds: bare.map((article) => article.id),
+      slug: `combo-${tag}`,
+    });
+
+    const withPhotos = await shareCard(page, `/promos/${combo.slug}`);
+    const words = await shareCard(page, `/promos/${plain.slug}`);
+
+    expect([words.status, words.type]).toEqual([200, "image/jpeg"]);
+    expect(withPhotos.body.byteLength).toBeGreaterThan(
+      words.body.byteLength * 1.3
+    );
+  });
+
+  test("tells search engines it is a collection of the store's site, shown by its articles' photos, from the store behind it", async ({
+    db,
+    page,
+  }) => {
+    const { combo } = await setup({ db });
+    const storePage = new StorePage(page);
+
+    await page.goto(`/promos/${combo.slug}`);
+    const blocks = await storePage.readStructuredData();
+
+    const [collection] = blocks.flat();
+    expect(collection).toMatchObject({
+      "@type": "CollectionPage",
+      description: "Llevá tres anillos por $ 600.",
+      image: ["ring-1", "ring-1", "ring-1"].map((photo) =>
+        expect.stringMatching(
+          new RegExp(String.raw`^https?://[^/]+/seed/${photo}\.jpg$`, "u")
+        )
+      ),
+      isPartOf: {
+        "@type": "WebSite",
+        name: STORE_SETTINGS.name,
+        url: expect.stringMatching(/^https?:\/\/[^/]+\/$/u),
+      },
+      name: combo.slug.replace("combo-", "Combo "),
+    });
+    expect(blocks.flat()).toContainEqual(
+      expect.objectContaining({
+        "@type": "Organization",
+        name: STORE_SETTINGS.name,
+      })
+    );
+  });
+
+  for (const [locale, prefix, heading, about] of [
+    ["es", "", "## Promociones", "Llevá tres anillos por $ 600."],
+    [
+      "en",
+      "/en",
+      "## Promotions",
+      // No lead in English: what it is, said by its rule in English.
+      `3 for UYU 600 at ${STORE_SETTINGS.name}: take 3 articles of the promotion for UYU 600.`,
+    ],
+  ] as const) {
+    test(`in ${locale}, llms.txt says on one line what a running promotion is, and lists no paused one`, async ({
+      db,
+      request,
+    }) => {
+      const { combo } = await setup({ db });
+      const tag = uniqueTag();
+      const paused = await db.seed.createPromotion({
+        descriptionEs: "Pausada.",
+        nameEs: `Pausada ${tag}`,
+        slug: `pausada-${tag}`,
+      });
+
+      const response = await request.get(`${prefix}/llms.txt`);
+      const body = await response.text();
+
+      expect(response.status()).toBe(200);
+      expect(body).toContain(`${heading}\n`);
+      // Its link, on the site's origin, then what it is: one whole line.
+      const name = combo.slug.replace("combo-", "Combo ");
+      const line =
+        body.split("\n").find((entry) => entry.startsWith(`- [${name}](`)) ??
+        "";
+      const link = /\]\((?<href>[^)]+)\)/u.exec(line)?.groups?.href ?? "";
+      expect(new URL(link).pathname).toBe(`${prefix}/promos/${combo.slug}`);
+      expect(line).toBe(`- [${name}](${link}): ${about}`);
+      expect(body).not.toContain(paused.slug);
+    });
+  }
 });
 
 test.describe("A promotion's mark on its articles (FER-092)", () => {

@@ -24,13 +24,9 @@ interface StoreScope {
  * their own, as a block's words do (FER-059), so an English page of a
  * promotion whose terms are only in Spanish still shows them.
  */
-function textIn(
-  texts: readonly {
-    description: string | null;
-    locale: Locale;
-    terms: string | null;
-  }[],
-  field: "description" | "terms",
+function textIn<Field extends "description" | "terms">(
+  texts: readonly ({ locale: Locale } & Record<Field, string | null>)[],
+  field: Field,
   locale: Locale
 ): { lang: Locale; text: string } | null {
   const withText = texts.filter((row) => row[field] !== null);
@@ -166,7 +162,10 @@ export type PromotionPage = NonNullable<
 /**
  * The pages of the store's promotions that run on `today`, for the sitemap
  * and `llms.txt` (FER-093): each one's address, name in `locale` (Spanish
- * when it has none there) and when it last changed.
+ * when it has none there), when it last changed, and what it is (FER-099):
+ * its rule and its lead in `locale` else the other language, with theirs.
+ * Only the combo kind has a page, as `getPromotionPage` says: a promotion
+ * of any other kind is left out.
  */
 export async function listRunningPromotionPages(
   db: DatabaseClient,
@@ -174,7 +173,10 @@ export async function listRunningPromotionPages(
 ) {
   const rows = await db
     .select({
+      bundlePriceAmount: promotion.bundlePriceAmount,
+      bundleQuantity: promotion.bundleQuantity,
       id: promotion.id,
+      kind: promotion.kind,
       slug: promotion.slug,
       updatedAt: promotion.updatedAt,
     })
@@ -186,6 +188,7 @@ export async function listRunningPromotionPages(
       ? []
       : await db
           .select({
+            description: promotionTranslation.description,
             locale: promotionTranslation.locale,
             name: promotionTranslation.name,
             promotionId: promotionTranslation.promotionId,
@@ -198,13 +201,26 @@ export async function listRunningPromotionPages(
             )
           );
 
-  return rows.map((row) => ({
-    name:
-      pickTranslation(
-        texts.filter((text) => text.promotionId === row.id),
-        locale
-      )?.name ?? "",
-    slug: row.slug,
-    updatedAt: row.updatedAt,
-  }));
+  return rows.flatMap((row) => {
+    if (
+      row.kind !== "bundle_price" ||
+      row.bundleQuantity === null ||
+      row.bundlePriceAmount === null
+    ) {
+      return [];
+    }
+
+    const own = texts.filter((text) => text.promotionId === row.id);
+
+    return [
+      {
+        bundlePriceAmount: row.bundlePriceAmount,
+        bundleQuantity: row.bundleQuantity,
+        description: textIn(own, "description", locale),
+        name: pickTranslation(own, locale)?.name ?? "",
+        slug: row.slug,
+        updatedAt: row.updatedAt,
+      },
+    ];
+  });
 }

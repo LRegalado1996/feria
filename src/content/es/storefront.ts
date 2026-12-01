@@ -282,6 +282,10 @@ export const storefront = {
   // A promotion's page (FER-093), at `/promos/<slug>`.
   promotion: {
     articles: "Artículos de la promo",
+    // What its own share card shows (FER-099), said to whoever cannot see
+    // it: "Promo feria 3 x 600: 3 x $ 600 en LR Market".
+    cardAlt: "{name}: {rule} en {store}",
+    cardAltUnnamed: "{rule} en {store}",
     // Its description for search engines when the admin wrote none.
     description:
       "{rule} en {store}: llevá {quantity} artículos de la promo por {price}.",

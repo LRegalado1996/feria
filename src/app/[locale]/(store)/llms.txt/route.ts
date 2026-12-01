@@ -4,6 +4,7 @@ import { getDictionary } from "@/content";
 import { isLocale } from "@/lib/i18n/config";
 import { buildStoreLlms } from "@/lib/seo/llms";
 import { siteOrigin } from "@/lib/seo/origin";
+import { promotionSearchTexts } from "@/lib/seo/promotion-metadata";
 import { businessDay } from "@/lib/utils/format";
 import { db } from "@/server/db";
 import { listIndexablePages } from "@/server/services/page-settings";
@@ -58,15 +59,24 @@ export async function GET(_request: Request, { params }: LlmsContext) {
       today: businessDay(new Date()),
     }),
   ]);
+  const dictionary = getDictionary(locale);
   const body = buildStoreLlms({
     articles,
     categories,
-    copy: getDictionary(locale).seo.llms,
+    copy: dictionary.seo.llms,
     currencyCode: store.currencyCode,
     locale,
     origin: siteOrigin(),
     pages,
-    promotions,
+    // Each with what it is, the words its page gives search engines.
+    promotions: promotions.map((entry) => ({
+      description: promotionSearchTexts(entry, store, {
+        copy: dictionary.storefront,
+        locale,
+      }).description,
+      name: entry.name,
+      slug: entry.slug,
+    })),
     store,
   });
 

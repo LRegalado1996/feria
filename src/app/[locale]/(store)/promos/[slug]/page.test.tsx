@@ -68,8 +68,10 @@ vi.mock("@/app/_components/organisms/store-promotion", () => ({
   },
 }));
 
+// As the real one resolves: a site path on the origin, an absolute URL (a
+// photo in the Blob store) kept as it is.
 vi.mock("@/lib/seo/origin", () => ({
-  absoluteUrl: (path: string) => `http://localhost:3000${path}`,
+  absoluteUrl: (path: string) => new URL(path, "http://localhost:3000").href,
 }));
 
 // The footer has its own tests; here it only shows whose it is.
@@ -95,22 +97,38 @@ function makeStore(): PublicStore {
   };
 }
 
+type Card = Promotion["articles"][number];
+
+/** An article's card on the page: one with no photo, unless given one. */
+function makeArticle(overrides: Partial<Card> = {}): Card {
+  return {
+    categorySlug: null,
+    cover: null,
+    currencyCode: "UYU",
+    id: 20,
+    isAvailable: true,
+    lang: "es",
+    priceAmount: 25_000,
+    promotion: null,
+    slug: "anillo-sello",
+    title: "Anillo sello",
+    ...overrides,
+  };
+}
+
+/** An article's photo on its card, stored in the Blob store. */
+function makeCover(name: string): NonNullable<Card["cover"]> {
+  return {
+    alt: name,
+    height: 800,
+    url: `https://store.public.blob.vercel-storage.com/production/product/${name}.webp`,
+    width: 800,
+  };
+}
+
 function makePromotion(overrides: Partial<Promotion> = {}): Promotion {
   return {
-    articles: [
-      {
-        categorySlug: null,
-        cover: null,
-        currencyCode: "UYU",
-        id: 20,
-        isAvailable: true,
-        lang: "es",
-        priceAmount: 25_000,
-        promotion: null,
-        slug: "anillo-sello",
-        title: "Anillo sello",
-      },
-    ],
+    articles: [makeArticle()],
     bundlePriceAmount: 60_000,
     bundleQuantity: 3,
     cover: null,
@@ -148,6 +166,16 @@ function structuredData(): unknown {
   const script = document.querySelector('script[type="application/ld+json"]');
 
   return JSON.parse(script?.textContent ?? "null");
+}
+
+/** The images the page's `CollectionPage`, its first block, names, if any. */
+function pageImages(): unknown {
+  const data = structuredData();
+  const [page]: unknown[] = Array.isArray(data) ? data : [];
+
+  return typeof page === "object" && page !== null && "image" in page
+    ? page.image
+    : undefined;
 }
 
 describe("PromotionPage", () => {
@@ -190,13 +218,18 @@ describe("PromotionPage", () => {
     expect(instant).toBe(false);
   });
 
-  test("tells search engines it is a collection of articles under the home", async () => {
+  test("tells search engines it is a collection of articles on the store's site, under its home, and which store is behind it (FER-099)", async () => {
     await setup();
 
     expect(structuredData()).toEqual([
       expect.objectContaining({
         "@type": "CollectionPage",
         description: "Llevá tres por menos.",
+        isPartOf: {
+          "@type": "WebSite",
+          name: "Sample Store",
+          url: "http://localhost:3000/",
+        },
         name: "Armá tu combo",
         url: "http://localhost:3000/promos/combo",
       }),
@@ -218,7 +251,85 @@ describe("PromotionPage", () => {
           },
         ],
       },
+      {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        logo: "http://localhost:3000/brand/lr-market-logo.svg",
+        name: "Sample Store",
+        url: "http://localhost:3000/",
+      },
     ]);
+  });
+
+  test("in English, the store's site is its English home", async () => {
+    await setup({ locale: "en" });
+
+    expect(structuredData()).toEqual([
+      expect.objectContaining({
+        inLanguage: "en",
+        isPartOf: {
+          "@type": "WebSite",
+          name: "Sample Store",
+          url: "http://localhost:3000/en",
+        },
+        url: "http://localhost:3000/en/promos/combo",
+      }),
+      expect.anything(),
+      expect.objectContaining({
+        "@type": "Organization",
+        url: "http://localhost:3000/en",
+      }),
+    ]);
+  });
+
+  test("without a cover, is shown by the photos of its first four articles on sale, as its share card draws them, never a price of its own", async () => {
+    await setup({
+      promotion: makePromotion({
+        articles: [
+          makeArticle({ cover: makeCover("a"), id: 1, slug: "a" }),
+          makeArticle({
+            cover: makeCover("agotado"),
+            id: 2,
+            isAvailable: false,
+            slug: "agotado",
+          }),
+          makeArticle({ id: 3, slug: "sin-foto" }),
+          ...["b", "c", "d", "e"].map((name, index) =>
+            makeArticle({ cover: makeCover(name), id: 4 + index, slug: name })
+          ),
+        ],
+      }),
+    });
+
+    expect(pageImages()).toEqual(
+      ["a", "b", "c", "d"].map(
+        (name) =>
+          `https://store.public.blob.vercel-storage.com/production/product/${name}.webp`
+      )
+    );
+    // Its rule prices no article: there is no offer to tell.
+    expect(JSON.stringify(structuredData())).not.toMatch(/"offers?"|"price"/u);
+  });
+
+  test("with a cover, is shown by its cover alone", async () => {
+    await setup({
+      promotion: makePromotion({
+        articles: [makeArticle({ cover: makeCover("a") })],
+        cover: {
+          alt: "Tres anillos",
+          computer: { height: 900, url: "/seed/ring-1.jpg", width: 1600 },
+          phone: null,
+        },
+      }),
+    });
+
+    expect(pageImages()).toEqual(["http://localhost:3000/seed/ring-1.jpg"]);
+  });
+
+  test("with no photo at all, names no image", async () => {
+    await setup();
+
+    expect(pageImages()).toBeUndefined();
   });
 
   test("reads only once a request is there: the build has no database", async () => {
@@ -256,14 +367,20 @@ describe("PromotionPage", () => {
   });
 });
 
+/** The page's metadata for `promotion` in `locale`, the store's row there. */
+async function setupMetadata({
+  locale = "es",
+  promotion = makePromotion(),
+}: { locale?: Locale; promotion?: Promotion } = {}) {
+  readStore.mockResolvedValue(makeStore());
+  readPromotionPage.mockResolvedValue(promotion);
+
+  return await generateMetadata({ params: makeParams(locale) });
+}
+
 describe("the promotion page's metadata", () => {
   test("is titled with its name and the store's, described by its lead, with its address in both languages", async () => {
-    readStore.mockResolvedValue(makeStore());
-    readPromotionPage.mockResolvedValue(makePromotion());
-
-    await expect(
-      generateMetadata({ params: makeParams("es") })
-    ).resolves.toEqual({
+    await expect(setupMetadata()).resolves.toEqual({
       alternates: {
         canonical: "/promos/combo",
         languages: {
@@ -273,23 +390,36 @@ describe("the promotion page's metadata", () => {
         },
       },
       description: "Llevá tres por menos.",
+      // No image of its own: Next names the card beside the page
+      // (`opengraph-image.tsx`, its rule, name and photos) for the open
+      // graph and, with no `twitter` here, for Twitter's tags too, alt text
+      // included. The brand's card would be the store's, not the promotion.
       openGraph: {
         description: "Llevá tres por menos.",
-        images: [
-          {
-            alt: "LR Market",
-            height: 630,
-            type: "image/png",
-            url: "/es/opengraph-image",
-            width: 1200,
-          },
-        ],
         siteName: "Sample Store",
         title: "Armá tu combo",
         type: "website",
       },
       title: { absolute: "Armá tu combo · Sample Store" },
     });
+  });
+
+  test("a long lead is told to search engines on one line, cut at a word to a result's length", async () => {
+    const sentence = "Combiná aros, collares y pulseras de la feria.";
+
+    const metadata = await setupMetadata({
+      promotion: makePromotion({
+        description: {
+          lang: "es",
+          text: `${sentence}\n\n${sentence.repeat(5)}`,
+        },
+      }),
+    });
+
+    expect(metadata.description?.length).toBeLessThanOrEqual(160);
+    expect(metadata.description?.startsWith(`${sentence} Combiná`)).toBe(true);
+    expect(metadata.description?.endsWith("…")).toBe(true);
+    expect(metadata.openGraph?.description).toBe(metadata.description);
   });
 
   test.each([
@@ -304,22 +434,17 @@ describe("the promotion page's metadata", () => {
   ] as const)(
     "in %s, without a lead of its own, is described by its rule",
     async (locale, description) => {
-      readStore.mockResolvedValue(makeStore());
-      readPromotionPage.mockResolvedValue(makePromotion({ description: null }));
-
       await expect(
-        generateMetadata({ params: makeParams(locale) })
+        setupMetadata({
+          locale,
+          promotion: makePromotion({ description: null }),
+        })
       ).resolves.toMatchObject({ description });
     }
   );
 
   test("in English, a lead only in Spanish shows on the page, but search engines are told the rule in English", async () => {
-    readStore.mockResolvedValue(makeStore());
-    readPromotionPage.mockResolvedValue(makePromotion());
-
-    await expect(
-      generateMetadata({ params: makeParams("en") })
-    ).resolves.toMatchObject({
+    await expect(setupMetadata({ locale: "en" })).resolves.toMatchObject({
       // Prices keep their no-break space.
       description:
         "3 for UYU\u00A0600 at Sample Store: take 3 articles of the promotion for UYU\u00A0600.",
@@ -327,19 +452,17 @@ describe("the promotion page's metadata", () => {
   });
 
   test("its cover is its share card", async () => {
-    readStore.mockResolvedValue(makeStore());
-    readPromotionPage.mockResolvedValue(
-      makePromotion({
-        cover: {
-          alt: "Tres anillos",
-          computer: { height: 900, url: "/seed/ring-1.jpg", width: 1600 },
-          phone: null,
-        },
-      })
-    );
-
     await expect(
-      generateMetadata({ params: makeParams("en") })
+      setupMetadata({
+        locale: "en",
+        promotion: makePromotion({
+          cover: {
+            alt: "Tres anillos",
+            computer: { height: 900, url: "/seed/ring-1.jpg", width: 1600 },
+            phone: null,
+          },
+        }),
+      })
     ).resolves.toMatchObject({
       openGraph: {
         images: [

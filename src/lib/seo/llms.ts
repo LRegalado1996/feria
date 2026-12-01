@@ -17,17 +17,22 @@ export interface StoreLlmsInput {
   origin: string;
   /** The published pages built from sections but the home (FER-060). */
   pages: { name: string; path: string }[];
-  /** The promotions running now, each with its page (FER-093). */
-  promotions: { name: string; slug: string }[];
+  /**
+   * The promotions running now, each with its page (FER-093) and what it
+   * is, in the file's language (FER-099: `promotionSearchTexts`).
+   */
+  promotions: { description: string; name: string; slug: string }[];
   store: Pick<IndexableStore, "name" | "translations">;
+}
+
+/** `text` on one line: a list item ends at a line break. */
+function oneLine(text: string) {
+  return text.replaceAll(/\s+/gu, " ").trim();
 }
 
 /** Text safe inside a Markdown link's brackets, on one line. */
 function linkText(text: string) {
-  return text
-    .replaceAll(/\s+/gu, " ")
-    .trim()
-    .replaceAll(/([\\[\]])/gu, "\\$1");
+  return oneLine(text).replaceAll(/([\\[\]])/gu, "\\$1");
 }
 
 function section(title: string, lines: string[]) {
@@ -39,7 +44,8 @@ function section(title: string, lines: string[]) {
  * one H1, its tagline as the blockquote summary, its description, then
  * links to its categories' and groups' pages (FER-043), to its published
  * pages built from sections (FER-060), to its running promotions' pages
- * (FER-093) and to every published article with its price.
+ * (FER-093), each followed by what it is on one line (FER-099: "Llevá 3
+ * artículos por $ 600"), and to every published article with its price.
  * Generated from the same rows as the pages, so it never drifts from them.
  */
 export function buildStoreLlms({
@@ -80,12 +86,14 @@ export function buildStoreLlms({
     ),
     ...section(
       copy.promotions,
-      promotions.map(
-        (entry) =>
-          `- [${linkText(entry.name)}](${url(
-            localizePath(promotionPath(entry.slug), locale)
-          )})`
-      )
+      promotions.map((entry) => {
+        const link = `- [${linkText(entry.name)}](${url(
+          localizePath(promotionPath(entry.slug), locale)
+        )})`;
+        const about = oneLine(entry.description);
+
+        return about === "" ? link : `${link}: ${about}`;
+      })
     ),
     ...section(
       copy.articles,
