@@ -8,16 +8,21 @@ import { StorePromotion } from "@/app/_components/organisms/store-promotion";
 import { getDictionary } from "@/content";
 import { articlePath, promotionPath } from "@/lib/catalog/paths";
 import type { Locale } from "@/lib/i18n/config";
-import { interpolate } from "@/lib/i18n/interpolate";
 import { buildAlternates } from "@/lib/i18n/metadata";
 import { localizePath } from "@/lib/i18n/paths";
 import { readLocale } from "@/lib/i18n/read-locale";
-import { bundleLabel } from "@/lib/promotion/labels";
 import { absoluteUrl } from "@/lib/seo/origin";
-import { defaultShareImage } from "@/lib/seo/share-card";
-import { storeTitle } from "@/lib/seo/store-metadata";
-import { breadcrumbList, collectionPage } from "@/lib/seo/structured-data";
-import { businessDay, formatPrice } from "@/lib/utils/format";
+import {
+  promotionSearchTexts,
+  promotionSharePhotos,
+} from "@/lib/seo/promotion-metadata";
+import {
+  breadcrumbList,
+  collectionPage,
+  STORE_LOGO_PATH,
+  storeOrganization,
+} from "@/lib/seo/structured-data";
+import { businessDay } from "@/lib/utils/format";
 import { readPromotionPage } from "@/server/cache/promotion";
 import { readStore } from "@/server/cache/store";
 import type { PromotionPage as Promotion } from "@/server/services/promotion-page";
@@ -68,42 +73,29 @@ async function resolve({ params }: PromotionPageProps) {
 }
 
 /**
- * The page's description: its own lead in the page's language, else words
- * made from its rule in that language (a lead only in Spanish shows on the
- * English page, but a search engine is told the English words).
+ * The promotion's words for search engines and chat previews in `locale`
+ * (`promotionSearchTexts`): its lead in the page's language, else its rule
+ * in that language, and its title.
  */
-function descriptionOf(
-  promotion: Promotion,
-  store: PublicStore,
-  locale: Locale
-): string {
-  const copy = getDictionary(locale).storefront;
-
-  if (promotion.description?.lang === locale) {
-    return promotion.description.text;
-  }
-
-  return interpolate(copy.promotion.description, {
-    price: formatPrice(promotion.bundlePriceAmount, store.currencyCode, locale),
-    quantity: String(promotion.bundleQuantity),
-    rule: bundleLabel(promotion, {
-      currency: store.currencyCode,
-      locale,
-      template: copy.cart.promotions.rule,
-    }),
-    store: store.name,
+function searchTexts(promotion: Promotion, store: PublicStore, locale: Locale) {
+  return promotionSearchTexts(promotion, store, {
+    copy: getDictionary(locale).storefront,
+    locale,
   });
 }
 
 /**
  * The promotion's title, description, canonical address and its twin in
- * the other language, and its share card: its cover, else the brand's.
+ * the other language, and its share card: its cover, else a card of its
+ * own (`opengraph-image.tsx` beside this page: its rule, name and photos),
+ * which Next names, alt text included, only while this `openGraph` names
+ * no image. Chats that read Twitter's tags get the same image and alt.
  */
 export async function generateMetadata(
   props: PromotionPageProps
 ): Promise<Metadata> {
   const { locale, promotion, store } = await resolve(props);
-  const description = descriptionOf(promotion, store, locale);
+  const { description, pageTitle } = searchTexts(promotion, store, locale);
   const { cover } = promotion;
 
   return {
@@ -111,21 +103,23 @@ export async function generateMetadata(
     description,
     openGraph: {
       description,
-      images: [
-        cover
-          ? {
-              alt: cover.alt,
-              height: cover.computer.height,
-              url: absoluteUrl(cover.computer.url),
-              width: cover.computer.width,
-            }
-          : defaultShareImage(locale),
-      ],
+      ...(cover
+        ? {
+            images: [
+              {
+                alt: cover.alt,
+                height: cover.computer.height,
+                url: absoluteUrl(cover.computer.url),
+                width: cover.computer.width,
+              },
+            ],
+          }
+        : {}),
       siteName: store.name,
       title: promotion.name,
       type: "website",
     },
-    title: { absolute: storeTitle(promotion.name, store.name) },
+    title: { absolute: pageTitle },
   };
 }
 
@@ -158,7 +152,14 @@ export default async function PromotionPage(props: PromotionPageProps) {
           data={[
             collectionPage({
               breadcrumb: trail,
-              description: descriptionOf(promotion, store, locale),
+              description: searchTexts(promotion, store, locale).description,
+              // What shows it: its cover, else its articles' photos, as
+              // its share card draws them.
+              images: (promotion.cover
+                ? [promotion.cover.computer.url]
+                : promotionSharePhotos(promotion.articles)
+              ).map((url) => absoluteUrl(url)),
+              isPartOf: { name: store.name, url: home },
               items: promotion.articles.map((article) => ({
                 name: article.title,
                 url: absoluteUrl(
@@ -170,6 +171,14 @@ export default async function PromotionPage(props: PromotionPageProps) {
               url: here,
             }),
             breadcrumbList(trail),
+            // The store behind the promotion, as an article's page names it.
+            storeOrganization({
+              instagramUrl: store.instagramUrl,
+              logoUrl: absoluteUrl(STORE_LOGO_PATH),
+              name: store.name,
+              tiktokUrl: store.tiktokUrl,
+              url: home,
+            }),
           ]}
         />
         <StorePromotion

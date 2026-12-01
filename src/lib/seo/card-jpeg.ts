@@ -20,3 +20,35 @@ export async function cardJpeg(
     .jpeg({ mozjpeg: true, quality: CARD_JPEG_QUALITY })
     .toBuffer();
 }
+
+/**
+ * The longest side a photo keeps on a card that draws several (FER-099):
+ * past the largest tile, 600 × 630, so the renderer only ever shrinks it.
+ */
+export const CARD_PHOTO_SIDE = 800;
+
+/**
+ * A photo (a data address, as `sharePhotoSource` hands it over) made small
+ * for a card that draws several (FER-099): an uploaded photo is up to
+ * 2400 px a side and about 1 MB, which the renderer would decode whole,
+ * four times over. Turned upright as its camera said, at most
+ * `CARD_PHOTO_SIDE` a side, never enlarged, transparent pixels on
+ * `background` (the tile it is drawn on), as a JPEG data address.
+ */
+export async function cardPhoto(
+  source: string,
+  background: string
+): Promise<string> {
+  const bytes = Buffer.from(source.slice(source.indexOf(",") + 1), "base64");
+  const jpeg = await sharp(bytes)
+    .rotate()
+    .resize(CARD_PHOTO_SIDE, CARD_PHOTO_SIDE, {
+      fit: "inside",
+      withoutEnlargement: true,
+    })
+    .flatten({ background })
+    .jpeg({ mozjpeg: true, quality: CARD_JPEG_QUALITY })
+    .toBuffer();
+
+  return `data:image/jpeg;base64,${jpeg.toString("base64")}`;
+}

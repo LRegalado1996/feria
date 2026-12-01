@@ -207,32 +207,94 @@ describe("getPromotionPage", () => {
 });
 
 describe("listRunningPromotionPages", () => {
-  test("lists the running promotions' addresses, newest first, named in the language asked or Spanish", async () => {
+  /** A running promotion's row as the list reads it: a 3 x $ 600 combo. */
+  function makeListRow(overrides: Record<string, unknown> = {}) {
+    return {
+      bundlePriceAmount: 60_000,
+      bundleQuantity: 3,
+      id: 8,
+      kind: "bundle_price",
+      slug: "combo",
+      updatedAt: new Date("2026-12-01T12:00:00.000Z"),
+      ...overrides,
+    };
+  }
+
+  /** The running promotions' rows, and the texts the second read answers. */
+  function setup({
+    rows = [makeListRow()],
+    texts = [],
+  }: {
+    rows?: ReturnType<typeof makeListRow>[];
+    texts?: unknown[];
+  } = {}) {
     const db = createMockDatabase();
-    const updatedAt = new Date("2026-12-01T12:00:00.000Z");
-    db.$["select.orderBy"].mockResolvedValue([
-      { id: 9, slug: "pares", updatedAt },
-      { id: 8, slug: "combo", updatedAt },
-    ]);
+    db.$["select.orderBy"].mockResolvedValue(rows);
     db.$["select.where"].mockImplementation(async (where: unknown) =>
       renderQuery(where).sql.startsWith('"promotion_translation"')
-        ? await Promise.resolve([
-            { locale: "es", name: "Armá tu combo", promotionId: 8 },
-            { locale: "en", name: "Build your combo", promotionId: 8 },
-            { locale: "es", name: "Pares", promotionId: 9 },
-          ])
+        ? await Promise.resolve(texts)
         : await Promise.resolve([])
     );
 
-    await expect(
-      listRunningPromotionPages(db as never, {
-        locale: "en",
-        storeId: STORE_ID,
-        today: TODAY,
-      })
-    ).resolves.toEqual([
-      { name: "Pares", slug: "pares", updatedAt },
-      { name: "Build your combo", slug: "combo", updatedAt },
+    return {
+      db,
+      list: async (locale: "en" | "es") =>
+        await listRunningPromotionPages(db as never, {
+          locale,
+          storeId: STORE_ID,
+          today: TODAY,
+        }),
+    };
+  }
+
+  test("lists the running promotions' addresses, newest first, each with its rule, named and described in the language asked or Spanish (FER-099)", async () => {
+    const updatedAt = new Date("2026-12-01T12:00:00.000Z");
+    const { db, list } = setup({
+      rows: [
+        makeListRow({
+          bundlePriceAmount: 50_000,
+          bundleQuantity: 2,
+          id: 9,
+          slug: "pares",
+        }),
+        makeListRow(),
+      ],
+      texts: [
+        {
+          description: "Llevá tres por $ 600.",
+          locale: "es",
+          name: "Armá tu combo",
+          promotionId: 8,
+        },
+        { description: null, locale: "es", name: "Pares", promotionId: 9 },
+        {
+          description: "Two for 500.",
+          locale: "en",
+          name: "Pairs",
+          promotionId: 9,
+        },
+      ],
+    });
+
+    await expect(list("en")).resolves.toEqual([
+      {
+        bundlePriceAmount: 50_000,
+        bundleQuantity: 2,
+        description: { lang: "en", text: "Two for 500." },
+        name: "Pairs",
+        slug: "pares",
+        updatedAt,
+      },
+      {
+        bundlePriceAmount: 60_000,
+        bundleQuantity: 3,
+        // Nothing in English: the Spanish name and lead, the lead saying it
+        // is Spanish.
+        description: { lang: "es", text: "Llevá tres por $ 600." },
+        name: "Armá tu combo",
+        slug: "combo",
+        updatedAt,
+      },
     ]);
     expect(db.$["select.from"].mock.calls[0]).toEqual([promotion]);
     expect(renderQuery(db.$["select.where"].mock.calls[0]?.[0])).toEqual({
@@ -250,16 +312,37 @@ describe("listRunningPromotionPages", () => {
     });
   });
 
-  test("with none running, reads no names", async () => {
-    const db = createMockDatabase();
+  test("a promotion with no lead in either language is described by nothing of its own", async () => {
+    const { list } = setup({
+      texts: [
+        { description: null, locale: "es", name: "Combo", promotionId: 8 },
+      ],
+    });
 
-    await expect(
-      listRunningPromotionPages(db as never, {
-        locale: "es",
-        storeId: STORE_ID,
-        today: TODAY,
-      })
-    ).resolves.toEqual([]);
+    await expect(list("es")).resolves.toMatchObject([
+      { description: null, name: "Combo" },
+    ]);
+  });
+
+  test.each([
+    ["another kind", makeListRow({ kind: "percent" })],
+    ["a combo with no quantity", makeListRow({ bundleQuantity: null })],
+    ["a combo with no price", makeListRow({ bundlePriceAmount: null })],
+  ])(
+    "%s has no page, so it is left out, as `getPromotionPage` leaves it",
+    async (_case, row) => {
+      const { list } = setup({
+        rows: [row, makeListRow({ id: 7, slug: "otra" })],
+      });
+
+      await expect(list("es")).resolves.toMatchObject([{ slug: "otra" }]);
+    }
+  );
+
+  test("with none running, reads no names", async () => {
+    const { db, list } = setup({ rows: [] });
+
+    await expect(list("es")).resolves.toEqual([]);
     expect(
       db.$["select.where"].mock.calls.map(([where]) => renderQuery(where).sql)
     ).toEqual([`("promotion"."storeId" = $1 and ${running(2)})`]);
