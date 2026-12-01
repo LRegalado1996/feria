@@ -31,7 +31,7 @@ function setup({ fails = false }: { fails?: boolean } = {}) {
     fails
       ? createOrpcErrorHandler("page.create", {
           code: "CONFLICT",
-          message: "Another page or category already has that address",
+          message: "Another page, list or category already has that address",
           status: 409,
         })
       : createOrpcHandler("page.create", write)
@@ -66,7 +66,7 @@ describe("useCreatePage", () => {
 
     await expect(result.current.mutateAsync(INPUT)).rejects.toMatchObject({
       code: "CONFLICT",
-      message: "Another page or category already has that address",
+      message: "Another page, list or category already has that address",
     });
 
     expect(invalidateQueries.mock.calls).toEqual([]);

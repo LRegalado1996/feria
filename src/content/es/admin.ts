@@ -682,7 +682,8 @@ export const admin = {
         seoTitleTooLong: "Usá hasta 70 caracteres.",
         slugInvalid:
           "Usá letras minúsculas, números y guiones, y una dirección que la tienda no use.",
-        slugTaken: "Ya hay una página o una categoría en esa dirección.",
+        slugTaken:
+          "Ya hay una página, una lista o una categoría en esa dirección.",
       },
       fields: {
         homeNoHeader: "La home no va en el encabezado: el logo ya lleva ahí.",
@@ -829,6 +830,7 @@ export const admin = {
   storeSections: {
     categories: "Categorías",
     filters: "Filtros",
+    lists: "Listas",
     metrics: "Métricas",
     orders: "Pedidos",
     pages: "Páginas",

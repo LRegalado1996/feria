@@ -6,6 +6,7 @@ import { common } from "./common";
 import { design } from "./design";
 import { environment } from "./environment";
 import { errors } from "./errors";
+import { lists } from "./lists";
 import { locale } from "./locale";
 import { metadata } from "./metadata";
 import { promotions } from "./promotions";
@@ -28,6 +29,7 @@ export const es = {
   design,
   environment,
   errors,
+  lists,
   locale,
   metadata,
   promotions,

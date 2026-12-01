@@ -5,6 +5,7 @@ import {
   Funnel,
   Files,
   KeyRound,
+  LayoutList,
   type LucideIcon,
   Settings,
   ShoppingBag,
@@ -37,6 +38,7 @@ import type { Locale } from "@/lib/i18n/config";
 const SECTION_ICONS = {
   categories: Folder,
   filters: Funnel,
+  lists: LayoutList,
   pages: Files,
   metrics: ChartColumn,
   orders: ShoppingBag,

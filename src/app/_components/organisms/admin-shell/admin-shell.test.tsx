@@ -139,6 +139,7 @@ describe("AdminShell", () => {
         ["Orders", "/en/admin/orders", null],
         ["Articles", "/en/admin/products", null],
         ["Categories", "/en/admin/categories", "page"],
+        ["Lists", "/en/admin/lists", null],
         ["Filters", "/en/admin/filters", null],
         ["Promotions", "/en/admin/promotions", null],
         ["Pages", "/en/admin/pages", null],
@@ -154,6 +155,7 @@ describe("AdminShell", () => {
         ["Pedidos", "/admin/orders", null],
         ["Artículos", "/admin/products", null],
         ["Categorías", "/admin/categories", "page"],
+        ["Listas", "/admin/lists", null],
         ["Filtros", "/admin/filters", null],
         ["Promociones", "/admin/promotions", null],
         ["Páginas", "/admin/pages", null],
@@ -163,7 +165,7 @@ describe("AdminShell", () => {
       ],
     ],
   ] as const)(
-    "in %s, lists the nine sections, the orders first, the one on screen current",
+    "in %s, lists the ten sections, the orders first, the one on screen current",
     (locale, name, expected) => {
       const { banner, links } = setup({ locale, section: "categories" });
 
@@ -178,7 +180,7 @@ describe("AdminShell", () => {
       .getAllByRole("link")
       .map((link) => link.querySelector("svg"));
     expect(icons.map((icon) => icon?.getAttribute("aria-hidden"))).toEqual(
-      Array.from({ length: 9 }, () => "true")
+      Array.from({ length: 10 }, () => "true")
     );
     // One drawing per section, none shared.
     const drawings = icons.map((icon) =>
@@ -186,7 +188,7 @@ describe("AdminShell", () => {
         (name) => name.startsWith("lucide-") && name !== "lucide-icon"
       )
     );
-    expect(new Set(drawings).size).toBe(9);
+    expect(new Set(drawings).size).toBe(10);
     expect(drawings).not.toContain(undefined);
   });
 
