@@ -4,6 +4,7 @@ export const seo: Dictionary["seo"] = {
   llms: {
     articles: "Articles",
     categories: "Categories",
+    collections: "Lists",
     catalog: "Full catalog",
     contact: "Contact",
     otherLanguage: "Versión en español",

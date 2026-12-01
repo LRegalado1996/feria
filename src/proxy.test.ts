@@ -187,7 +187,10 @@ describe("proxy: the store's addresses", () => {
   const ARRIVED = new Date("2026-11-25T12:00:00.000Z");
   const UNKNOWN = "/__unknown__/__unknown__/__unknown__";
 
-  /** A store with a group and its category, the home and a draft. */
+  /**
+   * A store with a group and its category, the home, a draft and a
+   * published list.
+   */
   function makeAddresses(
     overrides: Partial<StoreAddresses> = {}
   ): StoreAddresses {
@@ -196,6 +199,7 @@ describe("proxy: the store's addresses", () => {
         { path: "/bijouterie", slug: "bijouterie" },
         { path: "/bijouterie/anillos", slug: "anillos" },
       ],
+      collections: ["ojo-turco"],
       pages: [
         { isHome: true, isPublished: true, slug: "home" },
         { isHome: false, isPublished: false, slug: "ofertas" },
@@ -286,6 +290,29 @@ describe("proxy: the store's addresses", () => {
       rewrittenTo: `${ORIGIN}/es/promos/combo`,
       status: 200,
     });
+  });
+
+  test("lets a published list's page go on to its route, in both languages (FER-096)", async () => {
+    setup({ fresh: null });
+
+    expect(await answer("/ojo-turco")).toEqual({
+      cacheControl: null,
+      redirectedTo: null,
+      rewrittenTo: `${ORIGIN}/es/ojo-turco`,
+      status: 200,
+    });
+    expect(await answer("/en/ojo-turco")).toMatchObject({
+      rewrittenTo: null,
+      status: 200,
+    });
+    expect(mocks.storeAddressesSince).not.toHaveBeenCalled();
+  });
+
+  test("a list the addresses do not hold, a draft, is the not-found page even for a signed-in admin, who is not asked", async () => {
+    setup({ admin: true });
+
+    expect(await answer("/verano")).toEqual(notFound("es"));
+    expect(mocks.isAdminRequest).not.toHaveBeenCalled();
   });
 
   test("decides an unknown address on a read that started once the request arrived, never on the kept one", async () => {

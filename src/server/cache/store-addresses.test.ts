@@ -47,6 +47,7 @@ const TIMEOUT = 2000;
 function makeAddresses(slug: string): StoreAddresses {
   return {
     categories: [{ path: `/${slug}`, slug }],
+    collections: [],
     pages: [],
     promotions: [],
   };
@@ -366,7 +367,10 @@ describe("currentStoreAddresses and storeAddressesSince", () => {
     tx.query.store.findFirst
       .mockRejectedValueOnce(outage)
       .mockResolvedValueOnce({ categories: [], homePageId: null, id: 7 });
-    tx.$["select.where"].mockResolvedValue([{ slug: "combo" }]);
+    // The published lists, then the promotions of the day.
+    tx.$["select.where"]
+      .mockResolvedValueOnce([{ slug: "ojo-turco" }])
+      .mockResolvedValueOnce([{ slug: "combo" }]);
 
     await expect(currentStoreAddresses()).resolves.toBeNull();
     expect(captureExceptionWithScope).toHaveBeenCalledExactlyOnceWith(outage, {
@@ -375,6 +379,7 @@ describe("currentStoreAddresses and storeAddressesSince", () => {
 
     await expect(storeAddressesSince(Date.now() + 1)).resolves.toEqual({
       categories: [],
+      collections: ["ojo-turco"],
       pages: [],
       promotions: ["combo"],
     });
@@ -389,7 +394,7 @@ describe("currentStoreAddresses and storeAddressesSince", () => {
       expect.any(Function)
     );
     // The promotions that run on the store's day, not UTC's.
-    expect(renderQuery(tx.$["select.where"].mock.calls[0]?.[0]).params).toEqual(
+    expect(renderQuery(tx.$["select.where"].mock.calls[1]?.[0]).params).toEqual(
       [7, true, "2026-11-25", "2026-11-25"]
     );
     expect(database.$.transaction.mock.calls).toEqual([

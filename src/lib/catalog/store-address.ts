@@ -31,12 +31,17 @@ export const OWN_ROUTES: readonly string[] = [
 ];
 
 /**
- * What the proxy knows of the store's addresses: its categories, its pages
- * and its running promotions.
+ * What the proxy knows of the store's addresses: its categories, its
+ * pages, its published lists and its running promotions.
  */
 export interface StoreAddresses {
   /** Every category and group, shown or not, at its page's address. */
   categories: readonly { path: string; slug: string }[];
+  /**
+   * The slugs of the published lists (FER-096), each a page at `/<slug>`:
+   * a draft has none, for anyone.
+   */
+  collections: readonly string[];
   /** Every page built from sections (FER-060), drafts included. */
   pages: readonly { isHome: boolean; isPublished: boolean; slug: string }[];
   /**
@@ -145,9 +150,10 @@ export function decidesAddress(pathname: string): boolean {
 /**
  * The answer for `pathname` (without its language) as the store's routes
  * give it: a promotion's page while it runs (FER-093); else a page built
- * from sections first, then a category, the one named by the last segment,
- * as `(store)/catalog-page.tsx` reads it.
- * `null` for every address the proxy does not decide ({@link decidesAddress}).
+ * from sections first, then a published list (FER-096), then a category,
+ * the one named by the last segment, as `(store)/catalog-page.tsx` reads
+ * it. `null` for every address the proxy does not decide
+ * ({@link decidesAddress}).
  */
 export function answerAddress(
   addresses: StoreAddresses,
@@ -181,6 +187,12 @@ export function answerAddress(
 
   if (page) {
     return page.isPublished ? { kind: "page" } : { kind: "draft" };
+  }
+
+  // A draft list is not listed: it falls to the categories, which never
+  // share its address, and is the store's not-found page.
+  if (addresses.collections.includes(first)) {
+    return { kind: "page" };
   }
 
   return categoryAnswer(addresses, first, asked) ?? { kind: "unknown" };

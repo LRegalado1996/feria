@@ -12,11 +12,16 @@ const services = vi.hoisted(() => ({
   findIndexableStore: vi.fn(),
   listIndexableArticles: vi.fn(),
   listIndexableCategories: vi.fn(),
+  listIndexableCollections: vi.fn(),
   listIndexablePages: vi.fn(),
   listRunningPromotionPages: vi.fn(),
 }));
 
 vi.mock("next/server", () => ({ connection: services.connection }));
+
+vi.mock("@/server/services/collection-page", () => ({
+  listIndexableCollections: services.listIndexableCollections,
+}));
 
 vi.mock("@/server/services/page-settings", () => ({
   listIndexablePages: services.listIndexablePages,
@@ -61,6 +66,9 @@ function setup({
   ]);
   services.listIndexableCategories.mockResolvedValue([
     { name: "Anillos", path: "/bijouterie/anillos", slug: "anillos" },
+  ]);
+  services.listIndexableCollections.mockResolvedValue([
+    { name: "Ojo turco", path: "/ojo-turco", updatedAt: new Date() },
   ]);
   services.listIndexablePages.mockResolvedValue([
     { name: "Regalos", path: "/regalos", updatedAt: new Date() },
@@ -126,6 +134,14 @@ describe("GET /[locale]/llms.txt", () => {
         { storeId: 7 }
       );
       expect(services.listIndexableCategories).toHaveBeenCalledExactlyOnceWith(
+        db,
+        { locale, storeId: 7 }
+      );
+      // The store's published lists (FER-096), in the file's language.
+      expect(body).toContain(
+        `(${ORIGIN}${locale === "en" ? "/en" : ""}/ojo-turco)`
+      );
+      expect(services.listIndexableCollections).toHaveBeenCalledExactlyOnceWith(
         db,
         { locale, storeId: 7 }
       );

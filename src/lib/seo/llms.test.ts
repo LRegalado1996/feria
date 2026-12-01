@@ -47,6 +47,7 @@ function build(overrides: Partial<StoreLlmsInput> = {}) {
   return buildStoreLlms({
     articles: [makeArticle()],
     categories: [{ name: "Anillos", path: "/bijouterie/anillos" }],
+    collections: [{ name: "Ojo turco", path: "/ojo-turco" }],
     copy: (locale === "es" ? es : en).seo.llms,
     currencyCode: "UYU",
     locale,
@@ -120,7 +121,7 @@ describe("buildStoreLlms", () => {
     expect(build()).not.toContain("## Promociones");
   });
 
-  test("writes the store in Spanish: H1, summary, description, categories, articles and the optional links", () => {
+  test("writes the store in Spanish: H1, summary, description, categories, lists, pages, articles and the optional links", () => {
     expect(build()).toBe(
       [
         "# LR Market",
@@ -132,6 +133,10 @@ describe("buildStoreLlms", () => {
         "## Categorías",
         "",
         `- [Anillos](${ORIGIN}/bijouterie/anillos)`,
+        "",
+        "## Listas",
+        "",
+        `- [Ojo turco](${ORIGIN}/ojo-turco)`,
         "",
         "## Páginas",
         "",
@@ -163,6 +168,10 @@ describe("buildStoreLlms", () => {
         "## Categories",
         "",
         `- [Anillos](${ORIGIN}/en/bijouterie/anillos)`,
+        "",
+        "## Lists",
+        "",
+        `- [Ojo turco](${ORIGIN}/en/ojo-turco)`,
         "",
         "## Pages",
         "",
@@ -204,6 +213,7 @@ describe("buildStoreLlms", () => {
         }),
       ],
       categories: [],
+      collections: [],
       locale: "en",
       pages: [],
       store: makeStore({
@@ -238,6 +248,7 @@ describe("buildStoreLlms", () => {
       build({
         articles: [],
         categories: [],
+        collections: [],
         pages: [],
         store: makeStore({ translations: [] }),
       })

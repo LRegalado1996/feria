@@ -11,7 +11,10 @@ import {
   UNKNOWN_ADDRESS_PATH,
 } from "./store-address";
 
-/** A store with a group and its category, a loose category and three pages. */
+/**
+ * A store with a group and its category, a loose category, three pages
+ * and a published list.
+ */
 function makeAddresses(
   overrides: Partial<StoreAddresses> = {}
 ): StoreAddresses {
@@ -21,6 +24,7 @@ function makeAddresses(
       { path: "/bijouterie/anillos", slug: "anillos" },
       { path: "/burbujeros", slug: "burbujeros" },
     ],
+    collections: ["ojo-turco"],
     pages: [
       { isHome: true, isPublished: true, slug: "home" },
       { isHome: false, isPublished: true, slug: "regalos" },
@@ -150,6 +154,12 @@ describe("answerAddress", () => {
     ["/burbujeros", { kind: "page" }],
     ["/regalos", { kind: "page" }],
     ["/ofertas", { kind: "draft" }],
+    // A published list's page (FER-096); a draft list is not listed at all.
+    ["/ojo-turco", { kind: "page" }],
+    ["/%6Fjo-turco", { kind: "page" }],
+    ["/verano", { kind: "unknown" }],
+    // A list is one segment only.
+    ["/bijouterie/ojo-turco", { kind: "unknown" }],
     ["/no-such", { kind: "unknown" }],
     ["/bijouterie/no-such", { kind: "unknown" }],
     // A page is one segment only.
@@ -219,6 +229,25 @@ describe("answerAddress", () => {
     expect(answerAddress(addresses, "/anillos")).toEqual({ kind: "draft" });
   });
 
+  test("a page comes before a list, and a list before a category, at the same address, as the route reads them", () => {
+    // The address space keeps them apart; the order is the route's anyway,
+    // for the seconds an address moves from one to another.
+    expect(
+      answerAddress(
+        makeAddresses({
+          collections: ["ofertas"],
+          pages: [{ isHome: false, isPublished: false, slug: "ofertas" }],
+        }),
+        "/ofertas"
+      )
+    ).toEqual({ kind: "draft" });
+    // A group's category asked without its group would be a redirect; a
+    // list there is its page.
+    expect(
+      answerAddress(makeAddresses({ collections: ["anillos"] }), "/anillos")
+    ).toEqual({ kind: "page" });
+  });
+
   test.each(["/", "/productos", "/a/b/c", "/admin/x"])(
     "leaves %s to its own route",
     (pathname) => {
@@ -226,10 +255,10 @@ describe("answerAddress", () => {
     }
   );
 
-  test("a store with no category or page knows no address", () => {
+  test("a store with no category, page or list knows no address", () => {
     expect(
       answerAddress(
-        { categories: [], pages: [], promotions: [] },
+        { categories: [], collections: [], pages: [], promotions: [] },
         "/bijouterie"
       )
     ).toEqual({ kind: "unknown" });
