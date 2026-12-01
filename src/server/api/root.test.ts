@@ -1,6 +1,7 @@
 import { expect, test, vi } from "vitest";
 
 import { appRouter } from "./root";
+import { collectionRouter } from "./routers/collection";
 import { comingSoonRouter } from "./routers/coming-soon";
 import { metricsRouter } from "./routers/metrics";
 import { orderRouter } from "./routers/order";
@@ -24,6 +25,7 @@ test("mounts each domain router at its own key, and nothing else", () => {
     "attribute",
     "catalog",
     "category",
+    "collection",
     "comingSoon",
     "metrics",
     "order",
@@ -34,6 +36,7 @@ test("mounts each domain router at its own key, and nothing else", () => {
     "upload",
     "user",
   ]);
+  expect(appRouter.collection).toBe(collectionRouter);
   expect(appRouter.comingSoon).toBe(comingSoonRouter);
   expect(appRouter.metrics).toBe(metricsRouter);
   expect(appRouter.page).toBe(pageRouter);

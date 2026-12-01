@@ -343,9 +343,13 @@ describe("createCategory", () => {
     expect(renderQuery(db.$.execute.mock.calls[0]?.[0])).toEqual(LOCK);
     expect(selectWheres()).toEqual([
       { params: [STORE_ID, "es", "Collares"], sql: NAME_FREE_SQL },
+      // Its place, after the store's categories.
       { params: [STORE_ID], sql: STORE_SQL },
-      // The store's pages share the address space (FER-060).
+      // The address space: the categories, the pages (FER-060) and the
+      // lists (FER-095) share `/<slug>`.
+      { params: [STORE_ID], sql: STORE_SQL },
       { params: [STORE_ID], sql: '"page"."storeId" = $1' },
+      { params: [STORE_ID], sql: '"collection"."storeId" = $1' },
     ]);
     expect(db.$.insert.mock.calls).toEqual([[category], [categoryTranslation]]);
     expect(db.$["insert.values"].mock.calls).toEqual([
@@ -368,11 +372,17 @@ describe("createCategory", () => {
     );
   });
 
-  test("never takes a page's address: pages share `/<slug>` (FER-060)", async () => {
+  test.each([
+    ["a page's: pages share `/<slug>` (FER-060)", '"page"."storeId" = $1'],
+    [
+      "a list's: lists share `/<slug>` (FER-095)",
+      '"collection"."storeId" = $1',
+    ],
+  ])("never takes %s", async (_holder, holderSql) => {
     const { db } = setup();
     const answer = db.$["select.where"].getMockImplementation();
     db.$["select.where"].mockImplementation(async (where: unknown) =>
-      renderQuery(where).sql === '"page"."storeId" = $1'
+      renderQuery(where).sql === holderSql
         ? await Promise.resolve([{ slug: "collares" }])
         : await answer?.(where)
     );

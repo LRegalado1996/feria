@@ -60,6 +60,11 @@ interface MockChain {
   "select.limit": MockFn;
   "select.orderBy": MockFn;
   "select.where": MockFn;
+  selectDistinctOn: MockFn;
+  "selectDistinctOn.from": MockFn;
+  "selectDistinctOn.innerJoin": MockFn;
+  "selectDistinctOn.orderBy": MockFn;
+  "selectDistinctOn.where": MockFn;
   transaction: MockFn;
   update: MockFn;
   "update.returning": MockFn;

@@ -14,6 +14,11 @@ import {
   productImageTranslation,
   productTranslation,
 } from "./catalog";
+import {
+  collection,
+  collectionProduct,
+  collectionTranslation,
+} from "./collection";
 import { customerOrder, orderItem, orderStatusEvent } from "./order";
 import {
   announcement,
@@ -337,6 +342,37 @@ export const featuredProductRelations = relations(
   ({ one }) => ({
     product: one(product, {
       fields: [featuredProduct.productId],
+      references: [product.id],
+    }),
+  })
+);
+
+export const collectionRelations = relations(collection, ({ many, one }) => ({
+  // In the list's order once read by `position` (FER-095).
+  products: many(collectionProduct),
+  store: one(store, { fields: [collection.storeId], references: [store.id] }),
+  translations: many(collectionTranslation),
+}));
+
+export const collectionTranslationRelations = relations(
+  collectionTranslation,
+  ({ one }) => ({
+    collection: one(collection, {
+      fields: [collectionTranslation.collectionId],
+      references: [collection.id],
+    }),
+  })
+);
+
+export const collectionProductRelations = relations(
+  collectionProduct,
+  ({ one }) => ({
+    collection: one(collection, {
+      fields: [collectionProduct.collectionId],
+      references: [collection.id],
+    }),
+    product: one(product, {
+      fields: [collectionProduct.productId],
       references: [product.id],
     }),
   })

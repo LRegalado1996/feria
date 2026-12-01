@@ -1,7 +1,13 @@
 import { describe, expect, test } from "vitest";
 
 import type { CreatePageValues } from "@/lib/schemas/page";
-import { category, page, pageTranslation, store } from "@/server/db/schema";
+import {
+  category,
+  collection,
+  page,
+  pageTranslation,
+  store,
+} from "@/server/db/schema";
 import { createMockDatabase, type MockDatabase } from "@/server/test/context";
 import { renderQuery } from "@/server/test/render-sql";
 
@@ -71,21 +77,24 @@ function makeTranslations() {
 
 /**
  * A database whose `select` chains answer by the table their `from` named:
- * the store's row (its home), a category or a page holding a slug, the page
- * a write is about.
+ * the store's row (its home), the categories, pages and lists holding an
+ * address, the page a write is about.
  */
 function setup({
   categories = [],
+  collections = [],
   home = HOME_ID,
   pages = [],
 }: {
   categories?: unknown[];
+  collections?: unknown[];
   home?: number | null;
   pages?: unknown[];
 } = {}) {
   const db = createMockDatabase();
   const rows = new Map<unknown, unknown[]>([
     [category, categories],
+    [collection, collections],
     [page, pages],
     [store, home === null ? [] : [{ homePageId: home }]],
   ]);
@@ -197,18 +206,15 @@ describe("createPage", () => {
     ).resolves.toEqual({ id: PAGE_ID, slug: "regalos" });
 
     expect(locksOf(db)).toEqual(LOCKS);
+    // The address space the categories, the pages and the lists share
+    // (`takenAddresses`), read under the categories' lock.
     expect(readsOf(db)).toEqual({
       locks: [],
-      tables: [category, page],
+      tables: [category, page, collection],
       wheres: [
-        {
-          params: [STORE_ID, "regalos"],
-          sql: '("category"."storeId" = $1 and "category"."slug" = $2)',
-        },
-        {
-          params: [STORE_ID, "regalos"],
-          sql: '("page"."storeId" = $1 and "page"."slug" = $2)',
-        },
+        { params: [STORE_ID], sql: '"category"."storeId" = $1' },
+        { params: [STORE_ID], sql: '"page"."storeId" = $1' },
+        { params: [STORE_ID], sql: '"collection"."storeId" = $1' },
       ],
     });
     expect(db.$.insert.mock.calls).toEqual([[page], [pageTranslation]]);
@@ -298,8 +304,9 @@ describe("createPage", () => {
   );
 
   test.each([
-    ["a category", { categories: [{ id: 3 }] }],
-    ["another page", { pages: [{ id: 2 }] }],
+    ["a category", { categories: [{ slug: "regalos" }] }],
+    ["another page", { pages: [{ slug: "regalos" }] }],
+    ["a list (FER-095)", { collections: [{ slug: "regalos" }] }],
   ])(
     "refuses an address %s has as CONFLICT, inserting nothing",
     async (_holder, taken) => {
@@ -309,7 +316,7 @@ describe("createPage", () => {
         createPage(tx, { storeId: STORE_ID, values: makeValues() })
       ).rejects.toMatchObject({
         code: "CONFLICT",
-        message: "Another page or category already has that address",
+        message: "Another page, list or category already has that address",
       });
       expect(db.$.insert).not.toHaveBeenCalled();
     }
@@ -351,21 +358,20 @@ describe("updatePage", () => {
     expect(locksOf(db)).toEqual(LOCKS);
     expect(readsOf(db)).toEqual({
       locks: ["update", "update"],
-      tables: [store, page, category, page],
+      tables: [store, page, category, page, collection],
       wheres: [
         { params: [STORE_ID], sql: '"store"."id" = $1' },
         {
           params: [PAGE_ID, STORE_ID],
           sql: '("page"."id" = $1 and "page"."storeId" = $2)',
         },
+        { params: [STORE_ID], sql: '"category"."storeId" = $1' },
+        // This page's own address is not one that is taken.
         {
-          params: [STORE_ID, "navidad"],
-          sql: '("category"."storeId" = $1 and "category"."slug" = $2)',
+          params: [STORE_ID, PAGE_ID],
+          sql: '("page"."storeId" = $1 and "page"."id" <> $2)',
         },
-        {
-          params: [STORE_ID, "navidad", PAGE_ID],
-          sql: '("page"."storeId" = $1 and "page"."slug" = $2 and "page"."id" <> $3)',
-        },
+        { params: [STORE_ID], sql: '"collection"."storeId" = $1' },
       ],
     });
     expect(db.$.update).toHaveBeenCalledExactlyOnceWith(page);
