@@ -89,12 +89,26 @@ interface PromotionOptions {
 }
 
 /**
- * A list of the store's (FER-095), last in the lists' order, named in
- * Spanish, holding `productIds` in that order: a draft unless published.
+ * A list of the store's (FER-095), last in the lists' order unless placed,
+ * named in Spanish (and English when given), holding `productIds` in that
+ * order: a draft unless published. Its page's intro texts and cover
+ * (FER-096) when given; the cover's photos are the seed's, which
+ * `next/image` serves without the Blob store.
  */
 interface CollectionOptions {
+  cover?: SeedImage;
+  coverPhone?: SeedImage;
+  descriptionEn?: string;
+  descriptionEs?: string;
   isPublished?: boolean;
+  /** Needed for `descriptionEn`: the English texts live under it. */
+  nameEn?: string;
   nameEs: string;
+  /**
+   * Its place in the lists' order, which a list's page suggests the others
+   * in (FER-096): after every other list unless given.
+   */
+  position?: number;
   productIds?: number[];
   slug: string;
 }
@@ -155,7 +169,10 @@ export interface DbFixture {
         parentId?: number;
         slug: string;
       }) => Promise<{ id: number; slug: string }>;
-      /** A list of the store (`CollectionOptions`), last in its order. */
+      /**
+       * A list of the store (`CollectionOptions`), last in its order unless
+       * placed (`position`).
+       */
       createCollection: (options: CollectionOptions) => Promise<{
         id: number;
         slug: string;
@@ -279,17 +296,31 @@ export const test = userTest.extend<DbFixture>({
           },
 
           createCollection: async ({
+            cover,
+            coverPhone,
+            descriptionEn,
+            descriptionEs,
             isPublished = false,
+            nameEn,
             nameEs,
+            position,
             productIds = [],
             slug,
           }) => {
             const [created] = await db
               .insert(collection)
               .values({
+                coverHeight: cover?.height,
+                coverPhoneHeight: coverPhone?.height,
+                coverPhoneUrl: coverPhone?.url,
+                coverPhoneWidth: coverPhone?.width,
+                coverUrl: cover?.url,
+                coverWidth: cover?.width,
                 isPublished,
                 // After every list of the store, as the admin adds one.
-                position: sql`(select coalesce(max(${collection.position}), -1) + 1 from ${collection} where ${collection.storeId} = ${storeId})`,
+                position:
+                  position ??
+                  sql`(select coalesce(max(${collection.position}), -1) + 1 from ${collection} where ${collection.storeId} = ${storeId})`,
                 slug,
                 storeId,
               })
@@ -300,11 +331,24 @@ export const test = userTest.extend<DbFixture>({
             }
 
             seeded.collectionIds.push(created.id);
-            await db.insert(collectionTranslation).values({
-              collectionId: created.id,
-              locale: "es",
-              name: nameEs,
-            });
+            await db.insert(collectionTranslation).values([
+              {
+                collectionId: created.id,
+                description: descriptionEs,
+                locale: "es",
+                name: nameEs,
+              },
+              ...(nameEn
+                ? [
+                    {
+                      collectionId: created.id,
+                      description: descriptionEn,
+                      locale: "en" as const,
+                      name: nameEn,
+                    },
+                  ]
+                : []),
+            ]);
 
             if (productIds.length > 0) {
               await db.insert(collectionProduct).values(
