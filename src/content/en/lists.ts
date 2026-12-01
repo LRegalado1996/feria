@@ -59,6 +59,7 @@ export const lists: Dictionary["lists"] = {
       heading: "Delete the list",
     },
     errors: {
+      gone: "This list no longer exists.",
       load: "We couldn't load the list.",
     },
   },

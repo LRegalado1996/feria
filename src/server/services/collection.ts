@@ -7,6 +7,7 @@ import { type CoverImage, imageOf } from "@/lib/catalog/cover";
 import type { Locale } from "@/lib/i18n/config";
 import {
   COLLECTION_ARTICLE_NOT_FOUND,
+  COLLECTION_NOT_FOUND,
   COLLECTION_PRODUCTS_MAX,
   type CreateCollectionValues,
   type UpdateCollectionValues,
@@ -36,7 +37,7 @@ interface StoreScope {
 }
 
 function notFound() {
-  return new ORPCError("NOT_FOUND", { message: "List not found" });
+  return new ORPCError("NOT_FOUND", { message: COLLECTION_NOT_FOUND });
 }
 
 /**

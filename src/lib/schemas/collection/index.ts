@@ -135,6 +135,12 @@ export type UpdateCollectionValues = z.infer<typeof updateCollectionSchema>;
  */
 export const COLLECTION_ARTICLE_NOT_FOUND = "Article not found";
 
+/**
+ * What a read or a write of a list answers when the store has no such list
+ * (another tab deleted it): its screens take it as already gone.
+ */
+export const COLLECTION_NOT_FOUND = "List not found";
+
 /** Every list of the store, once each, in the new order. */
 export const reorderCollectionsSchema = z.object({
   ids: z

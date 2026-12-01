@@ -29,6 +29,7 @@ import { interpolate } from "@/lib/i18n/interpolate";
 import { localizePath } from "@/lib/i18n/paths";
 import {
   COLLECTION_ARTICLE_NOT_FOUND,
+  COLLECTION_NOT_FOUND,
   type UpdateCollectionValues,
 } from "@/lib/schemas/collection";
 
@@ -37,6 +38,15 @@ export interface CollectionEditorProps {
 }
 
 const CARD = "rounded-lg border bg-card p-4 text-card-foreground md:p-6";
+
+/** Whether a refusal says the list itself is gone (another tab deleted it). */
+function isListGone(error: unknown): boolean {
+  return (
+    error instanceof ORPCError &&
+    error.code === "NOT_FOUND" &&
+    error.message === COLLECTION_NOT_FOUND
+  );
+}
 
 /** A text in `locale`, else its Spanish one. */
 function inLocale(es: string, en: string | null, locale: Locale): string {
@@ -50,7 +60,8 @@ function inLocale(es: string, en: string | null, locale: Locale): string {
  * bar and under the thumb on a phone, enabled once React owns the page and
  * while no photo is on its way; then deleting it, which asks first and
  * leads back to the lists. A save says how it ended in a toast; a refused
- * address is said under the address too.
+ * address is said under the address too. A list deleted elsewhere is taken
+ * as gone: a save or a delete says so and leads back, reporting nothing.
  */
 function CollectionEditor({ collectionId }: CollectionEditorProps) {
   const { common, lists: copy } = useDictionary();
@@ -94,6 +105,14 @@ function CollectionEditor({ collectionId }: CollectionEditorProps) {
         return "missing";
       }
 
+      // Deleted elsewhere: nothing to save it into, nor anything to report.
+      if (isListGone(error)) {
+        toast.error(copy.editor.errors.gone);
+        router.push(listPath);
+
+        return "failed";
+      }
+
       reportError(error, { action: "Lists.save_list" });
       toast.error(copy.form.failed);
 
@@ -104,13 +123,19 @@ function CollectionEditor({ collectionId }: CollectionEditorProps) {
   const confirmDelete = async () => {
     try {
       await deleteCollection.mutateAsync({ id: collectionId });
-      toast.success(copy.deleted);
-      router.push(listPath);
     } catch (error) {
-      reportError(error, { action: "Lists.delete_list" });
-      toast.error(copy.errors.delete);
-      setDeleting(false);
+      // Deleted elsewhere first: gone all the same, and nothing to report.
+      if (!isListGone(error)) {
+        reportError(error, { action: "Lists.delete_list" });
+        toast.error(copy.errors.delete);
+        setDeleting(false);
+
+        return;
+      }
     }
+
+    toast.success(copy.deleted);
+    router.push(listPath);
   };
 
   const name = data ? inLocale(data.nameEs, data.nameEn, locale) : copy.title;

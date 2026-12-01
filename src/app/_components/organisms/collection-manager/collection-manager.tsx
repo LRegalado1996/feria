@@ -1,5 +1,6 @@
 "use client";
 
+import { ORPCError } from "@orpc/client";
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -33,7 +34,10 @@ import { useFocusAfterChange } from "@/lib/hooks/ui/use-focus-after-change";
 import type { Locale } from "@/lib/i18n/config";
 import { interpolate } from "@/lib/i18n/interpolate";
 import { localizePath } from "@/lib/i18n/paths";
-import type { CreateCollectionValues } from "@/lib/schemas/collection";
+import {
+  COLLECTION_NOT_FOUND,
+  type CreateCollectionValues,
+} from "@/lib/schemas/collection";
 import { formatInteger } from "@/lib/utils/format";
 
 /** A list's name in `locale`, else its Spanish one. */
@@ -267,8 +271,18 @@ function CollectionManager() {
       await deleteCollection.mutateAsync({ id: asked.collection.id });
       toast.success(copy.deleted);
     } catch (error) {
-      reportError(error, { action: "Lists.delete_list" });
-      toast.error(copy.errors.delete);
+      // Deleted in another tab first: gone all the same, its row with it
+      // once the lists are read again, and nothing to report.
+      if (
+        error instanceof ORPCError &&
+        error.code === "NOT_FOUND" &&
+        error.message === COLLECTION_NOT_FOUND
+      ) {
+        toast.success(copy.deleted);
+      } else {
+        reportError(error, { action: "Lists.delete_list" });
+        toast.error(copy.errors.delete);
+      }
     }
 
     setDeleting((open) => (open === asked ? null : open));

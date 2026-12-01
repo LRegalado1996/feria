@@ -62,9 +62,10 @@ const ROWS: CollectionRow[] = [
   }),
 ];
 
-type Outcome = "fail" | "hang" | "ok";
+/** How a procedure answers: as asked, never, failing, or the list gone. */
+type Outcome = "fail" | "gone" | "hang" | "ok";
 
-/** A procedure that records its input, then answers, fails or never answers. */
+/** A procedure that records its input, then answers, refuses or hangs. */
 function answer(
   path: string,
   spy: (input: unknown) => unknown,
@@ -75,6 +76,14 @@ function answer(
       code: "INTERNAL_SERVER_ERROR",
       message: "Internal server error",
       status: 500,
+    });
+  }
+
+  if (outcome === "gone") {
+    return createOrpcErrorHandler(path, {
+      code: "NOT_FOUND",
+      message: "List not found",
+      status: 404,
     });
   }
 
@@ -430,6 +439,26 @@ describe("CollectionManager: deleting", () => {
     await waitFor(() => {
       expect(screen.getByTestId("collection-add")).toHaveFocus();
     });
+  });
+
+  test("a list another tab deleted first is said deleted and its row goes, without a report", async () => {
+    const { user } = setup({ writes: { delete: "gone" } });
+    await user.click(
+      await screen.findByRole("button", { name: "Delete: Evil eye" })
+    );
+    const dialog = await screen.findByRole("dialog");
+    // The lists read after the refusal no longer hold it.
+    server.use(createOrpcHandler("collection.list", () => ROWS.slice(1)));
+
+    await user.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+    expect(await screen.findByText("List deleted.")).toBeVisible();
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("link", { name: "Edit: Evil eye" })
+      ).not.toBeInTheDocument();
+    });
+    expect(reportError).not.toHaveBeenCalled();
   });
 
   test("a failed delete says so and reports it", async () => {

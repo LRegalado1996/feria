@@ -310,27 +310,34 @@ describe("CollectionEditor", () => {
     expect(reportError).not.toHaveBeenCalled();
   });
 
-  test.each([
-    ["fail", "INTERNAL_SERVER_ERROR"],
-    ["listGone", "NOT_FOUND"],
-  ] as const)(
-    "any other failed save (%s) says so and is reported",
-    async (outcome, code) => {
-      const { save, toast } = setup({ writes: { update: outcome } });
+  test("any other failed save says so and is reported", async () => {
+    const { save, toast } = setup({ writes: { update: "fail" } });
 
-      await save();
+    await save();
 
-      expect(
-        await toast(
-          "We couldn't save the list. What you typed is still here: try again."
-        )
-      ).toBeVisible();
-      expect(reportError).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({ code }),
-        { action: "Lists.save_list" }
-      );
-    }
-  );
+    expect(
+      await toast(
+        "We couldn't save the list. What you typed is still here: try again."
+      )
+    ).toBeVisible();
+    expect(push).not.toHaveBeenCalled();
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ code: "INTERNAL_SERVER_ERROR" }),
+      { action: "Lists.save_list" }
+    );
+  });
+
+  test("saving a list deleted elsewhere says it no longer exists and leads back to the lists, without a report", async () => {
+    const { save, toast } = setup({ writes: { update: "listGone" } });
+
+    await save();
+
+    expect(await toast("This list no longer exists.")).toBeVisible();
+    await waitFor(() => {
+      expect(push).toHaveBeenCalledExactlyOnceWith("/en/admin/lists");
+    });
+    expect(reportError).not.toHaveBeenCalled();
+  });
 
   test("the save waits while a photo is on its way", async () => {
     const { finishUpload, form, saveButton, user } = setup({
@@ -370,6 +377,24 @@ describe("CollectionEditor", () => {
     });
     expect(spies.delete).toHaveBeenCalledExactlyOnceWith({ id: 4 });
     expect(await toast("List deleted.")).toBeVisible();
+  });
+
+  test("deleting a list another tab deleted first says it was deleted and leads back, without a report", async () => {
+    const { form, toast, user } = setup({ writes: { delete: "listGone" } });
+    await form();
+
+    await user.click(screen.getByTestId("collection-delete"));
+    await user.click(
+      within(await screen.findByRole("dialog")).getByRole("button", {
+        name: "Delete",
+      })
+    );
+
+    expect(await toast("List deleted.")).toBeVisible();
+    await waitFor(() => {
+      expect(push).toHaveBeenCalledExactlyOnceWith("/en/admin/lists");
+    });
+    expect(reportError).not.toHaveBeenCalled();
   });
 
   test("a delete called off deletes nothing and gives focus back to its button", async () => {

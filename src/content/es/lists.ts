@@ -58,6 +58,7 @@ export const lists = {
       heading: "Borrar la lista",
     },
     errors: {
+      gone: "Esta lista ya no existe.",
       load: "No pudimos cargar la lista.",
     },
   },
