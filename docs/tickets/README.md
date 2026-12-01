@@ -135,14 +135,15 @@ One markdown file per ticket, key `FER`. Read [the project overview](../project/
 
 ### M6 Launch
 
-| ID                                                          | Title                                                 | Priority | Status |
-| ----------------------------------------------------------- | ----------------------------------------------------- | -------- | ------ |
-| [FER-031](FER-031-launch-content.md)                        | Launch content for the fair                           | P0       | todo   |
-| [FER-032](FER-032-domain-and-launch-checklist.md)           | Custom domain and launch checklist                    | P0       | done   |
-| [FER-082](FER-082-indexnow-on-publish.md)                   | Tell Bing at once when the catalog changes (IndexNow) | P2       | todo   |
-| [FER-083](FER-083-production-errors-in-sentry.md)           | The production errors Sentry holds                    | P1       | done   |
-| [FER-088](FER-088-public-api-request-limit.md)              | A request limit on the public API                     | P2       | todo   |
-| [FER-087](FER-087-article-share-card-without-a-redirect.md) | An article's share card answers without a redirect    | P2       | todo   |
+| ID                                                          | Title                                                 | Priority | Status      |
+| ----------------------------------------------------------- | ----------------------------------------------------- | -------- | ----------- |
+| [FER-031](FER-031-launch-content.md)                        | Launch content for the fair                           | P0       | todo        |
+| [FER-032](FER-032-domain-and-launch-checklist.md)           | Custom domain and launch checklist                    | P0       | done        |
+| [FER-082](FER-082-indexnow-on-publish.md)                   | Tell Bing at once when the catalog changes (IndexNow) | P2       | todo        |
+| [FER-083](FER-083-production-errors-in-sentry.md)           | The production errors Sentry holds                    | P1       | done        |
+| [FER-088](FER-088-public-api-request-limit.md)              | A request limit on the public API                     | P2       | todo        |
+| [FER-087](FER-087-article-share-card-without-a-redirect.md) | An article's share card answers without a redirect    | P2       | todo        |
+| [FER-100](FER-100-vercel-usage-inside-the-pro-plan.md)      | Vercel's usage stays inside the Pro plan              | P0       | in progress |
 
 ## Dependency sketch
 
@@ -170,4 +171,5 @@ One markdown file per ticket, key `FER`. Read [the project overview](../project/
 everything P0 → 031 → 032
 019, 043 → 090 → 091 → 094
 090 → 093 → 092
+002, 083 → 100
 ```
