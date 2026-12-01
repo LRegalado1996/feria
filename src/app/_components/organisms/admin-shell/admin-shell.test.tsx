@@ -121,6 +121,22 @@ describe("AdminShell", () => {
     expect(banner()).toHaveClass("hidden", "md:block", "sticky", "h-dvh");
   });
 
+  test("in the phone's menu the sections scroll between the logo and the foot, which stay put; from md up the column scrolls as one", async () => {
+    const { openMenu } = setup();
+    const panel = await openMenu();
+
+    const nav = within(panel).getByRole("navigation");
+    // On a phone it shrinks to a few rows and scrolls on its own, so
+    // sign-out and the language never leave a short screen (FER-095).
+    expect(nav).toHaveClass("min-h-28", "flex-1", "overflow-y-auto");
+    // From md up it never shrinks below its links.
+    expect(nav).toHaveClass("md:min-h-auto", "md:overflow-visible");
+    const column = nav.parentElement;
+    expect(column).toHaveClass("flex", "flex-col", "overflow-y-auto");
+    expect(nav.previousElementSibling).toHaveClass("shrink-0");
+    expect(within(panel).getByTestId("admin-account")).toHaveClass("shrink-0");
+  });
+
   test("tops the sidebar with the full logo: the tag, LR and MARKET", () => {
     const { banner } = setup();
 

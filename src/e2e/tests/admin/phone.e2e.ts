@@ -281,15 +281,20 @@ test.describe("Admin on a phone", () => {
   test.describe("on a short screen, such as a phone turned sideways", () => {
     test.use({ viewport: { height: 280, width: 667 } });
 
-    test("the menu still reaches the last section and sign-out, each whole: the panel scrolls as one, never the sections alone", async ({
+    test("the menu still reaches the last section and sign-out, each whole: the sections keep a few rows, and below that the panel scrolls as one", async ({
       page,
     }) => {
       const admin = new AdminPage(page);
       await admin.goto("/admin/orders");
       await admin.openMenu();
 
-      // Whole on screen, not a sliver: sections squeezed into a scroll box
-      // of their own show a strip of the list and nothing more.
+      // The sections scroll between the logo and the foot (FER-095), but
+      // their box keeps two rows of 44 px at least, never a sliver: on a
+      // screen too short for that, the whole panel scrolls instead.
+      const sections = await admin.menu().getByRole("navigation").boundingBox();
+      expect(sections?.height ?? 0).toBeGreaterThanOrEqual(88);
+
+      // Whole on screen, not a sliver.
       for (const target of [
         admin.sectionLink("Métricas"),
         admin.menu().getByRole("button", { name: "Cerrar sesión" }),

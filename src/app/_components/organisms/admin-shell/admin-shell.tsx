@@ -98,9 +98,13 @@ function AdminShell({
 
 /**
  * What the sidebar and the phone's panel both show: the logo, the sections,
- * then the login and its controls at the foot. On a screen too short for all
- * of it (a phone turned sideways) the whole column scrolls as one, so every
- * section and sign-out stay reachable.
+ * then the login and its controls at the foot. In the phone's panel the logo
+ * and the foot stay where they are and the sections scroll between them, so
+ * sign-out and the language never leave a short screen, however many
+ * sections there are (FER-095 brought the tenth). The sections keep a few
+ * rows' height: on a screen too short even for that (a phone turned
+ * sideways) the whole column scrolls as one. From `md` up the sidebar's
+ * column scrolls as one.
  */
 function AdminSidebar({
   dictionary,
@@ -118,11 +122,11 @@ function AdminSidebar({
       <div className="shrink-0 p-6">
         <StoreLogo className="h-24" variant="full" />
       </div>
-      {/* Grows to put the login at the foot, and never shrinks below its
-          links: a scroll box of its own would be squeezed to its padding on
-          a short screen, the links clipped inside it. */}
+      {/* Grows to put the login at the foot. On a phone it shrinks to a few
+          rows and scrolls on its own; from md up it never shrinks below its
+          links, and the column scrolls instead. */}
       <AdminNav
-        className="flex-1 p-3"
+        className="min-h-28 flex-1 overflow-y-auto overscroll-contain p-3 md:min-h-auto md:overflow-visible"
         items={ADMIN_SECTIONS.map((section) => ({
           // The orders still to pack, wherever in the admin the staff is:
           // the orders screen is where a new one is announced.
@@ -140,8 +144,8 @@ function AdminSidebar({
         }))}
         label={dictionary.shell.navigation}
       />
-      {/* On a phone sign-out sits beside the login, so the menu keeps its
-          height with every section and sign-out stays on a short screen
+      {/* On a phone sign-out sits beside the login, so the menu's pinned
+          foot stays short and leaves the sections room on a short screen
           (375 x 720); from md it is a row of its own under the language
           and the theme. The order in the page stays the same at every
           width. */}
@@ -160,7 +164,7 @@ function AdminSidebar({
           <LocaleToggle />
           <div className="flex items-center gap-1">
             {/* An icon beside the theme, not a row of its own: the phone's
-                menu keeps its height, so sign-out stays on a short screen.
+                menu's pinned foot stays short, leaving the sections room.
                 Named like the theme toggle and with no tooltip: a tooltip
                 takes the first Escape, which must close the phone's menu.
                 Back to this section once the new password is saved
