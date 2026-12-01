@@ -146,11 +146,6 @@ export interface DbFixture {
        * A category of the store at the end of its list, named in Spanish
        * (and English when given). The name and slug carry the test's own tag.
        */
-      /** A list of the store (`CollectionOptions`), last in its order. */
-      createCollection: (options: CollectionOptions) => Promise<{
-        id: number;
-        slug: string;
-      }>;
       createCategory: (names: {
         /** A computer image from `public/seed/` for its page (FER-043). */
         cover?: { height: number; url: string; width: number };
@@ -160,6 +155,11 @@ export interface DbFixture {
         parentId?: number;
         slug: string;
       }) => Promise<{ id: number; slug: string }>;
+      /** A list of the store (`CollectionOptions`), last in its order. */
+      createCollection: (options: CollectionOptions) => Promise<{
+        id: number;
+        slug: string;
+      }>;
       /**
        * A promotion of the store (FER-090), "`bundleQuantity` articles for
        * `bundlePriceAmount`" (3 for $ 600 unless given), named in Spanish,
