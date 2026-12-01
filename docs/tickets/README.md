@@ -58,30 +58,31 @@ One markdown file per ticket, key `FER`. Read [the project overview](../project/
 
 ### M3 Admin
 
-| ID                                                     | Title                                                        | Priority | Status |
-| ------------------------------------------------------ | ------------------------------------------------------------ | -------- | ------ |
-| [FER-013](FER-013-admin-shell.md)                      | Admin shell and sign-in                                      | P0       | done   |
-| [FER-035](FER-035-number-input-decimal-separators.md)  | Number input that accepts either decimal separator           | P0       | done   |
-| [FER-014](FER-014-store-management.md)                 | Company settings                                             | P0       | done   |
-| [FER-015](FER-015-user-management.md)                  | User management                                              | P1       | done   |
-| [FER-016](FER-016-category-management.md)              | Category management                                          | P0       | done   |
-| [FER-017](FER-017-article-wizard.md)                   | Article upload wizard                                        | P0       | done   |
-| [FER-018](FER-018-ai-autofill.md)                      | Fill the article from its photos with Claude                 | P0       | todo   |
-| [FER-019](FER-019-article-list.md)                     | Article list and quick edits                                 | P0       | done   |
-| [FER-020](FER-020-home-curation.md)                    | Home curation: announcement, banners, rows                   | P0       | done   |
-| [FER-040](FER-040-admin-redesign.md)                   | Admin redesign                                               | P0       | done   |
-| [FER-053](FER-053-bottom-bar-above-ios-keyboard.md)    | The bottom bar stays above the iPhone keyboard               | P1       | done   |
-| [FER-054](FER-054-article-save-conflicts.md)           | Saving one article from two tabs                             | P2       | todo   |
-| [FER-055](FER-055-photo-grid-swipe.md)                 | Swiping over the wizard's photos scrolls                     | P2       | todo   |
-| [FER-056](FER-056-list-search-and-filters-race.md)     | A pending search and "Aplicar" can lose each other           | P2       | done   |
-| [FER-057](FER-057-article-list-review-follow-ups.md)   | Follow-ups from the article list's last review               | P1       | done   |
-| [FER-064](FER-064-admin-main-landmark-once.md)         | The admin has one main landmark after navigating             | P1       | done   |
-| [FER-065](FER-065-place-blocks-by-section-key.md)      | A block's place between rows follows the row, not a number   | P2       | todo   |
-| [FER-066](FER-066-page-sequence-limit.md)              | One limit on a page's blocks, on every path that adds one    | P2       | todo   |
-| [FER-067](FER-067-banner-photo-cleanup-race.md)        | A banner photo is never deleted while a save starts using it | P2       | todo   |
-| [FER-068](FER-068-stale-order-save.md)                 | Saving a page's order from an old screen asks first          | P2       | todo   |
-| [FER-071](FER-071-settings-form-follows-newer-read.md) | The store settings form follows a newer read                 | P2       | todo   |
-| [FER-090](FER-090-promotions-in-the-admin.md)          | Promotions in the admin                                      | P0       | done   |
+| ID                                                     | Title                                                        | Priority | Status      |
+| ------------------------------------------------------ | ------------------------------------------------------------ | -------- | ----------- |
+| [FER-013](FER-013-admin-shell.md)                      | Admin shell and sign-in                                      | P0       | done        |
+| [FER-035](FER-035-number-input-decimal-separators.md)  | Number input that accepts either decimal separator           | P0       | done        |
+| [FER-014](FER-014-store-management.md)                 | Company settings                                             | P0       | done        |
+| [FER-015](FER-015-user-management.md)                  | User management                                              | P1       | done        |
+| [FER-016](FER-016-category-management.md)              | Category management                                          | P0       | done        |
+| [FER-017](FER-017-article-wizard.md)                   | Article upload wizard                                        | P0       | done        |
+| [FER-018](FER-018-ai-autofill.md)                      | Fill the article from its photos with Claude                 | P0       | todo        |
+| [FER-019](FER-019-article-list.md)                     | Article list and quick edits                                 | P0       | done        |
+| [FER-020](FER-020-home-curation.md)                    | Home curation: announcement, banners, rows                   | P0       | done        |
+| [FER-040](FER-040-admin-redesign.md)                   | Admin redesign                                               | P0       | done        |
+| [FER-053](FER-053-bottom-bar-above-ios-keyboard.md)    | The bottom bar stays above the iPhone keyboard               | P1       | done        |
+| [FER-054](FER-054-article-save-conflicts.md)           | Saving one article from two tabs                             | P2       | todo        |
+| [FER-055](FER-055-photo-grid-swipe.md)                 | Swiping over the wizard's photos scrolls                     | P2       | todo        |
+| [FER-056](FER-056-list-search-and-filters-race.md)     | A pending search and "Aplicar" can lose each other           | P2       | done        |
+| [FER-057](FER-057-article-list-review-follow-ups.md)   | Follow-ups from the article list's last review               | P1       | done        |
+| [FER-064](FER-064-admin-main-landmark-once.md)         | The admin has one main landmark after navigating             | P1       | done        |
+| [FER-065](FER-065-place-blocks-by-section-key.md)      | A block's place between rows follows the row, not a number   | P2       | todo        |
+| [FER-066](FER-066-page-sequence-limit.md)              | One limit on a page's blocks, on every path that adds one    | P2       | todo        |
+| [FER-067](FER-067-banner-photo-cleanup-race.md)        | A banner photo is never deleted while a save starts using it | P2       | todo        |
+| [FER-068](FER-068-stale-order-save.md)                 | Saving a page's order from an old screen asks first          | P2       | todo        |
+| [FER-071](FER-071-settings-form-follows-newer-read.md) | The store settings form follows a newer read                 | P2       | todo        |
+| [FER-090](FER-090-promotions-in-the-admin.md)          | Promotions in the admin                                      | P0       | done        |
+| [FER-095](FER-095-lists-in-the-admin.md)               | Lists in the admin                                           | P1       | in progress |
 
 ### M4 Storefront and orders
 
@@ -124,6 +125,9 @@ One markdown file per ticket, key `FER`. Read [the project overview](../project/
 | [FER-092](FER-092-promotion-mark-on-articles.md)              | A promotion's mark on its articles                                | P0       | done       |
 | [FER-093](FER-093-promotion-page.md)                          | A promotion's page                                                | P0       | done       |
 | [FER-094](FER-094-cart-suggestions-for-a-promotion.md)        | Suggestions to complete a promotion in the cart                   | P0       | done       |
+| [FER-096](FER-096-list-page.md)                               | A list's page                                                     | P1       | todo       |
+| [FER-097](FER-097-list-row-on-a-page.md)                      | A list as a row on any page                                       | P1       | todo       |
+| [FER-098](FER-098-featured-and-best-sellers-become-lists.md)  | Destacados and Más vendidos become lists                          | P2       | todo       |
 
 ### M5 Metrics
 
