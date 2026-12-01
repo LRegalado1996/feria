@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 
 import type { StoreAddresses } from "@/lib/catalog/store-address";
 import { db } from "@/server/db";
+import { IDLE_TIMEOUT_MS } from "@/server/db/connect-retry";
 import { createMockDatabase, type MockDatabase } from "@/server/test/context";
 import { renderQuery } from "@/server/test/render-sql";
 
@@ -312,5 +313,16 @@ describe("currentStoreAddresses and storeAddressesSince", () => {
       ADDRESSES_TIMEOUT_MS,
       ADDRESSES_STATEMENT_TIMEOUT_MS,
     ]).toEqual([5000, 5000, 4000]);
+  });
+
+  test("a window's read finds the last one's connection still open while traffic is steady", () => {
+    // A request reaching the proxy at least this often: the pool closes an
+    // idle connection only after the next window's read has taken it, so
+    // steady traffic opens no new connection per window (FER-100).
+    const STEADY_GAP_MS = 2000;
+
+    expect(IDLE_TIMEOUT_MS - ADDRESSES_TTL_MS).toBeGreaterThanOrEqual(
+      STEADY_GAP_MS
+    );
   });
 });

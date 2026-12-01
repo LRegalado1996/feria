@@ -35,14 +35,14 @@ The builds (2026-11-23 → 12-01, 8.5 days): 42 deployments, 32 of `qa`, 7 of `m
 
 ## Done here
 
-| Change                                                                                 | Saves a month (estimate, at 2026-11-30's traffic)                | Risk                                                                                                                                                                                                                                                                                                |
-| -------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The pool closes an idle connection after 5 seconds, not 30 (`src/server/db/index.ts`)  | USD 17–20: the memory goes from about USD 22–26 to about USD 4–6 | Low. One page's requests still share a connection. After a lull longer than 5 seconds the next request opens a new one: milliseconds next to the database, about half a second from the proxy in São Paulo. A failed connection is retried (`ResilientPool`); none reached Sentry since 2026-11-25. |
-| Source maps go to Sentry from production builds only (`src/lib/sentry-source-maps.ts`) | USD 0.5–1: a fifth of each `qa` build's billed time              | Low. The store is untouched. Errors on `qa` still reach Sentry, with minified stack traces.                                                                                                                                                                                                         |
+| Change                                                                                                           | Saves a month (estimate, at 2026-11-30's traffic)                | Risk                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The pool closes an idle connection after 7 seconds, not 30 (`IDLE_TIMEOUT_MS`, `src/server/db/connect-retry.ts`) | USD 15–20: the memory goes from about USD 22–26 to about USD 5–7 | Low. Seven seconds is two past the proxy's 5-second windows, so while requests keep coming each window's read reuses the last one's connection (tests pin the two together). After a longer lull the next request opens a new one: milliseconds next to the database, about half a second from the proxy in São Paulo. A failed connection is retried (`ResilientPool`); none reached Sentry since 2026-11-25. |
+| Source maps go to Sentry from production builds only (`src/lib/sentry-source-maps.ts`)                           | USD 0.5–1: a fifth of each `qa` build's billed time              | Low. The store is untouched. Errors on `qa` still reach Sentry, with minified stack traces.                                                                                                                                                                                                                                                                                                                    |
 
 ## Recommended outside the code (Lucas decides)
 
-- **The Sentry uptime check every 5 minutes instead of every minute**, aimed at `https://market.lucasregalado.com` (Sentry → Monitors → "Uptime Monitoring for https://feria-blond.vercel.app"). About USD 2.3 a month after this ticket's change (USD 15 before it). Its cost: Sentry calls an outage after 3 failed checks, so after 15 minutes instead of 3.
+- **The Sentry uptime check every 5 minutes instead of every minute**, aimed at `https://market.lucasregalado.com` (Sentry → Monitors → "Uptime Monitoring for https://feria-blond.vercel.app"). About USD 3 a month after this ticket's change (USD 15 before it). Its cost: Sentry calls an outage after 3 failed checks, so after 15 minutes instead of 3.
 - **Keep parallel builds off.** A Monday of Dependabot merges then builds two or three times, not six.
 
 ## Left for later (after the fair)
@@ -54,10 +54,10 @@ The builds (2026-11-23 → 12-01, 8.5 days): 42 deployments, 32 of `qa`, 7 of `m
 
 ## Acceptance criteria
 
-- The pool's idle timeout is 5 seconds, and a unit test pins it.
+- The pool's idle timeout is 7 seconds, two past the proxy's 5-second windows, and unit tests pin both.
 - Only a production deployment's build uploads source maps, tested on both sides.
 - `docs/agents/database.md` and `docs/agents/observability.md` say both rules and why.
-- The day after this reaches production: the home's median function duration is under 7 seconds (it was 30.2), and Vercel's billing shows the day's provisioned memory under USD 0.25 (it was 0.70–0.87).
+- The day after this reaches production: the home's median function duration is under 9 seconds (it was 30.2), and Vercel's billing shows the day's provisioned memory under USD 0.30 (it was 0.70–0.87).
 
 ## Reporting
 

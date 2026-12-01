@@ -1,7 +1,11 @@
 import { describe, expect, test, vi } from "vitest";
 
 import { db } from "@/server/db";
-import { CONNECT_RETRY, CONNECT_TIMEOUT_MS } from "@/server/db/connect-retry";
+import {
+  CONNECT_RETRY,
+  CONNECT_TIMEOUT_MS,
+  IDLE_TIMEOUT_MS,
+} from "@/server/db/connect-retry";
 import { createMockDatabase, type MockDatabase } from "@/server/test/context";
 import { renderQuery } from "@/server/test/render-sql";
 
@@ -265,5 +269,16 @@ describe("isStorefrontClosed", () => {
     const lost = CONNECT_TIMEOUT_MS + CONNECT_RETRY.baseDelayMs;
 
     expect(SWITCH_TIMEOUT_MS - lost).toBeGreaterThanOrEqual(RETRY_AND_READ_MS);
+  });
+
+  test("a window's read finds the last one's connection still open while traffic is steady", () => {
+    // A request reaching the proxy at least this often: the pool closes an
+    // idle connection only after the next window's read has taken it, so
+    // steady traffic opens no new connection per window (FER-100).
+    const STEADY_GAP_MS = 2000;
+
+    expect(IDLE_TIMEOUT_MS - SWITCH_TTL_MS).toBeGreaterThanOrEqual(
+      STEADY_GAP_MS
+    );
   });
 });

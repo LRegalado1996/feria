@@ -6,7 +6,11 @@ import { drizzle } from "drizzle-orm/node-postgres";
 
 import { env } from "@/env";
 import { sanitizeForLog } from "@/lib/redaction";
-import { CONNECT_RETRY, CONNECT_TIMEOUT_MS } from "@/server/db/connect-retry";
+import {
+  CONNECT_RETRY,
+  CONNECT_TIMEOUT_MS,
+  IDLE_TIMEOUT_MS,
+} from "@/server/db/connect-retry";
 import { withExplicitSslMode } from "@/server/db/connection-string";
 import { ResilientPool } from "@/server/db/resilient-pool";
 import * as schema from "@/server/db/schema";
@@ -57,14 +61,8 @@ function createPool(): ResilientPool {
       //
       // TCP keep-alives let the driver notice a socket killed underneath it.
       keepAlive: true,
-      // Short, because it is billed: `attachDatabasePool` keeps the instance
-      // up, its memory charged by the second, for this long after the last
-      // query of every request. At 30 s each 0.2 s render of the home was
-      // billed 30 s, most of what the functions cost (FER-100). Five seconds
-      // still serves one page's burst (the proxy, the page, its calls from the
-      // browser) on the same connection; after a longer lull a request opens a
-      // new one, a few round trips to Neon that the pool retries if they fail.
-      idleTimeoutMillis: 5000,
+      // Short, because it is billed after every request (`IDLE_TIMEOUT_MS`).
+      idleTimeoutMillis: IDLE_TIMEOUT_MS,
       connectionTimeoutMillis: CONNECT_TIMEOUT_MS,
     },
     {
