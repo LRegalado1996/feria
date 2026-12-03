@@ -330,16 +330,27 @@ test.describe("Admin on a phone", () => {
         .getByRole("button", { name: "Cerrar sesión" });
       await admin.goto("/admin/orders");
       await admin.openMenu();
+      const section = admin.sectionLink("Pedidos");
+      // Whole on screen: the panel has slid in.
+      await expect(section).toBeInViewport({ ratio: 1 });
+      const box = await section.boundingBox();
+
+      if (!box) {
+        throw new Error("The first section has no box to swipe over");
+      }
+
+      // By its place, never `hover()`: that scrolls the panel on its way to
+      // the sections, which brings sign-out up with no swipe at all.
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
       await expect(signOut).not.toBeInViewport({ ratio: 1 });
 
       // The wheel scrolls the way a thumb does: the sections first, then the
       // panel around them. A turn at a time, since the browser holds one
       // unbroken scroll to the box it began in.
-      await admin.navigation().hover();
       await expect(async () => {
         await page.mouse.wheel(0, 300);
         await expect(signOut).toBeInViewport({ ratio: 1, timeout: 500 });
-      }).toPass();
+      }).toPass({ timeout: 15_000 });
     });
   });
 });
