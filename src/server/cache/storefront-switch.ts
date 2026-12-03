@@ -43,8 +43,16 @@ export const SWITCH_TIMEOUT_MS = 7000;
  */
 export const SWITCH_STATEMENT_TIMEOUT_MS = 4000;
 
+/**
+ * How long a read that failed counts as closed: longer than a good one, so an
+ * outage holds the fewest requests for `SWITCH_TIMEOUT_MS` each.
+ */
+export const SWITCH_OUTAGE_MS = 5000;
+
 interface StorefrontSwitchOptions {
   now: () => number;
+  /** How long a read that failed counts as closed. */
+  outageMs: number;
   /** Whether the coming-soon page is published (the store closed). */
   read: () => Promise<boolean>;
   report: (error: unknown) => void;
@@ -57,13 +65,13 @@ interface StorefrontSwitchOptions {
  * time however many requests arrive together. A value is as old as the read
  * that asked for it, so a slow answer is trusted for what is left of its
  * window, never a whole window past it. It fails closed: a read that throws
- * or outlasts `timeoutMs` is reported and answers "closed" for a window
- * from the failure, so a database outage hides the store from the public
- * instead of opening it, and costs one wait per window rather than one per
- * request.
+ * or outlasts `timeoutMs` is reported and answers "closed" for `outageMs`
+ * from the failure, so an outage hides the store from the public instead of
+ * opening it, and costs one wait per `outageMs` rather than one per request.
  */
 export function createStorefrontSwitch({
   now,
+  outageMs,
   read,
   report,
   timeoutMs,
@@ -82,7 +90,7 @@ export function createStorefrontSwitch({
     } catch (error) {
       report(error);
 
-      return { closed: true, until: now() + ttlMs };
+      return { closed: true, until: now() + outageMs };
     }
   }
 
@@ -122,6 +130,7 @@ async function readSwitch(): Promise<boolean> {
 
 const storefrontSwitch = createStorefrontSwitch({
   now: () => Date.now(),
+  outageMs: SWITCH_OUTAGE_MS,
   read: async () => (await switchCopy.read("published", readSwitch)).value,
   report: (error) => {
     captureExceptionWithScope(error, {

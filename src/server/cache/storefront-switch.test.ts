@@ -13,6 +13,7 @@ import {
   createStorefrontSwitch,
   forgetStorefrontSwitch,
   isStorefrontClosed,
+  SWITCH_OUTAGE_MS,
   SWITCH_STATEMENT_TIMEOUT_MS,
   SWITCH_TIMEOUT_MS,
   SWITCH_TTL_MS,
@@ -42,6 +43,7 @@ vi.mock("./region-copy", () => ({ regionCopyOf: () => copy }));
 
 const TTL = 5000;
 const TIMEOUT = 2000;
+const OUTAGE_WINDOW = 8000;
 
 /** A read that answers `published` after `ms` on the test's clock. */
 interface SlowAnswer {
@@ -121,6 +123,7 @@ function setup(
   const report = vi.fn<(error: unknown) => void>();
   const storefront = createStorefrontSwitch({
     now: () => clock.now,
+    outageMs: OUTAGE_WINDOW,
     read,
     report,
     timeoutMs: TIMEOUT,
@@ -188,7 +191,7 @@ describe("createStorefrontSwitch", () => {
 
     await expect(storefront.isClosed()).resolves.toBe(true);
     expect(report).toHaveBeenCalledExactlyOnceWith(outage);
-    advance(TTL - 1);
+    advance(OUTAGE_WINDOW - 1);
     await expect(storefront.isClosed()).resolves.toBe(true);
     expect(read.mock.calls).toEqual([[]]);
 
@@ -214,7 +217,7 @@ describe("createStorefrontSwitch", () => {
     expect(report).toHaveBeenCalledExactlyOnceWith(outage);
 
     // The outage costs one read per window, not one per request.
-    advance(TTL - 1);
+    advance(OUTAGE_WINDOW - 1);
     await expect(storefront.isClosed()).resolves.toBe(true);
     expect(read.mock.calls).toEqual([[]]);
 
@@ -247,7 +250,7 @@ describe("isStorefrontClosed", () => {
       action: "ComingSoon.read_switch",
     });
 
-    at("2026-11-18T12:00:02.000Z");
+    at("2026-11-18T12:00:05.000Z");
     await expect(isStorefrontClosed()).resolves.toBe(false);
     // Each read runs in its own transaction, under a server-side limit set
     // before it, so Postgres cancels a stalled one and frees its connection.
@@ -275,9 +278,10 @@ describe("isStorefrontClosed", () => {
     // database a read per page. The server gives up before the proxy does.
     expect([
       SWITCH_TTL_MS,
+      SWITCH_OUTAGE_MS,
       SWITCH_TIMEOUT_MS,
       SWITCH_STATEMENT_TIMEOUT_MS,
-    ]).toEqual([2000, 7000, 4000]);
+    ]).toEqual([2000, 5000, 7000, 4000]);
   });
 
   test("past one hung connection attempt, leaves the retry and the read their time", () => {

@@ -32,19 +32,18 @@ export const comingSoonRouter = {
   setPublished: adminProcedure
     .input(setComingSoonPublishedSchema)
     .handler(async ({ context, input }) => {
-      try {
-        return await writeToStore(
-          context,
-          async (tx, storeId) =>
-            await setComingSoonPublished(tx, storeId, input.published)
-        );
-      } finally {
-        // Whatever the write answered: a commit whose answer was lost is a
-        // flip all the same, and dropping a right copy costs one read.
-        forgetStorefrontSwitch();
-        // The sitemap lists the store only while it is open.
-        invalidateComingSoonCache();
-      }
+      const saved = await writeToStore(
+        context,
+        async (tx, storeId) =>
+          await setComingSoonPublished(tx, storeId, input.published)
+      );
+      // Only once it is saved: in an outage the copies are what keeps an open
+      // store open.
+      forgetStorefrontSwitch();
+      // The sitemap lists the store only while it is open.
+      invalidateComingSoonCache();
+
+      return saved;
     })
     .route({
       method: "PUT",

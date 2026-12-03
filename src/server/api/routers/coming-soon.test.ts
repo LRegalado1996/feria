@@ -125,16 +125,15 @@ describe("comingSoon.setPublished", () => {
     }
   );
 
-  test("a write that fails drops both all the same: its answer may be what was lost, not the flip", async () => {
+  test("a write that fails drops nothing: in an outage the copies keep an open store open", async () => {
     const { db, setPublished } = setup({ signedIn: true });
-    const lost = new Error("Connection terminated unexpectedly");
-    db.$["insert.returning"].mockRejectedValue(lost);
+    db.$["insert.returning"].mockRejectedValue(new Error("no connection"));
 
     await expect(setPublished({ published: true })).rejects.toThrow(
-      "Connection terminated unexpectedly"
+      "no connection"
     );
-    expect(forgetStorefrontSwitch).toHaveBeenCalledExactlyOnceWith();
-    expect(invalidateComingSoonCache).toHaveBeenCalledExactlyOnceWith();
+    expect(forgetStorefrontSwitch).not.toHaveBeenCalled();
+    expect(invalidateComingSoonCache).not.toHaveBeenCalled();
   });
 
   test("refuses a signed-out visitor before validating or writing", async () => {

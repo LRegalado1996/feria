@@ -30,6 +30,12 @@ export const COPY_LIFE_MS = 3_600_000;
  */
 export const COPY_SETTLE_MS = 3000;
 
+/**
+ * How long a server waits before it starts another renewal: one that fails or
+ * hangs is not tried again behind every answer of an outage.
+ */
+export const COPY_RETRY_MS = 30_000;
+
 /** How long each piece of work behind a response may keep the server up. */
 export const COPY_WORK_MS = 10_000;
 
@@ -79,7 +85,7 @@ export function createRegionCopy<T>({
   tag,
 }: RegionCopyOptions<T>) {
   const kept = z.object({ askedAt: z.number(), value: schema });
-  let renewing = false;
+  let renewedAt = Number.NEGATIVE_INFINITY;
 
   /**
    * Work no request waits for. A failure costs a read, never an answer, and
@@ -129,25 +135,15 @@ export function createRegionCopy<T>({
       return;
     }
 
-    await region.set(key, fresh, { tags: [tag], ttl: COPY_LIFE_MS / 1000 });
-
-    // Kept too late for the second drop of a write it may be older than.
-    if (isLate()) {
-      await region.delete(key);
+    try {
+      await region.set(key, fresh, { tags: [tag], ttl: COPY_LIFE_MS / 1000 });
+    } finally {
+      // Too late for the second drop of a write it may be older than. One that
+      // says it failed may have been kept all the same.
+      if (isLate()) {
+        await region.delete(key);
+      }
     }
-  }
-
-  /** Reads again behind an answer, once however many answers find it old. */
-  async function renew(
-    region: RuntimeCache,
-    key: string,
-    read: () => Promise<T>
-  ): Promise<void> {
-    renewing = true;
-    await settle(async () => {
-      await keep(region, key, await ask(read));
-    });
-    renewing = false;
   }
 
   /** One drop now and one at `COPY_SETTLE_MS`, whatever the first comes to. */
@@ -191,8 +187,15 @@ export function createRegionCopy<T>({
         return await refresh(key, read);
       }
 
-      if (now() - copy.askedAt >= COPY_REFRESH_MS && !renewing) {
-        background(renew(region, key, read));
+      const isOld = now() - copy.askedAt >= COPY_REFRESH_MS;
+
+      if (isOld && now() - renewedAt >= COPY_RETRY_MS) {
+        renewedAt = now();
+        background(
+          settle(async () => {
+            await keep(region, key, await ask(read));
+          })
+        );
       }
 
       return { isCopy: true, value: copy.value };
@@ -225,10 +228,11 @@ const globalForRequest: GlobalWithRequestContext = globalThis;
 
 /**
  * Every preview shares one cache with qa, and each has a database of its own:
- * the branch keeps their copies apart. Encoded: a tag takes no comma.
+ * the branch keeps their copies apart. In hex, since a tag travels both in a
+ * header and in an address, where a comma, a slash or a `%` would not survive.
  */
 function branch(): string {
-  return encodeURIComponent(process.env.VERCEL_GIT_COMMIT_REF ?? "");
+  return Buffer.from(process.env.VERCEL_GIT_COMMIT_REF ?? "").toString("hex");
 }
 
 /**
