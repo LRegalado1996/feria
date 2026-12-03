@@ -290,6 +290,10 @@ export const pageSectionRelations = relations(pageSection, ({ one }) => ({
     fields: [pageSection.categoryId],
     references: [category.id],
   }),
+  collection: one(collection, {
+    fields: [pageSection.collectionId],
+    references: [collection.id],
+  }),
   page: one(page, { fields: [pageSection.pageId], references: [page.id] }),
   spotlight: one(spotlight, {
     fields: [pageSection.spotlightId],

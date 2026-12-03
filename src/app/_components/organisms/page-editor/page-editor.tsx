@@ -42,6 +42,7 @@ import {
 } from "@/app/_components/molecules/sheet";
 import { SpotlightForm } from "@/app/_components/molecules/spotlight-form";
 import { StorePagePreview } from "@/app/_components/molecules/store-page-preview";
+import type { Dictionary } from "@/content";
 import { reportError } from "@/lib/errors/client";
 import { useDictionary, useLocale } from "@/lib/hooks/i18n";
 import {
@@ -79,6 +80,7 @@ import type { UploadedImage } from "@/lib/schemas/upload";
 type Banner = PageCurationData["banners"][number];
 type Spotlight = PageCurationData["spotlights"][number];
 type Article = PageCurationData["articles"][number];
+type Collection = PageCurationData["collections"][number];
 
 /** The cards the screen fills, as their skeleton holds their place. */
 const SKELETON_CARDS = [
@@ -643,19 +645,63 @@ function HomeOnly({
 }
 
 /**
+ * A list's row in the page's order (FER-097), named after its list in
+ * `locale`, a draft marked so, with why it does not show: it is a draft, or
+ * none of its articles is published.
+ */
+function listEntry(
+  list: Collection | undefined,
+  {
+    articles,
+    copy,
+    locale,
+  }: {
+    articles: ReadonlyMap<number, Article>;
+    copy: Dictionary["admin"]["home"]["layout"];
+    locale: Locale;
+  }
+): PageLayoutEntry {
+  const name = list
+    ? textIn({ en: list.nameEn, es: list.nameEs }, locale)
+    : copy.untitled;
+
+  if (!list?.isPublished) {
+    return {
+      name: interpolate(copy.draftListRow, { name }),
+      note: copy.draftListNote,
+      warning: null,
+    };
+  }
+
+  return {
+    name: interpolate(copy.listRow, { name }),
+    note: list.productIds.some((id) => articles.get(id)?.status === "published")
+      ? null
+      : copy.categoryEmpty,
+    warning: null,
+  };
+}
+
+/**
  * The blocks a page can be given by hand, named as the order names them:
- * "how to buy" on any page (FER-076), and, on a page that is not the home
- * (FER-060), each of the store's categories' rows and the two curated
- * rows, which the home always shows.
+ * "how to buy" on any page (FER-076), each of the store's lists' rows
+ * (FER-097) in the lists' order, drafts marked, and, on a page that is not
+ * the home (FER-060), each of the store's categories' rows and the two
+ * curated rows, which the home always shows.
  */
 function blocksOf(
   data: PageCurationData,
   describeSection: (section: PageSection) => PageLayoutEntry
 ): PageLayoutBlockChoice[] {
+  const lists = data.collections.map((row) => ({
+    collectionId: row.id,
+    kind: "collection" as const,
+  }));
   const sections: PageSection[] = data.page.isHome
-    ? [{ kind: "how_to_buy" }]
+    ? [{ kind: "how_to_buy" }, ...lists]
     : [
         { kind: "how_to_buy" },
+        ...lists,
         { kind: "best_sellers" },
         { kind: "featured" },
         ...data.categories.map((row) => ({
@@ -780,6 +826,7 @@ function CurationScreen({ data }: { data: PageCurationData }) {
         articles: new Set(data.articles.map((row) => row.id)),
         banners: new Set(data.banners.map((row) => row.id)),
         categories: new Set(data.categories.map((row) => row.id)),
+        collections: new Set(data.collections.map((row) => row.id)),
         spotlights: new Set(data.spotlights.map((row) => row.id)),
       }
     );
@@ -843,6 +890,7 @@ function CurationScreen({ data }: { data: PageCurationData }) {
   const articles = new Map(data.articles.map((row) => [row.id, row]));
   const banners = new Map(data.banners.map((row) => [row.id, row]));
   const categories = new Map(data.categories.map((row) => [row.id, row]));
+  const collections = new Map(data.collections.map((row) => [row.id, row]));
   const spotlights = new Map(data.spotlights.map((row) => [row.id, row]));
   const articleName = (id: number) => {
     const article = articles.get(id);
@@ -890,6 +938,14 @@ function CurationScreen({ data }: { data: PageCurationData }) {
           : copy.layout.categoryEmpty,
         warning: null,
       };
+    }
+
+    if (section.kind === "collection") {
+      return listEntry(collections.get(section.collectionId), {
+        articles,
+        copy: copy.layout,
+        locale,
+      });
     }
 
     if (section.kind === "banner") {

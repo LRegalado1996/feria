@@ -9,7 +9,7 @@ import type { Locale } from "@/lib/i18n/config";
 import { pickTranslation } from "@/lib/i18n/pick-translation";
 import {
   composePageSections,
-  PAGE_CATEGORY_ROW_MAX,
+  PAGE_ROW_MAX,
   type PageBanner,
   type PageContent,
   type PageSpotlight,
@@ -44,6 +44,8 @@ import {
   banner,
   bannerTranslation,
   category,
+  collection,
+  collectionProduct,
   featuredProduct,
   page,
   pageCoverBanner,
@@ -61,6 +63,7 @@ import {
   type ProductCard,
   storeOrderRank,
 } from "@/server/services/catalog";
+import { listCollectionRows } from "@/server/services/collection-page";
 import type { BlobStore } from "@/server/services/upload";
 
 /** The store a read or write is about, already resolved and trusted. */
@@ -178,6 +181,7 @@ async function lockPage(
 function toSection(row: {
   bannerId: number | null;
   categoryId: number | null;
+  collectionId: number | null;
   kind: PageSection["kind"];
   spotlightId: number | null;
 }): PageSection[] {
@@ -187,6 +191,12 @@ function toSection(row: {
     return row.categoryId === null
       ? []
       : [{ categoryId: row.categoryId, kind: "category" }];
+  }
+
+  if (row.kind === "collection") {
+    return row.collectionId === null
+      ? []
+      : [{ collectionId: row.collectionId, kind: "collection" }];
   }
 
   if (row.kind === "banner") {
@@ -213,6 +223,7 @@ async function readSavedSections(
     columns: {
       bannerId: true,
       categoryId: true,
+      collectionId: true,
       kind: true,
       spotlightId: true,
     },
@@ -234,6 +245,13 @@ function sectionBannerIds(sections: readonly PageSection[]): number[] {
 function sectionSpotlightIds(sections: readonly PageSection[]): number[] {
   return sections.flatMap((section) =>
     section.kind === "spotlight" ? [section.spotlightId] : []
+  );
+}
+
+/** The lists of a page's sequence (FER-097), in its order. */
+function sectionCollectionIds(sections: readonly PageSection[]): number[] {
+  return sections.flatMap((section) =>
+    section.kind === "collection" ? [section.collectionId] : []
   );
 }
 
@@ -458,7 +476,7 @@ export async function findShowingAnnouncement(
 }
 
 /**
- * Up to `PAGE_CATEGORY_ROW_MAX` published articles of each category, in
+ * Up to `PAGE_ROW_MAX` published articles of each category, in
  * the store's own order on `today` (the catalog's default: the featured
  * first, then the day's shuffle, `storeOrderRank`, FER-019).
  */
@@ -479,7 +497,7 @@ async function readCategoryRows(
     if (row.categoryId !== null) {
       const ids = byCategory.get(row.categoryId) ?? [];
 
-      if (ids.length < PAGE_CATEGORY_ROW_MAX) {
+      if (ids.length < PAGE_ROW_MAX) {
         ids.push(row.id);
         byCategory.set(row.categoryId, ids);
       }
@@ -515,9 +533,11 @@ export async function getPageContent(
     const bannerRows = await readBanners(tx, storeId);
     const cover = await readCover(tx, pageId);
     const saved = await readSavedSections(tx, pageId);
+    const collectionIds = sectionCollectionIds(saved);
     const categories = await listCategories(tx, { locale, storeId });
     const sections = resolvePageSections(saved, {
       categoryIds: categories.map((entry) => entry.id),
+      collectionIds,
       fillIn: await isHomePage(tx, { pageId, storeId }),
       rowBannerIds: sectionBannerIds(saved),
       spotlightIds: sectionSpotlightIds(saved),
@@ -541,8 +561,15 @@ export async function getPageContent(
       storeId,
       sectionSpotlightIds(saved)
     );
+    // The published lists the page places: a draft's row shows nothing.
+    const collections = await listCollectionRows(tx, {
+      collectionIds,
+      locale,
+      storeId,
+    });
     const ids = new Set([
       ...[...categoryRows.values()].flat(),
+      ...collections.flatMap((row) => row.articleIds),
       ...curated.ranking,
       ...curated.featured,
       ...spotlights.map((row) => row.productId),
@@ -578,6 +605,17 @@ export async function getPageContent(
               lang: entry.lang,
               name: entry.name,
               path: entry.path,
+            },
+          ])
+        ),
+        collections: new Map(
+          collections.map((row) => [
+            row.id,
+            {
+              articles: cardsOf(row.articleIds),
+              lang: row.lang,
+              name: row.name,
+              path: row.path,
             },
           ])
         ),
@@ -676,7 +714,8 @@ async function readPageSettings(
  * page (`cover`, `rows` or `null`, not on it), the page's sequence under
  * the cover (resolved: a category with no place yet shows after the rest),
  * its cover's order, the curated rows' article ids, and the store's
- * categories and articles, from which the screen picks, warns about
+ * categories, lists (FER-097, drafts included, each with its articles in
+ * its order) and articles, from which the screen picks, warns about
  * articles that cannot be bought, and draws its preview. `today` is the
  * business day the screen's statuses are read on. Given the top-level `db`,
  * like `getPageContent`.
@@ -732,6 +771,18 @@ export async function getPageCuration(
           orderBy: [asc(productImage.position), asc(productImage.id)],
         },
         translations: { columns: { locale: true, title: true } },
+      },
+    });
+    const collections = await tx.query.collection.findMany({
+      columns: { id: true, isPublished: true, slug: true },
+      orderBy: [asc(collection.position), asc(collection.id)],
+      where: eq(collection.storeId, storeId),
+      with: {
+        products: {
+          columns: { productId: true },
+          orderBy: [asc(collectionProduct.position)],
+        },
+        translations: { columns: { locale: true, name: true } },
       },
     });
     const saved = await readSavedSections(tx, pageId);
@@ -817,6 +868,14 @@ export async function getPageCuration(
           slug: row.slug,
         }),
       })),
+      collections: collections.map((row) => ({
+        id: row.id,
+        isPublished: row.isPublished,
+        nameEn: textIn(row.translations, "en")?.name ?? null,
+        nameEs: textIn(row.translations, "es")?.name ?? "",
+        path: `/${row.slug}`,
+        productIds: row.products.map((member) => member.productId),
+      })),
       coverBannerIds,
       currencyCode: own.currencyCode,
       featuredProductIds: curated.featured,
@@ -825,6 +884,7 @@ export async function getPageCuration(
       page: settings,
       sections: resolvePageSections(saved, {
         categoryIds: categories.map((row) => row.id),
+        collectionIds: collections.map((row) => row.id),
         fillIn: isHome,
         rowBannerIds,
         spotlightIds,
@@ -849,13 +909,14 @@ export type PageCuration = Awaited<ReturnType<typeof getPageCuration>>;
 
 /**
  * Reads what a write to a page refers to, after the pages' own lock and the
- * page's row: the store's categories, then the articles it names, both `FOR
- * KEY SHARE` (they only have to exist until it commits, and an edit of them
- * does not wait for that), then the store's banners and where each shows on
- * the page. The banners take no row lock: only a page write changes their
- * places or photos, and the pages' lock already keeps those one at a time;
- * deleting an article or a category only clears a banner's link. The
- * categories come in the store's order, the cover in the carousel's.
+ * page's row: the store's categories, then the articles it names, its
+ * spotlights and its lists (FER-097), all `FOR KEY SHARE` (they only have to
+ * exist until it commits, and an edit of them does not wait for that), then
+ * the store's banners and where each shows on the page. The banners take no
+ * row lock: only a page write changes their places or photos, and the pages'
+ * lock already keeps those one at a time; deleting an article or a category
+ * only clears a banner's link. The categories come in the store's order, the
+ * cover in the carousel's.
  */
 async function lockPageTargets(
   tx: DatabaseClient,
@@ -890,6 +951,15 @@ async function lockPageTargets(
     .where(eq(spotlight.storeId, storeId))
     .orderBy(asc(spotlight.id))
     .for("key share");
+  // So are the lists: deleting one takes its rows off every page, and waits
+  // until this commits. Its own saves hold it more weakly and do not wait,
+  // except one that changes its address.
+  const collections = await tx
+    .select({ id: collection.id })
+    .from(collection)
+    .where(eq(collection.storeId, storeId))
+    .orderBy(asc(collection.id))
+    .for("key share");
   const banners = await tx
     .select({
       id: banner.id,
@@ -907,6 +977,7 @@ async function lockPageTargets(
     fillIn,
     banners,
     categoryIds: categories.map((row) => row.id),
+    collectionIds: collections.map((row) => row.id),
     coverBannerIds: cover.map((row) => row.bannerId),
     nextCoverPosition: Math.max(-1, ...cover.map((row) => row.position)) + 1,
     pageId,
@@ -1076,6 +1147,8 @@ async function writeSections(
       sections.map((section, position) => ({
         bannerId: section.kind === "banner" ? section.bannerId : null,
         categoryId: section.kind === "category" ? section.categoryId : null,
+        collectionId:
+          section.kind === "collection" ? section.collectionId : null,
         kind: section.kind,
         pageId,
         position,
@@ -1643,8 +1716,8 @@ function sameIds(one: readonly number[], other: readonly number[]): boolean {
 /**
  * Saves a page's order (FER-020, FER-058) whole: its sequence under the
  * cover, its cover's order, and the store's best sellers and featured
- * articles. Every id must be the store's: a category, an article or a
- * banner it does not have is NOT_FOUND, and a banner listed in a place it
+ * articles. Every id must be the store's: a category, a list, an article or
+ * a banner it does not have is NOT_FOUND, and a banner listed in a place it
  * is not in on the page is refused. A category or a banner left out (one
  * added in another tab) keeps a place after the rest, and a cover banner
  * left out goes after the others, so a save never hides what the person
@@ -1674,6 +1747,13 @@ export async function savePageLayout(
       !targets.categoryIds.includes(section.categoryId)
     ) {
       throw new ORPCError("NOT_FOUND", { message: "Category not found" });
+    }
+
+    if (
+      section.kind === "collection" &&
+      !targets.collectionIds.includes(section.collectionId)
+    ) {
+      throw new ORPCError("NOT_FOUND", { message: "List not found" });
     }
 
     if (section.kind === "banner") {

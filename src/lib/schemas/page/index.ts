@@ -45,9 +45,9 @@ export type BannerPlacement = (typeof BANNER_PLACEMENTS)[number];
 /**
  * The blocks a page is built from (FER-058): what one place of its sequence
  * under the cover holds. A category's row, one of the two curated rows, or
- * a banner between rows, an article spotlight, or the "how to buy" block
- * (FER-076). A new block is one kind here, its content table,
- * its target column on `page_section` and one renderer
+ * a banner between rows, an article spotlight, the "how to buy" block
+ * (FER-076), or a list's row (FER-097). A new block is one kind here, its
+ * content table, its target column on `page_section` and one renderer
  * (`docs/project/data-model.md` § Pages and sections).
  */
 export const PAGE_SECTION_KINDS = [
@@ -57,6 +57,7 @@ export const PAGE_SECTION_KINDS = [
   "banner",
   "spotlight",
   "how_to_buy",
+  "collection",
 ] as const;
 
 export type PageSectionKind = (typeof PAGE_SECTION_KINDS)[number];
@@ -397,6 +398,7 @@ export const pageSectionSchema = z.discriminatedUnion("kind", [
   z.object({ bannerId: bodyIdSchema, kind: z.literal("banner") }),
   z.object({ kind: z.literal("spotlight"), spotlightId: bodyIdSchema }),
   z.object({ kind: z.literal("how_to_buy") }),
+  z.object({ collectionId: bodyIdSchema, kind: z.literal("collection") }),
 ]);
 
 export type PageSection = z.infer<typeof pageSectionSchema>;
@@ -409,6 +411,10 @@ export function pageSectionKey(section: PageSection): string {
 
   if (section.kind === "banner") {
     return `banner:${section.bannerId}`;
+  }
+
+  if (section.kind === "collection") {
+    return `collection:${section.collectionId}`;
   }
 
   return section.kind === "spotlight"

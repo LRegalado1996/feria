@@ -3,6 +3,7 @@ import { and, asc, eq, inArray, ne, type SQL, sql } from "drizzle-orm";
 import { type CoverImage, coverOf, imageOf } from "@/lib/catalog/cover";
 import type { Locale } from "@/lib/i18n/config";
 import { pickTranslation } from "@/lib/i18n/pick-translation";
+import { PAGE_ROW_MAX } from "@/lib/page/content";
 import type { Currency } from "@/lib/utils/format";
 import type { DatabaseClient } from "@/server/db";
 import {
@@ -152,18 +153,10 @@ export async function getCollectionPage(
       return null;
     }
 
-    const members = await tx
-      .select({ id: product.id })
-      .from(collectionProduct)
-      .innerJoin(product, eq(product.id, collectionProduct.productId))
-      .where(
-        and(
-          eq(collectionProduct.collectionId, found.id),
-          eq(product.storeId, storeId),
-          eq(product.status, "published")
-        )
-      )
-      .orderBy(asc(collectionProduct.position));
+    const articleIds = await publishedArticleIds(tx, {
+      collectionIds: [found.id],
+      storeId,
+    });
     const others = await tx
       .select({
         coverHeight: collection.coverHeight,
@@ -218,7 +211,7 @@ export async function getCollectionPage(
     return {
       articles: await loadCards(tx, {
         currencyCode,
-        ids: members.map((member) => member.id),
+        ids: articleIds.get(found.id) ?? [],
         locale,
         storeId,
         today,
@@ -259,6 +252,90 @@ export async function getCollectionPage(
       slug: found.slug,
     };
   }, SNAPSHOT);
+}
+
+/**
+ * The published articles each of these lists shows, in its order (FER-095):
+ * what its page (FER-096) and its row on another page (FER-097) hold. One
+ * statement for all of them; a list with none has no entry.
+ */
+async function publishedArticleIds(
+  db: DatabaseClient,
+  { collectionIds, storeId }: StoreScope & { collectionIds: readonly number[] }
+): Promise<Map<number, number[]>> {
+  const rows = await db
+    .select({
+      collectionId: collectionProduct.collectionId,
+      id: product.id,
+    })
+    .from(collectionProduct)
+    .innerJoin(product, eq(product.id, collectionProduct.productId))
+    .where(
+      and(
+        inArray(collectionProduct.collectionId, collectionIds),
+        eq(product.storeId, storeId),
+        eq(product.status, "published")
+      )
+    )
+    .orderBy(
+      asc(collectionProduct.collectionId),
+      asc(collectionProduct.position)
+    );
+  const byCollection = new Map<number, number[]>();
+
+  for (const row of rows) {
+    byCollection.set(row.collectionId, [
+      ...(byCollection.get(row.collectionId) ?? []),
+      row.id,
+    ]);
+  }
+
+  return byCollection;
+}
+
+/**
+ * The published lists among `collectionIds` as a page shows each in a row
+ * (FER-097): its name in `locale`, else in Spanish, with the language it is
+ * in; its own page; and its first published articles in its order, as many
+ * as a category's row holds. A draft is not there: its row shows nothing.
+ */
+export async function listCollectionRows(
+  db: DatabaseClient,
+  {
+    collectionIds,
+    locale,
+    storeId,
+  }: StoreScope & { collectionIds: readonly number[]; locale: Locale }
+) {
+  if (collectionIds.length === 0) {
+    return [];
+  }
+
+  const rows = await db.query.collection.findMany({
+    columns: { id: true, slug: true },
+    where: and(
+      eq(collection.storeId, storeId),
+      eq(collection.isPublished, true),
+      inArray(collection.id, [...collectionIds])
+    ),
+    with: { translations: { columns: { locale: true, name: true } } },
+  });
+  const articleIds = await publishedArticleIds(db, {
+    collectionIds,
+    storeId,
+  });
+
+  return rows.map((row) => {
+    const words = pickTranslation(row.translations, locale);
+
+    return {
+      articleIds: (articleIds.get(row.id) ?? []).slice(0, PAGE_ROW_MAX),
+      id: row.id,
+      lang: words?.locale ?? locale,
+      name: words?.name ?? "",
+      path: `/${row.slug}`,
+    };
+  });
 }
 
 /**

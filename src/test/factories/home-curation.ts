@@ -3,6 +3,7 @@ import type { PageCurationData } from "@/lib/hooks/page";
 type Article = PageCurationData["articles"][number];
 type Banner = PageCurationData["banners"][number];
 type Category = PageCurationData["categories"][number];
+type Collection = PageCurationData["collections"][number];
 type Spotlight = PageCurationData["spotlights"][number];
 
 /** An article of the store, published and available unless a test says so. */
@@ -88,6 +89,21 @@ export function makeHomeCategory(overrides: Partial<Category> = {}): Category {
   };
 }
 
+/** A list of the store (FER-095), published, with the one article in it. */
+export function makeHomeCollection(
+  overrides: Partial<Collection> = {}
+): Collection {
+  return {
+    id: 8,
+    isPublished: true,
+    nameEn: "Evil eye",
+    nameEs: "Ojo turco",
+    path: "/ojo-turco",
+    productIds: [makeHomeArticle().id],
+    ...overrides,
+  };
+}
+
 /**
  * What `page.get` answers for the home page (FER-020, FER-058): no announcement yet, no banner, one
  * category with one published article, the curated rows empty, read on
@@ -101,6 +117,7 @@ export function makeHomeCuration(
     articles: [makeHomeArticle()],
     banners: [],
     categories: [makeHomeCategory()],
+    collections: [],
     coverBannerIds: [],
     currencyCode: "UYU",
     featuredProductIds: [],
