@@ -65,8 +65,16 @@ function setup({
   services.listIndexablePages.mockResolvedValue([
     { name: "Regalos", path: "/regalos", updatedAt: new Date() },
   ]);
+  // A 3 x $ 600 with a lead only in Spanish (FER-099).
   services.listRunningPromotionPages.mockResolvedValue([
-    { name: "Armá tu combo", slug: "combo", updatedAt: new Date() },
+    {
+      bundlePriceAmount: 60_000,
+      bundleQuantity: 3,
+      description: { lang: "es", text: "Llevá tres por $ 600." },
+      name: "Armá tu combo",
+      slug: "combo",
+      updatedAt: new Date(),
+    },
   ]);
 
   return {
@@ -129,9 +137,14 @@ describe("GET /[locale]/llms.txt", () => {
         locale,
         storeId: 7,
       });
-      // The promotions running on the store's day (FER-093).
+      // The promotions running on the store's day (FER-093), each with
+      // what it is in the file's language (FER-099), as its page tells
+      // search engines: its lead, else its rule, on one line of plain
+      // spaces.
       expect(body).toContain(
-        `(${ORIGIN}${locale === "en" ? "/en" : ""}/promos/combo)`
+        locale === "en"
+          ? `- [Armá tu combo](${ORIGIN}/en/promos/combo): 3 for UYU 600 at LR Market: take 3 articles of the promotion for UYU 600.\n`
+          : `- [Armá tu combo](${ORIGIN}/promos/combo): Llevá tres por $ 600.\n`
       );
       expect(
         services.listRunningPromotionPages

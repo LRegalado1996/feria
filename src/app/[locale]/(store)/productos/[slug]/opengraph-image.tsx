@@ -4,9 +4,11 @@ import { ImageResponse } from "next/og";
 
 import { isLocale, type Locale } from "@/lib/i18n/config";
 import { readLocale } from "@/lib/i18n/read-locale";
-import { captureExceptionWithScope } from "@/lib/sentry";
-import { cardJpeg } from "@/lib/seo/card-jpeg";
 import { siteOrigin } from "@/lib/seo/origin";
+import {
+  encodeShareCard,
+  shareCardResponse,
+} from "@/lib/seo/share-card-response";
 import { formatPrice } from "@/lib/utils/format";
 import { readPublishedArticle } from "@/server/cache/catalog";
 import { readSharePhoto } from "@/server/cache/share-photo";
@@ -73,8 +75,8 @@ interface CardWords {
  * static route may only do inside a cached function (FER-049: outside one
  * the card answered 500 in production). The photo comes through its own
  * cached read (`readSharePhoto`); the renderer's PNG becomes a JPEG
- * (`cardJpeg`), and stays the PNG, reported, if that ever fails, so a link
- * still has its card.
+ * (`encodeShareCard`), and stays the PNG, reported, if that ever fails, so
+ * a link still has its card.
  */
 async function drawCard(card: CardWords) {
   "use cache";
@@ -150,22 +152,8 @@ async function drawCard(card: CardWords) {
     </div>,
     size
   );
-  const png = await drawn.arrayBuffer();
-  const cacheControl = drawn.headers.get("cache-control");
 
-  try {
-    const jpeg = await cardJpeg(png, STORE_THEME.background);
-
-    return { base64: jpeg.toString("base64"), cacheControl, type: contentType };
-  } catch (error) {
-    captureExceptionWithScope(error, { action: "ShareCard.encode_jpeg" });
-
-    return {
-      base64: Buffer.from(png).toString("base64"),
-      cacheControl,
-      type: "image/png",
-    };
-  }
+  return await encodeShareCard(drawn, STORE_THEME.background);
 }
 
 /**
@@ -195,10 +183,5 @@ export default async function ArticleOpenGraphImage({
     title: article.title.toLocaleUpperCase(locale),
   });
 
-  return new Response(Buffer.from(card.base64, "base64"), {
-    headers: {
-      "content-type": card.type,
-      ...(card.cacheControl ? { "cache-control": card.cacheControl } : {}),
-    },
-  });
+  return shareCardResponse(card);
 }

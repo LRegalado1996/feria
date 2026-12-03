@@ -23,9 +23,11 @@ export function isVercelPreviewDeploy(env: DeployEnv = process.env): boolean {
 /**
  * `production` or `qa` for the long-lived deployments, `null` otherwise. One
  * definition, shared with the database-URL resolver that picks the same
- * environment.
+ * environment. A relative path, not the `@/` alias: `next.config.ts` loads
+ * this file through `src/lib/sentry-source-maps.ts`, outside the app's
+ * aliases.
  */
-export { detectStableEnvironment } from "@/env-database-url";
+export { detectStableEnvironment } from "../../env-database-url.js";
 
 /**
  * The browser's view of the variables above. Vercel exposes them to the server

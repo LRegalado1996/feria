@@ -15,10 +15,12 @@ Found on 2026-11-25 while closing FER-083. A Spanish article page names its card
 
 Most crawlers follow the redirect, so the card shows today. One that does not would show the link without its picture, and every fetch costs two requests.
 
+A promotion's card (FER-099, `/es/promos/<slug>/opengraph-image-…/card?…`) is named the same way and answers the same 308 first: the fix covers both.
+
 ## Scope
 
-- Either the page names the card at the address that answers (no `/es`), or the proxy lets an article's card through as it does the site's.
-- An e2e asks for the address in a Spanish article's `og:image` and gets the image, not a redirect.
+- Either the page names the card at the address that answers (no `/es`), or the proxy lets an article's card and a promotion's through as it does the site's.
+- An e2e asks for the address in a Spanish article's `og:image`, and in a Spanish promotion's, and gets the image, not a redirect.
 
 ## Acceptance criteria
 

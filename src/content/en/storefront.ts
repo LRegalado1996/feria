@@ -254,6 +254,10 @@ export const storefront: Dictionary["storefront"] = {
   // A promotion's page (FER-093), at `/promos/<slug>`.
   promotion: {
     articles: "Articles in the promotion",
+    // What its own share card shows (FER-099), said to whoever cannot see
+    // it: "Fair deal 3 for 600: 3 for UYU 600 at LR Market".
+    cardAlt: "{name}: {rule} at {store}",
+    cardAltUnnamed: "{rule} at {store}",
     // Its description for search engines when the admin wrote none.
     description:
       "{rule} at {store}: take {quantity} articles of the promotion for {price}.",

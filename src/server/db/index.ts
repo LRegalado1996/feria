@@ -6,7 +6,11 @@ import { drizzle } from "drizzle-orm/node-postgres";
 
 import { env } from "@/env";
 import { sanitizeForLog } from "@/lib/redaction";
-import { CONNECT_RETRY, CONNECT_TIMEOUT_MS } from "@/server/db/connect-retry";
+import {
+  CONNECT_RETRY,
+  CONNECT_TIMEOUT_MS,
+  IDLE_TIMEOUT_MS,
+} from "@/server/db/connect-retry";
 import { withExplicitSslMode } from "@/server/db/connection-string";
 import { ResilientPool } from "@/server/db/resilient-pool";
 import * as schema from "@/server/db/schema";
@@ -57,10 +61,8 @@ function createPool(): ResilientPool {
       //
       // TCP keep-alives let the driver notice a socket killed underneath it.
       keepAlive: true,
-      // Long enough to outlive the lulls between request bursts: a short idle
-      // timeout retires the pool between them and pays a fresh connection on
-      // the next request.
-      idleTimeoutMillis: 30_000,
+      // Short, because it is billed after every request (`IDLE_TIMEOUT_MS`).
+      idleTimeoutMillis: IDLE_TIMEOUT_MS,
       connectionTimeoutMillis: CONNECT_TIMEOUT_MS,
     },
     {

@@ -60,19 +60,61 @@ function build(overrides: Partial<StoreLlmsInput> = {}) {
 
 describe("buildStoreLlms", () => {
   test.each([
-    ["es", "## Promociones", "https://lrmarket.example/promos/arma-tu-combo"],
-    ["en", "## Promotions", "https://lrmarket.example/en/promos/arma-tu-combo"],
+    [
+      "es",
+      "## Promociones",
+      "https://lrmarket.example/promos/arma-tu-combo",
+      "Llevá 3 artículos de bijouterie por $ 600. Combiná los que quieras.",
+    ],
+    [
+      "en",
+      "## Promotions",
+      "https://lrmarket.example/en/promos/arma-tu-combo",
+      "Take 3 bijouterie pieces for UYU 600. Mix and match.",
+    ],
   ] as const)(
-    "in %s, links each running promotion's page under its own heading (FER-093)",
-    (locale, heading, link) => {
+    "in %s, links each running promotion's page under its own heading (FER-093), followed by what it is (FER-099)",
+    (locale, heading, link, description) => {
       const text = build({
         locale,
-        promotions: [{ name: "Armá tu combo", slug: "arma-tu-combo" }],
+        promotions: [
+          { description, name: "Armá tu combo", slug: "arma-tu-combo" },
+        ],
       });
 
-      expect(text).toContain(`${heading}\n\n- [Armá tu combo](${link})\n`);
+      expect(text).toContain(
+        `${heading}\n\n- [Armá tu combo](${link}): ${description}\n`
+      );
     }
   );
+
+  test("says what a promotion is on its own line, however the words were typed", () => {
+    const text = build({
+      promotions: [
+        {
+          description: "  Llevá 3 por $ 600.\n\nCombiná  los que quieras.\n",
+          name: "Armá tu combo",
+          slug: "arma-tu-combo",
+        },
+      ],
+    });
+
+    expect(text).toContain(
+      `- [Armá tu combo](${ORIGIN}/promos/arma-tu-combo): Llevá 3 por $ 600. Combiná los que quieras.\n`
+    );
+  });
+
+  test("a promotion with nothing to say is its link alone, with no colon after it", () => {
+    const text = build({
+      promotions: [
+        { description: " \n ", name: "Armá tu combo", slug: "arma-tu-combo" },
+      ],
+    });
+
+    expect(text).toContain(
+      `- [Armá tu combo](${ORIGIN}/promos/arma-tu-combo)\n`
+    );
+  });
 
   test("with no running promotion, has no promotions' section", () => {
     expect(build()).not.toContain("## Promociones");
