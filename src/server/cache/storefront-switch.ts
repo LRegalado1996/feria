@@ -1,5 +1,8 @@
+import { z } from "zod";
+
 import { captureExceptionWithScope } from "@/lib/sentry";
 import { within } from "@/lib/utils/within";
+import { regionCopyOf } from "@/server/cache/region-copy";
 import { db } from "@/server/db";
 import { withStatementTimeout } from "@/server/db/statement-timeout";
 import { isComingSoonPublished } from "@/server/services/coming-soon";
@@ -7,11 +10,13 @@ import { isComingSoonPublished } from "@/server/services/coming-soon";
 /**
  * How long one instance trusts the switch it read. Next runs no `"use cache"`
  * in the proxy and the proxy shares no memory with the functions that save,
- * so no tag can reach this read: a flip from the admin takes effect on every
- * instance within this window, and a busy instance asks the database once
- * per window, not once per page.
+ * so nothing can reach this: a busy instance asks once per window, not once
+ * per page. It asks the region's copy (`region-copy.ts`), which a flip drops
+ * everywhere (`forgetStorefrontSwitch`), and the database only when there is
+ * none. With `COPY_SETTLE_MS`, it is how soon every instance sees a flip:
+ * within this window, five seconds at the very most.
  */
-export const SWITCH_TTL_MS = 5000;
+export const SWITCH_TTL_MS = 2000;
 
 /**
  * How long a page request waits for the switch before it gives up and
@@ -32,14 +37,22 @@ export const SWITCH_TIMEOUT_MS = 7000;
 
 /**
  * How long Postgres runs the switch's query before it cancels it: under the
- * proxy's wait and the window, so a stalled read hands its connection back
- * before the next window starts another, and a stall cannot fill the pool.
- * It times the statement alone, not the connection it waits for.
+ * proxy's wait, so a stalled read hands its connection back before another
+ * starts (one runs at a time), and a stall cannot fill the pool. It times the
+ * statement alone, not the connection it waits for.
  */
 export const SWITCH_STATEMENT_TIMEOUT_MS = 4000;
 
+/**
+ * How long a read that failed counts as closed: longer than a good one, so an
+ * outage holds the fewest requests for `SWITCH_TIMEOUT_MS` each.
+ */
+export const SWITCH_OUTAGE_MS = 5000;
+
 interface StorefrontSwitchOptions {
   now: () => number;
+  /** How long a read that failed counts as closed. */
+  outageMs: number;
   /** Whether the coming-soon page is published (the store closed). */
   read: () => Promise<boolean>;
   report: (error: unknown) => void;
@@ -52,13 +65,13 @@ interface StorefrontSwitchOptions {
  * time however many requests arrive together. A value is as old as the read
  * that asked for it, so a slow answer is trusted for what is left of its
  * window, never a whole window past it. It fails closed: a read that throws
- * or outlasts `timeoutMs` is reported and answers "closed" for a window
- * from the failure, so a database outage hides the store from the public
- * instead of opening it, and costs one wait per window rather than one per
- * request.
+ * or outlasts `timeoutMs` is reported and answers "closed" for `outageMs`
+ * from the failure, so an outage hides the store from the public instead of
+ * opening it, and costs one wait per `outageMs` rather than one per request.
  */
 export function createStorefrontSwitch({
   now,
+  outageMs,
   read,
   report,
   timeoutMs,
@@ -77,7 +90,7 @@ export function createStorefrontSwitch({
     } catch (error) {
       report(error);
 
-      return { closed: true, until: now() + ttlMs };
+      return { closed: true, until: now() + outageMs };
     }
   }
 
@@ -101,14 +114,24 @@ export function createStorefrontSwitch({
   };
 }
 
+const switchCopy = regionCopyOf({
+  action: "ComingSoon.keep_switch",
+  name: "storefront-switch",
+  schema: z.boolean(),
+});
+
+async function readSwitch(): Promise<boolean> {
+  return await withStatementTimeout(
+    db,
+    SWITCH_STATEMENT_TIMEOUT_MS,
+    async (tx) => await isComingSoonPublished(tx)
+  );
+}
+
 const storefrontSwitch = createStorefrontSwitch({
   now: () => Date.now(),
-  read: async () =>
-    await withStatementTimeout(
-      db,
-      SWITCH_STATEMENT_TIMEOUT_MS,
-      async (tx) => await isComingSoonPublished(tx)
-    ),
+  outageMs: SWITCH_OUTAGE_MS,
+  read: async () => (await switchCopy.read("published", readSwitch)).value,
   report: (error) => {
     captureExceptionWithScope(error, {
       action: "ComingSoon.read_switch",
@@ -120,8 +143,14 @@ const storefrontSwitch = createStorefrontSwitch({
 
 /**
  * Whether the public sees only the coming-soon page (FER-034): its switch,
- * read for the proxy. Closed when the database cannot say.
+ * read for the proxy. While the database cannot say, the region's copy does,
+ * so an outage leaves the store as it was; without one, it is closed.
  */
 export async function isStorefrontClosed(): Promise<boolean> {
   return await storefrontSwitch.isClosed();
+}
+
+/** Has every region read the switch again, after a flip. */
+export function forgetStorefrontSwitch(): void {
+  switchCopy.forget();
 }

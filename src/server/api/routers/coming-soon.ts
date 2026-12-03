@@ -5,6 +5,7 @@ import {
 import { adminProcedure } from "@/server/api/orpc";
 import { writeToStore } from "@/server/api/utils/write-to-store";
 import { invalidateComingSoonCache } from "@/server/cache/coming-soon";
+import { forgetStorefrontSwitch } from "@/server/cache/storefront-switch";
 import {
   findComingSoon,
   setComingSoonPublished,
@@ -16,7 +17,7 @@ import {
  * texts. Admin only, read included: whether the store is about to open is
  * the store's business. The public page reads it through the cache
  * (`readComingSoon`), the proxy through its own read (`isStorefrontClosed`),
- * which takes up to its window to see a flip.
+ * which a flip tells to read again.
  */
 export const comingSoonRouter = {
   get: adminProcedure
@@ -36,6 +37,9 @@ export const comingSoonRouter = {
         async (tx, storeId) =>
           await setComingSoonPublished(tx, storeId, input.published)
       );
+      // Only once it is saved: in an outage the copies are what keeps an open
+      // store open.
+      forgetStorefrontSwitch();
       // The sitemap lists the store only while it is open.
       invalidateComingSoonCache();
 
