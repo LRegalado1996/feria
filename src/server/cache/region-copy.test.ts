@@ -125,13 +125,13 @@ describe("createRegionCopy: read", () => {
     const read = makeRead([true]);
 
     await expect(here.read(KEY, read)).resolves.toEqual({
-      askedAt: NOON,
+      isCopy: false,
       value: true,
     });
     await settle();
 
     await expect(there.read(KEY, read)).resolves.toEqual({
-      askedAt: NOON,
+      isCopy: true,
       value: true,
     });
     expect(read.mock.calls).toEqual([[]]);
@@ -197,14 +197,14 @@ describe("createRegionCopy: read", () => {
     await expect(
       Promise.all([here.read(KEY, read), here.read(KEY, read)])
     ).resolves.toEqual([
-      { askedAt: NOON, value: true },
-      { askedAt: NOON, value: true },
+      { isCopy: true, value: true },
+      { isCopy: true, value: true },
     ]);
     expect(read.mock.calls).toEqual([[], []]);
     await settle();
 
     await expect(here.read(KEY, read)).resolves.toEqual({
-      askedAt: NOON + COPY_REFRESH_MS,
+      isCopy: true,
       value: false,
     });
     expect(read.mock.calls).toEqual([[], []]);
@@ -405,23 +405,36 @@ describe("createRegionCopy: forget", () => {
     });
   });
 
-  test("a first drop that fails is reported, and the second one still drops the copy", async () => {
-    const { entries, region } = makeRegion();
-    const { advance, here, makeRead, report, settle } = setup({ region });
-    await here.read(KEY, makeRead([true]));
-    await settle();
-    const outage = makeOutage();
-    region.expireTag.mockRejectedValueOnce(outage);
+  test.each([
+    [
+      "fails",
+      async () => await Promise.reject(makeOutage()),
+      "cache unavailable",
+    ],
+    [
+      "hangs",
+      async () => await new Promise<never>(() => {}),
+      `Work on the region's copy took over ${COPY_WORK_MS} ms`,
+    ],
+  ])(
+    "a first drop that %s is reported, and the second one still drops the copy on time",
+    async (_how, stuck, message) => {
+      const { entries, region } = makeRegion();
+      const { advance, here, makeRead, report, settle } = setup({ region });
+      await here.read(KEY, makeRead([true]));
+      await settle();
+      region.expireTag.mockImplementationOnce(stuck);
 
-    here.forget();
-    await advance(COPY_SETTLE_MS - 1);
-    expect(report).toHaveBeenCalledExactlyOnceWith(outage);
-    expect(entries.has(KEY)).toBe(true);
-    await advance(1);
-    await settle();
+      here.forget();
+      await advance(COPY_SETTLE_MS - 1);
+      expect(entries.has(KEY)).toBe(true);
+      await advance(1);
+      expect(entries.has(KEY)).toBe(false);
 
-    expect(entries.has(KEY)).toBe(false);
-  });
+      await advance(COPY_WORK_MS);
+      expect(report).toHaveBeenCalledExactlyOnceWith(new Error(message));
+    }
+  );
 
   test("does nothing without a cache", () => {
     const { behind, here } = setup({ region: null });
@@ -476,11 +489,11 @@ describe("regionCopyOf", () => {
     await settle();
 
     expect(region.set).toHaveBeenCalledExactlyOnceWith(
-      expect.stringMatching(/^storefront-switch:fer-102-copy-x\$/u),
+      expect.stringMatching(/^storefront-switch:fer-102%2Fcopy%2Cx\$/u),
       { askedAt: NOON, value: true },
       {
         name: KEY,
-        tags: ["storefront-switch:fer-102-copy-x"],
+        tags: ["storefront-switch:fer-102%2Fcopy%2Cx"],
         ttl: 3600,
       }
     );
@@ -504,10 +517,10 @@ describe("regionCopyOf", () => {
 
     await expect(
       copy.read(KEY, async () => await Promise.resolve(true))
-    ).resolves.toEqual({ askedAt: NOON, value: true });
+    ).resolves.toEqual({ isCopy: false, value: true });
     await expect(
       copy.read(KEY, async () => await Promise.resolve(false))
-    ).resolves.toEqual({ askedAt: NOON, value: false });
+    ).resolves.toEqual({ isCopy: false, value: false });
   });
 
   test("reports what fails under its action", async () => {

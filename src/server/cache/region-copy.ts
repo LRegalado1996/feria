@@ -39,8 +39,14 @@ async function sleep(ms: number): Promise<void> {
   });
 }
 
-/** A value, and when the read that made it started. */
-export interface Dated<T> {
+/** What a read answers with: the region's copy, or the database just now. */
+export interface Answer<T> {
+  isCopy: boolean;
+  value: T;
+}
+
+/** A value as it is kept: with when the read that made it started. */
+interface Dated<T> {
   askedAt: number;
   value: T;
 }
@@ -144,22 +150,23 @@ export function createRegionCopy<T>({
     renewing = false;
   }
 
+  /** One drop now and one at `COPY_SETTLE_MS`, whatever the first comes to. */
   async function dropTwice(region: RuntimeCache): Promise<void> {
-    const drop = async () => {
-      await region.expireTag(tag);
-    };
-
-    // Each on its own: a first drop that fails leaves the second to do it.
-    await settle(drop);
-    await sleep(COPY_SETTLE_MS);
-    await settle(drop);
+    await Promise.all(
+      [0, COPY_SETTLE_MS].map(async (ms) => {
+        await sleep(ms);
+        await settle(async () => {
+          await region.expireTag(tag);
+        });
+      })
+    );
   }
 
   /** What `read` answers now, kept under `key` for the next request. */
   async function refresh(
     key: string,
     read: () => Promise<T>
-  ): Promise<Dated<T>> {
+  ): Promise<Answer<T>> {
     const region = cache();
     const fresh = await ask(read);
 
@@ -171,12 +178,12 @@ export function createRegionCopy<T>({
       );
     }
 
-    return fresh;
+    return { isCopy: false, value: fresh.value };
   }
 
   return {
     /** The region's copy under `key`, else what `read` answers. */
-    async read(key: string, read: () => Promise<T>): Promise<Dated<T>> {
+    async read(key: string, read: () => Promise<T>): Promise<Answer<T>> {
       const region = cache();
       const copy = region && (await find(region, key));
 
@@ -188,7 +195,7 @@ export function createRegionCopy<T>({
         background(renew(region, key, read));
       }
 
-      return copy;
+      return { isCopy: true, value: copy.value };
     },
 
     refresh,
@@ -218,10 +225,10 @@ const globalForRequest: GlobalWithRequestContext = globalThis;
 
 /**
  * Every preview shares one cache with qa, and each has a database of its own:
- * the branch keeps their copies apart.
+ * the branch keeps their copies apart. Encoded: a tag takes no comma.
  */
 function branch(): string {
-  return (process.env.VERCEL_GIT_COMMIT_REF ?? "").replaceAll(/[^\w-]/gu, "-");
+  return encodeURIComponent(process.env.VERCEL_GIT_COMMIT_REF ?? "");
 }
 
 /**

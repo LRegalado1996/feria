@@ -17,7 +17,7 @@ import {
  * texts. Admin only, read included: whether the store is about to open is
  * the store's business. The public page reads it through the cache
  * (`readComingSoon`), the proxy through its own read (`isStorefrontClosed`),
- * which takes up to its window to see a flip.
+ * which a flip tells to read again.
  */
 export const comingSoonRouter = {
   get: adminProcedure
@@ -32,17 +32,19 @@ export const comingSoonRouter = {
   setPublished: adminProcedure
     .input(setComingSoonPublishedSchema)
     .handler(async ({ context, input }) => {
-      const saved = await writeToStore(
-        context,
-        async (tx, storeId) =>
-          await setComingSoonPublished(tx, storeId, input.published)
-      );
-      // The proxy of every region, then the sitemap, which lists the store
-      // only while it is open.
-      forgetStorefrontSwitch();
-      invalidateComingSoonCache();
-
-      return saved;
+      try {
+        return await writeToStore(
+          context,
+          async (tx, storeId) =>
+            await setComingSoonPublished(tx, storeId, input.published)
+        );
+      } finally {
+        // Whatever the write answered: a commit whose answer was lost is a
+        // flip all the same, and dropping a right copy costs one read.
+        forgetStorefrontSwitch();
+        // The sitemap lists the store only while it is open.
+        invalidateComingSoonCache();
+      }
     })
     .route({
       method: "PUT",

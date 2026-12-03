@@ -32,7 +32,7 @@ const { copy } = vi.hoisted(() => ({
   copy: {
     forget: vi.fn<() => void>(),
     read: vi.fn(async (_key: string, read: () => Promise<unknown>) => ({
-      askedAt: 0,
+      isCopy: false,
       value: await read(),
     })),
   },

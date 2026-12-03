@@ -6,7 +6,7 @@ import { IDLE_TIMEOUT_MS } from "@/server/db/connect-retry";
 import { createMockDatabase, type MockDatabase } from "@/server/test/context";
 import { renderQuery } from "@/server/test/render-sql";
 
-import type { Dated } from "./region-copy";
+import type { Answer } from "./region-copy";
 import {
   ADDRESSES_STATEMENT_TIMEOUT_MS,
   ADDRESSES_TIMEOUT_MS,
@@ -30,8 +30,8 @@ const { copy } = vi.hoisted(() => {
   const ask = async (
     _key: string,
     read: () => Promise<unknown>
-  ): Promise<{ askedAt: number; value: unknown }> => ({
-    askedAt: Date.now(),
+  ): Promise<{ isCopy: boolean; value: unknown }> => ({
+    isCopy: false,
     value: await read(),
   });
 
@@ -78,16 +78,16 @@ const FRESH = { fresh: true };
 /**
  * A book over a read double: `answers` are what each read returns in turn
  * (addresses, an `Error` thrown, `"hang"` never settling, or a promise the
- * test settles), each as old as the read that made it unless `copiedAt`
- * says the region's copy answers, read then. On a clock the test moves;
- * `fakeTimers` also puts the time limit's timer on the test's clock.
+ * test settles), from the database, or from the region's copy where
+ * `hasCopy` and it will do. On a clock the test moves; `fakeTimers` also
+ * puts the time limit's timer on the test's clock.
  */
 function setup(
   answers: (Error | Promise<StoreAddresses> | StoreAddresses | "hang")[],
   {
-    copiedAt,
     fakeTimers = false,
-  }: { copiedAt?: number; fakeTimers?: boolean } = {}
+    hasCopy = false,
+  }: { fakeTimers?: boolean; hasCopy?: boolean } = {}
 ) {
   if (fakeTimers) {
     vi.useFakeTimers();
@@ -100,8 +100,7 @@ function setup(
       fresh,
     }: {
       fresh: boolean;
-    }): Promise<Dated<StoreAddresses | null>> => {
-      const askedAt = fresh ? clock.now : (copiedAt ?? clock.now);
+    }): Promise<Answer<StoreAddresses | null>> => {
       const answer = queue.shift();
 
       if (answer === "hang") {
@@ -116,7 +115,7 @@ function setup(
         throw new Error("read more often than the test expected");
       }
 
-      return { askedAt, value: await answer };
+      return { isCopy: hasCopy && !fresh, value: await answer };
     }
   );
   const report = vi.fn<(error: unknown) => void>();
@@ -298,7 +297,7 @@ describe("createStoreAddressBook: since", () => {
 
 describe("createStoreAddressBook: the region's copy", () => {
   test("is trusted for the window from when it was asked for, however old it is", async () => {
-    const { advance, book, read } = setup([FIRST, SECOND], { copiedAt: 1 });
+    const { advance, book, read } = setup([FIRST, SECOND], { hasCopy: true });
 
     await expect(book.current()).resolves.toBe(FIRST);
     advance(TTL - 1);
@@ -310,7 +309,7 @@ describe("createStoreAddressBook: the region's copy", () => {
   });
 
   test("never answers since: a page made a moment ago is looked up in the database", async () => {
-    const { book, clock, read } = setup([FIRST, SECOND], { copiedAt: 1 });
+    const { book, clock, read } = setup([FIRST, SECOND], { hasCopy: true });
     const arrived = clock.now;
     await book.current();
 
@@ -323,7 +322,7 @@ describe("createStoreAddressBook: the region's copy", () => {
   test("on its way when since asks, does not answer it either", async () => {
     const running = deferredRead();
     const { book, clock, read } = setup([running.answer, SECOND], {
-      copiedAt: 1,
+      hasCopy: true,
     });
 
     const copied = book.current();
@@ -340,7 +339,7 @@ describe("createStoreAddressBook: the region's copy", () => {
   test("requests that waited for it together share one read of the database", async () => {
     const running = deferredRead();
     const { book, clock, read } = setup([running.answer, SECOND], {
-      copiedAt: 1,
+      hasCopy: true,
     });
 
     const copied = book.current();

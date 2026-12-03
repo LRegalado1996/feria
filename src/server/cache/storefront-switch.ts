@@ -37,9 +37,9 @@ export const SWITCH_TIMEOUT_MS = 7000;
 
 /**
  * How long Postgres runs the switch's query before it cancels it: under the
- * proxy's wait and the window, so a stalled read hands its connection back
- * before the next window starts another, and a stall cannot fill the pool.
- * It times the statement alone, not the connection it waits for.
+ * proxy's wait, so a stalled read hands its connection back before another
+ * starts (one runs at a time), and a stall cannot fill the pool. It times the
+ * statement alone, not the connection it waits for.
  */
 export const SWITCH_STATEMENT_TIMEOUT_MS = 4000;
 

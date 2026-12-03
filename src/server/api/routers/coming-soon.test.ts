@@ -125,6 +125,18 @@ describe("comingSoon.setPublished", () => {
     }
   );
 
+  test("a write that fails drops both all the same: its answer may be what was lost, not the flip", async () => {
+    const { db, setPublished } = setup({ signedIn: true });
+    const lost = new Error("Connection terminated unexpectedly");
+    db.$["insert.returning"].mockRejectedValue(lost);
+
+    await expect(setPublished({ published: true })).rejects.toThrow(
+      "Connection terminated unexpectedly"
+    );
+    expect(forgetStorefrontSwitch).toHaveBeenCalledExactlyOnceWith();
+    expect(invalidateComingSoonCache).toHaveBeenCalledExactlyOnceWith();
+  });
+
   test("refuses a signed-out visitor before validating or writing", async () => {
     const { db, setPublished } = setup();
 

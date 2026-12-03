@@ -4,7 +4,7 @@ import type { StoreAddresses } from "@/lib/catalog/store-address";
 import { captureExceptionWithScope } from "@/lib/sentry";
 import { businessDay } from "@/lib/utils/format";
 import { within } from "@/lib/utils/within";
-import { type Dated, regionCopyOf } from "@/server/cache/region-copy";
+import { type Answer, regionCopyOf } from "@/server/cache/region-copy";
 import { db } from "@/server/db";
 import { withStatementTimeout } from "@/server/db/statement-timeout";
 import { listStoreAddresses } from "@/server/services/store-address";
@@ -37,10 +37,10 @@ export const ADDRESSES_STATEMENT_TIMEOUT_MS = 4000;
 interface StoreAddressBookOptions {
   now: () => number;
   /**
-   * The store's addresses, `null` before its row exists, and when they were
-   * read: now if `fresh`, else whenever the region's copy was.
+   * The store's addresses, `null` before its row exists: from the database if
+   * `fresh`, else from the region's copy when there is one.
    */
-  read: (options: { fresh: boolean }) => Promise<Dated<StoreAddresses | null>>;
+  read: (options: { fresh: boolean }) => Promise<Answer<StoreAddresses | null>>;
   report: (error: unknown) => void;
   timeoutMs: number;
   ttlMs: number;
@@ -51,8 +51,8 @@ interface Snapshot {
   addresses: StoreAddresses | null;
   /** When this server asked for it: which of two answers is newer. */
   askedAt: number;
-  /** When the database was read for it: never after `askedAt`'s own read. */
-  readAt: number;
+  /** From the region's copy, so from before it was asked for. */
+  isCopy: boolean;
   /** Until when `current()` trusts it. */
   until: number;
 }
@@ -78,18 +78,13 @@ export function createStoreAddressBook({
 
   async function load(askedAt: number, fresh: boolean): Promise<Snapshot> {
     try {
-      const found = await within(
+      const { isCopy, value } = await within(
         read({ fresh }),
         timeoutMs,
         "The store's addresses"
       );
 
-      return {
-        addresses: found.value,
-        askedAt,
-        readAt: found.askedAt,
-        until: askedAt + ttlMs,
-      };
+      return { addresses: value, askedAt, isCopy, until: askedAt + ttlMs };
     } catch (error) {
       report(error);
 
@@ -98,7 +93,7 @@ export function createStoreAddressBook({
       return {
         addresses: null,
         askedAt,
-        readAt: askedAt,
+        isCopy: false,
         until: now() + ttlMs,
       };
     }
@@ -124,7 +119,7 @@ export function createStoreAddressBook({
   }
 
   async function since(time: number): Promise<StoreAddresses | null> {
-    if (known && known.readAt >= time) {
+    if (known && !known.isCopy && known.askedAt >= time) {
       return known.addresses;
     }
 
@@ -134,9 +129,9 @@ export function createStoreAddressBook({
 
     const running = await pending.snapshot;
 
-    // What was running may be the region's copy, read before `time`. Look
-    // again: whoever waited with this request may have asked by now.
-    return running.readAt >= time ? running.addresses : await since(time);
+    // The region's copy is older than `time`. Look again: whoever waited for
+    // it with this request may have asked the database by now.
+    return running.isCopy ? await since(time) : running.addresses;
   }
 
   return {
