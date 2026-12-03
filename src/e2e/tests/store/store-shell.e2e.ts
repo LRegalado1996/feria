@@ -371,6 +371,53 @@ test.describe("Storefront shell", () => {
       await expectSideBySide();
     });
   });
+  // FER-101. A browser standing still on a store page asks for nothing. With
+  // the router guessing addresses (`optimisticRouting`, next.config.ts), the
+  // language pill's `/en` taught it that any one-segment address is the home
+  // in another language, and it asked for `/contacto` as that home several
+  // times a second, for as long as the page stayed open.
+  test("a page left open on its footer asks for what its links lead to and stops", async ({
+    page,
+  }) => {
+    // Short enough for the footer to start out of reach: the pill's address
+    // has to be known before the footer's link is first seen.
+    await page.setViewportSize({ height: 320, width: 1440 });
+    const asked: string[] = [];
+    page.on("request", (request) => {
+      if (request.headers()["next-router-prefetch"]) {
+        asked.push(new URL(request.url()).pathname);
+      }
+    });
+    const timesAsked = (pathname: string) =>
+      asked.filter((path) => path === pathname).length;
+    const storePage = new StorePage(page);
+    await storePage.goto();
+    // Its route, then what the route renders: the second request leaves once
+    // the router has read the first one's answer.
+    await expect.poll(() => timesAsked("/en")).toBeGreaterThan(1);
+    expect(timesAsked("/contacto")).toBe(0);
+
+    await storePage
+      .getFooter()
+      .getByRole("link", { name: "Página de contacto" })
+      .scrollIntoViewIfNeeded();
+    await expect.poll(() => timesAsked("/contacto")).toBeGreaterThan(0);
+
+    // A whole second without a request. The loop never left one.
+    let counted = 0;
+    await expect
+      .poll(
+        () => {
+          const since = asked.length - counted;
+          counted = asked.length;
+
+          return since;
+        },
+        { intervals: [1000], timeout: 15_000 }
+      )
+      .toBe(0);
+  });
+
   // FER-078. What a small shop's footer answers: how to buy and pay, and
   // how to reach the store, from the store's own settings.
   test("the footer says how to buy and pay, and how to reach the store: where it is in the store's own words, its WhatsApp as people here write it, in both languages", async ({
