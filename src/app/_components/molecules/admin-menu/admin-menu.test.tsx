@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import Link from "next/link";
-import { describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 
 import type { Locale } from "@/lib/i18n/config";
 import { browserClick } from "@/test/browser-click";
@@ -14,11 +14,18 @@ import {
   AdminMenuButton,
 } from "./admin-menu";
 
-/** The shell's menu around a page whose top bar holds the button. */
-function setup({ locale = "en" }: { locale?: Locale } = {}) {
+/**
+ * The shell's menu around a page whose top bar holds the button. The page
+ * is the categories' by default, or none of the sections'.
+ */
+function setup({
+  current = "categories",
+  locale = "en",
+}: { current?: "categories" | "none"; locale?: Locale } = {}) {
   // The stub answers any media query; the menu asks for the window's width.
   const media = stubReducedMotion(false);
   const user = userEvent.setup();
+  const scrolled = vi.spyOn(HTMLElement.prototype, "scrollIntoView");
   // What a link's own handler saw: next/link's starts the navigation there.
   const followed = vi.fn<(href: string | null) => void>();
 
@@ -34,7 +41,12 @@ function setup({ locale = "en" }: { locale?: Locale } = {}) {
           >
             Orders
           </Link>
-          <Link href="/en/admin/categories">Categories</Link>
+          <Link
+            aria-current={current === "categories" ? "page" : undefined}
+            href="/en/admin/categories"
+          >
+            Categories
+          </Link>
           <button type="button">Theme</button>
         </nav>
       }
@@ -64,9 +76,15 @@ function setup({ locale = "en" }: { locale?: Locale } = {}) {
       await user.click(button());
       return await screen.findByRole("dialog");
     },
+    /** Every `scrollIntoView` since, on any element. */
+    scrolled,
     user,
   };
 }
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe("AdminMenu", () => {
   test("is closed at first: the button says so and the panel is not there", () => {
@@ -98,6 +116,29 @@ describe("AdminMenu", () => {
     expect(
       screen.getByText("Page content").closest("[aria-hidden='true']")
     ).not.toBeNull();
+  });
+
+  test("opens with the page's own section in view, focus still on the close button", async () => {
+    const { open, scrolled } = setup();
+
+    const panel = await open();
+
+    // The sections scroll on their own on a short screen: the one on show
+    // may be below their fold.
+    expect(scrolled).toHaveBeenCalledExactlyOnceWith({ block: "nearest" });
+    expect(scrolled.mock.contexts).toEqual([
+      within(panel).getByRole("link", { name: "Categories" }),
+    ]);
+    expect(
+      within(panel).getByRole("button", { name: "Close the menu" })
+    ).toHaveFocus();
+  });
+
+  test("opens as it is on a page of none of the sections", async () => {
+    const { open, scrolled } = setup({ current: "none" });
+
+    expect(await open()).toBeVisible();
+    expect(scrolled).not.toHaveBeenCalled();
   });
 
   test("keeps focus inside while open: Tab from the last control comes back to the first", async () => {

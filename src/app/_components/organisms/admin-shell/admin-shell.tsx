@@ -101,10 +101,11 @@ function AdminShell({
  * then the login and its controls at the foot. In the phone's panel the logo
  * and the foot stay where they are and the sections scroll between them, so
  * sign-out and the language never leave a short screen, however many
- * sections there are (FER-095 brought the tenth). The sections keep a few
- * rows' height: on a screen too short even for that (a phone turned
- * sideways) the whole column scrolls as one. From `md` up the sidebar's
- * column scrolls as one.
+ * sections there are (FER-095 brought the tenth). The sections keep two
+ * whole rows: on a screen too short even for that (a phone turned sideways)
+ * the column scrolls too, and a swipe that ends the sections' own scroll
+ * carries on into it, down to sign-out. From `md` up the sidebar's column
+ * scrolls as one.
  */
 function AdminSidebar({
   dictionary,
@@ -122,11 +123,14 @@ function AdminSidebar({
       <div className="shrink-0 p-6">
         <StoreLogo className="h-24" variant="full" />
       </div>
-      {/* Grows to put the login at the foot. On a phone it shrinks to a few
-          rows and scrolls on its own; from md up it never shrinks below its
-          links, and the column scrolls instead. */}
+      {/* Grows to put the login at the foot. On a phone it shrinks to two
+          whole rows (28.5: two of 44 px, the gap between them and the box's
+          padding) and scrolls on its own; from md up it never shrinks below
+          its links, and the column scrolls instead. Never
+          `overscroll-contain`: it would hold a swipe at the sections' end,
+          with sign-out out of reach below. */}
       <AdminNav
-        className="min-h-28 flex-1 overflow-y-auto overscroll-contain p-3 md:min-h-auto md:overflow-visible"
+        className="min-h-28.5 flex-1 overflow-y-auto p-3 md:min-h-auto md:overflow-visible"
         items={ADMIN_SECTIONS.map((section) => ({
           // The orders still to pack, wherever in the admin the staff is:
           // the orders screen is where a new one is announced.

@@ -126,9 +126,12 @@ describe("AdminShell", () => {
     const panel = await openMenu();
 
     const nav = within(panel).getByRole("navigation");
-    // On a phone it shrinks to a few rows and scrolls on its own, so
-    // sign-out and the language never leave a short screen (FER-095).
-    expect(nav).toHaveClass("min-h-28", "flex-1", "overflow-y-auto");
+    // On a phone it shrinks to two whole rows (two of 44 px, their gap and
+    // its padding: 114 px) and scrolls on its own, so sign-out and the
+    // language never leave a short screen (FER-095).
+    expect(nav).toHaveClass("min-h-28.5", "flex-1", "overflow-y-auto");
+    // At its end a swipe carries on into the column, where the foot is.
+    expect(nav).not.toHaveClass("overscroll-contain");
     // From md up it never shrinks below its links.
     expect(nav).toHaveClass("md:min-h-auto", "md:overflow-visible");
     const column = nav.parentElement;
