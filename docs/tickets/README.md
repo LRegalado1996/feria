@@ -144,6 +144,7 @@ One markdown file per ticket, key `FER`. Read [the project overview](../project/
 | [FER-088](FER-088-public-api-request-limit.md)              | A request limit on the public API                     | P2       | todo        |
 | [FER-087](FER-087-article-share-card-without-a-redirect.md) | An article's share card answers without a redirect    | P2       | todo        |
 | [FER-100](FER-100-vercel-usage-inside-the-pro-plan.md)      | Vercel's usage stays inside the Pro plan              | P0       | in progress |
+| [FER-101](FER-101-open-page-prefetch-loop.md)               | An open page stops asking the server without end      | P0       | done        |
 
 ## Dependency sketch
 
@@ -172,4 +173,5 @@ everything P0 → 031 → 032
 019, 043 → 090 → 091 → 094
 090 → 093 → 092
 002, 083 → 100
+080, 100 → 101
 ```
