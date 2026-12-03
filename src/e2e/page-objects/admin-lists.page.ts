@@ -87,6 +87,11 @@ export class AdminListsPage extends AdminPage {
     return this.getByTestId("collection-save");
   }
 
+  /** The screen's "Borrar la lista", under the form. */
+  deleteButton(): Locator {
+    return this.getByTestId("collection-delete");
+  }
+
   /** Whether the list on screen is published, beside its title. */
   editorStatus(): Locator {
     return this.getByTestId("collection-editor").getByTestId(

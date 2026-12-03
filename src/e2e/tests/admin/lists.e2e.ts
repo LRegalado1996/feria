@@ -1,4 +1,8 @@
-import { expect, test, uniqueTag } from "../../fixtures";
+import type { Page } from "@playwright/test";
+import { eq } from "drizzle-orm";
+
+import { collection } from "../../../server/db/schema";
+import { type DbFixture, expect, test, uniqueTag } from "../../fixtures";
 import { interceptBlobStore, seedPhoto } from "../../fixtures/blob-store";
 import { clickUntilVisible } from "../../fixtures/click-until-visible";
 import { completeRpcAction } from "../../fixtures/complete-rpc-action";
@@ -12,6 +16,26 @@ import { AdminListsPage } from "../../page-objects/admin-lists.page";
 // of the store, so it is `lists.serial.e2e.ts`'s.
 
 const PHOTO = seedPhoto("ring-2.jpg");
+
+/**
+ * Deletes the list `id` behind the page's back, as another tab does, and
+ * answers every read of one list the page sends from then on.
+ */
+async function deleteElsewhere(
+  page: Page,
+  db: DbFixture["db"],
+  id: number
+): Promise<string[]> {
+  await db.drizzle.delete(collection).where(eq(collection.id, id));
+  const reads: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/orpc/collection/get") {
+      reads.push(request.postData() ?? "");
+    }
+  });
+
+  return reads;
+}
 
 test.describe("Lists in the admin", () => {
   test("creates a list, fills it with two articles in its order, publishes it and keeps it all after a reload, in both languages", async ({
@@ -177,5 +201,104 @@ test.describe("Lists in the admin", () => {
     await expectDialogRemoved(page, dialog);
     await expect(page.getByText("Lista borrada.")).toBeVisible();
     await expect(lists.row(name)).toHaveCount(0);
+  });
+
+  test("saving a list another tab deleted says it no longer exists and leads back to the lists, reading it no more", async ({
+    db,
+    page,
+  }) => {
+    const tag = uniqueTag();
+    const name = `Verano ${tag}`;
+    const list = await db.seed.createCollection({
+      nameEs: name,
+      slug: `verano-${tag}`,
+    });
+    const lists = new AdminListsPage(page);
+    await lists.openList(list.id);
+    const reads = await deleteElsewhere(page, db, list.id);
+
+    await completeRpcAction(
+      page,
+      "/api/orpc/collection/update",
+      async () => {
+        await lists.saveButton().click();
+      },
+      { input: { id: list.id }, status: 404 }
+    );
+
+    await expect(page.getByText("Esta lista ya no existe.")).toBeVisible();
+    await expect(page).toHaveURL("/admin/lists");
+    await expect(lists.heading()).toHaveText("Listas");
+    await expect(lists.row(name)).toHaveCount(0);
+    expect(reads).toEqual([]);
+  });
+
+  test("deleting a list another tab deleted first, from its own screen, says it is deleted and leads back, reading it no more", async ({
+    db,
+    page,
+  }) => {
+    const tag = uniqueTag();
+    const name = `Verano ${tag}`;
+    const list = await db.seed.createCollection({
+      nameEs: name,
+      slug: `verano-${tag}`,
+    });
+    const lists = new AdminListsPage(page);
+    await lists.openList(list.id);
+    const dialog = page.getByRole("dialog");
+    await lists.deleteButton().click();
+    await expect(dialog).toBeVisible();
+    const reads = await deleteElsewhere(page, db, list.id);
+
+    await completeRpcAction(
+      page,
+      "/api/orpc/collection/delete",
+      async () => {
+        await dialog.getByRole("button", { name: "Borrar" }).click();
+      },
+      { input: { id: list.id }, status: 404 }
+    );
+
+    await expect(page.getByText("Lista borrada.")).toBeVisible();
+    await expect(page).toHaveURL("/admin/lists");
+    await expect(lists.heading()).toHaveText("Listas");
+    await expect(lists.row(name)).toHaveCount(0);
+    expect(reads).toEqual([]);
+  });
+
+  test("deleting a list another tab deleted first, from the lists, takes its row off and fails nothing", async ({
+    db,
+    page,
+  }) => {
+    const tag = uniqueTag();
+    const name = `Verano ${tag}`;
+    const list = await db.seed.createCollection({
+      nameEs: name,
+      slug: `verano-${tag}`,
+    });
+    const lists = new AdminListsPage(page);
+    await lists.open();
+    const dialog = page.getByRole("dialog");
+    await clickUntilVisible(
+      lists.row(name).getByRole("button", { name: `Borrar: ${name}` }),
+      dialog
+    );
+    await deleteElsewhere(page, db, list.id);
+
+    await completeRpcAction(
+      page,
+      "/api/orpc/collection/delete",
+      async () => {
+        await dialog.getByRole("button", { name: "Borrar" }).click();
+      },
+      { input: { id: list.id }, status: 404 }
+    );
+
+    await expectDialogRemoved(page, dialog);
+    await expect(page.getByText("Lista borrada.")).toBeVisible();
+    await expect(lists.row(name)).toHaveCount(0);
+    await expect(
+      page.getByText("No pudimos borrar la lista. Probá de nuevo.")
+    ).toHaveCount(0);
   });
 });
