@@ -32,6 +32,13 @@ export type StoreArticleCardProps = Pick<
   href: string;
   /** `null` while the article has no photo. */
   image: { alt: string; src: string } | null;
+  /**
+   * The first card of its list: its link has the browser fetch ahead the code
+   * every article's page shares, so any card of the list opens as fast. The
+   * others fetch nothing until they are followed, since each one that did had
+   * the server make its article's page anew, read or not (FER-103).
+   */
+  isFirst?: boolean;
   /** Marks a recent article with a label on its tile, unless it is sold out. */
   isNew?: boolean;
   /**
@@ -146,6 +153,7 @@ function StoreArticleCard({
   headingLevel: Heading = "h3",
   href,
   image,
+  isFirst = false,
   isNew = false,
   labels,
   locale,
@@ -222,6 +230,7 @@ function StoreArticleCard({
           className="outline-none after:absolute after:inset-0"
           href={href}
           lang={nameLang}
+          prefetch={isFirst ? "auto" : false}
         >
           {name}
         </Link>

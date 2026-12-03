@@ -103,7 +103,7 @@ function HomeArticleRow({
   return (
     <StoreArticleRow
       headingLevel={headingLevel}
-      items={section.articles.map((article) => ({
+      items={section.articles.map((article, index) => ({
         content: (
           <StoreArticleCard
             amount={article.priceAmount}
@@ -114,6 +114,7 @@ function HomeArticleRow({
                 ? { alt: article.cover.alt, src: article.cover.url }
                 : null
             }
+            isFirst={index === 0}
             labels={labels}
             locale={locale}
             name={article.title}

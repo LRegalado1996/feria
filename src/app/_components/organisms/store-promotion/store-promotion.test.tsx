@@ -3,12 +3,19 @@ import { describe, expect, test, vi } from "vitest";
 
 import type { Locale } from "@/lib/i18n/config";
 import { DICTIONARIES, renderWithI18n } from "@/test/i18n";
+import { cardPrefetches } from "@/test/mocks/next-link";
 
 import {
   StorePromotion,
   type StorePromotionArticle,
   type StorePromotionProps,
 } from "./store-promotion";
+
+vi.mock("next/link", async () => {
+  const { LinkDouble } = await import("@/test/mocks/next-link");
+
+  return { default: LinkDouble };
+});
 
 function makeArticle(
   overrides: Partial<StorePromotionArticle> = {}
@@ -67,6 +74,12 @@ function setup({
 }
 
 describe("StorePromotion", () => {
+  test("only its first article fetches ahead: what opening one takes is the same for all", () => {
+    setup();
+
+    expect(cardPrefetches()).toEqual(["auto", "false"]);
+  });
+
   test("names the promotion, says its rule and lead, in the language its texts are in", () => {
     setup();
 

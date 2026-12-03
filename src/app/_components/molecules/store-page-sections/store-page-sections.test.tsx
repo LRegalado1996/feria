@@ -6,6 +6,7 @@ import type { Locale } from "@/lib/i18n/config";
 import type { PageBanner, PageContentSection } from "@/lib/page/content";
 import { createFakeEmbla } from "@/test/embla";
 import { DICTIONARIES, renderWithI18n } from "@/test/i18n";
+import { cardPrefetches } from "@/test/mocks/next-link";
 import { stubReducedMotion } from "@/test/reduced-motion";
 import { required } from "@/test/required";
 
@@ -17,6 +18,12 @@ import {
 
 // The rows measure a layout happy-dom does not have.
 vi.mock("embla-carousel-react", () => ({ default: vi.fn() }));
+
+vi.mock("next/link", async () => {
+  const { LinkDouble } = await import("@/test/mocks/next-link");
+
+  return { default: LinkDouble };
+});
 
 type Section = PageContentSection<StorePageArticle>;
 
@@ -156,6 +163,20 @@ describe("StorePageSections", () => {
       ).toHaveAttribute("href", articleHref);
     }
   );
+
+  test("only the first article of a row fetches ahead: what opening one takes is the same for all", () => {
+    setup({
+      sections: [
+        {
+          articles: [makeArticle(), makeArticle({ id: 2 })],
+          key: "featured",
+          kind: "featured",
+        },
+      ],
+    });
+
+    expect(cardPrefetches()).toEqual(["auto", "false"]);
+  });
 
   test('a category\'s row leads to its page with "Ver todo"; the curated rows, which show everything they hold, have none', () => {
     setup();

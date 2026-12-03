@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 
 import { DICTIONARIES } from "@/test/i18n";
+import { cardPrefetches } from "@/test/mocks/next-link";
 
 import {
   StoreArticleCard,
@@ -10,6 +11,12 @@ import {
 
 // `server-only` throws on import outside a React Server Components build.
 vi.mock("server-only", () => ({}));
+
+vi.mock("next/link", async () => {
+  const { LinkDouble } = await import("@/test/mocks/next-link");
+
+  return { default: LinkDouble };
+});
 
 // Intl separates a currency from its amount with a no-break space.
 const NBSP = " ";
@@ -69,6 +76,18 @@ describe("StoreArticleCard", () => {
     expect(card).toHaveClass("relative");
     expect(card).toHaveAttribute("data-slot", "store-article-card");
   });
+
+  test.each([
+    [undefined, "false"],
+    [true, "auto"],
+  ])(
+    "first of its list: %s, so its link fetches ahead: %s",
+    (isFirst, prefetch) => {
+      setup({ isFirst });
+
+      expect(cardPrefetches()).toEqual([prefetch]);
+    }
+  );
 
   test("draws the keyboard focus ring inside the card its link covers", () => {
     const { card, link } = setup();

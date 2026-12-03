@@ -7,6 +7,7 @@ import type { Locale } from "@/lib/i18n/config";
 import type { OrderStatus } from "@/lib/schemas/order";
 import { createFakeEmbla } from "@/test/embla";
 import { DICTIONARIES, renderWithI18n } from "@/test/i18n";
+import { cardPrefetches } from "@/test/mocks/next-link";
 import { stubReducedMotion } from "@/test/reduced-motion";
 import { required } from "@/test/required";
 
@@ -14,6 +15,12 @@ import { StoreOrder, type StoreOrderProps } from "./store-order";
 
 // The row measures a layout happy-dom does not have.
 vi.mock("embla-carousel-react", () => ({ default: vi.fn() }));
+
+vi.mock("next/link", async () => {
+  const { LinkDouble } = await import("@/test/mocks/next-link");
+
+  return { default: LinkDouble };
+});
 
 function makeArticle(id: number): StoreRelatedArticle {
   return {
@@ -91,6 +98,18 @@ function setup({
 }
 
 describe("StoreOrder", () => {
+  test("only the first article it suggests fetches ahead: what opening one takes is the same for all", () => {
+    setup({
+      again: {
+        articles: [makeArticle(1), makeArticle(2)],
+        href: "/aros",
+        name: "Aros",
+      },
+    });
+
+    expect(cardPrefetches()).toEqual(["auto", "false"]);
+  });
+
   test("says what each of its promotions took off, as it was charged, before the total (FER-091)", () => {
     setup({
       order: makeOrder({

@@ -161,7 +161,7 @@ function StorePromotion({
               className="grid grid-cols-1 gap-x-2.5 gap-y-8 sm:grid-cols-2 sm:gap-y-6 md:gap-x-3.5 md:gap-y-9 lg:grid-cols-4"
               data-testid="store-promotion-grid"
             >
-              {promotion.articles.map((article) => (
+              {promotion.articles.map((article, index) => (
                 <li className="min-w-0" key={article.id}>
                   <StoreArticleCard
                     amount={article.priceAmount}
@@ -173,6 +173,7 @@ function StorePromotion({
                         ? { alt: article.cover.alt, src: article.cover.url }
                         : null
                     }
+                    isFirst={index === 0}
                     labels={cardLabels}
                     locale={locale}
                     name={article.title}

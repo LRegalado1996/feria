@@ -378,7 +378,7 @@ function StoreCatalog({
             data-testid="store-catalog-grid"
             ref={grid}
           >
-            {products.items.map((item) => (
+            {products.items.map((item, index) => (
               <li className="min-w-0" key={item.id}>
                 <StoreArticleCard
                   amount={item.priceAmount}
@@ -390,6 +390,7 @@ function StoreCatalog({
                       ? { alt: item.cover.alt, src: item.cover.url }
                       : null
                   }
+                  isFirst={index === 0}
                   labels={cardLabels}
                   locale={locale}
                   name={item.title}

@@ -214,7 +214,7 @@ function StoreOrder({
       />
       {again && again.articles.length > 0 ? (
         <StoreArticleRow
-          items={again.articles.map((item) => ({
+          items={again.articles.map((item, index) => ({
             content: (
               <StoreArticleCard
                 amount={item.priceAmount}
@@ -226,6 +226,7 @@ function StoreOrder({
                     ? { alt: item.cover.alt, src: item.cover.url }
                     : null
                 }
+                isFirst={index === 0}
                 labels={cardLabels}
                 locale={locale}
                 name={item.title}

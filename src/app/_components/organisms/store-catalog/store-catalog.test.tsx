@@ -15,6 +15,7 @@ import type { Locale } from "@/lib/i18n/config";
 import { createQueryClient } from "@/lib/orpc/query-client";
 import { renderWithI18n } from "@/test/i18n";
 import { stubIntersectionObserver } from "@/test/intersection-observer";
+import { cardPrefetches } from "@/test/mocks/next-link";
 import { createOrpcErrorHandler, createOrpcHandler, server } from "@/test/msw";
 import { required } from "@/test/required";
 
@@ -23,6 +24,12 @@ import { StoreCatalog } from "./store-catalog";
 vi.mock("@/lib/orpc/client", async () => {
   const { orpcClientMock } = await import("@/test/mocks/orpc-client");
   return orpcClientMock;
+});
+
+vi.mock("next/link", async () => {
+  const { LinkDouble } = await import("@/test/mocks/next-link");
+
+  return { default: LinkDouble };
 });
 
 // The app's client reports a failed query; that has its own tests.
@@ -257,6 +264,12 @@ describe("StoreCatalog", () => {
     expect(screen.queryByRole("button", { name: "Compartir" })).toBeNull();
     // Without a cover, the plain title: no photo.
     expect(screen.queryByTestId("store-catalog-cover")).toBeNull();
+  });
+
+  test("only the first article fetches ahead: what opening one takes is the same for all", () => {
+    setup({ firstPage: makePage([makeItem(1), makeItem(2), makeItem(3)]) });
+
+    expect(cardPrefetches()).toEqual(["auto", "false", "false"]);
   });
 
   test("marks an article of a running promotion with its rule on its photo (FER-092)", () => {
