@@ -1,4 +1,4 @@
-import type { Locator } from "@playwright/test";
+import type { Locator, Request } from "@playwright/test";
 
 import {
   expect,
@@ -371,6 +371,7 @@ test.describe("Storefront shell", () => {
       await expectSideBySide();
     });
   });
+
   // FER-101. A browser standing still on a store page asks for nothing. With
   // the router guessing addresses (`optimisticRouting`, next.config.ts), the
   // language pill's `/en` taught it that any one-segment address is the home
@@ -379,15 +380,26 @@ test.describe("Storefront shell", () => {
   test("a page left open on its footer asks for what its links lead to and stops", async ({
     page,
   }) => {
+    test.skip(
+      !process.env.CI,
+      "next dev prefetches no link in view: run it with pnpm e2e:ci"
+    );
     // Short enough for the footer to start out of reach: the pill's address
     // has to be known before the footer's link is first seen.
     await page.setViewportSize({ height: 320, width: 1440 });
     const asked: string[] = [];
+    const unanswered = new Set<Request>();
     page.on("request", (request) => {
       if (request.headers()["next-router-prefetch"]) {
         asked.push(new URL(request.url()).pathname);
+        unanswered.add(request);
       }
     });
+    const settle = (request: Request) => {
+      unanswered.delete(request);
+    };
+    page.on("requestfinished", settle);
+    page.on("requestfailed", settle);
     const timesAsked = (pathname: string) =>
       asked.filter((path) => path === pathname).length;
     const storePage = new StorePage(page);
@@ -403,7 +415,9 @@ test.describe("Storefront shell", () => {
       .scrollIntoViewIfNeeded();
     await expect.poll(() => timesAsked("/contacto")).toBeGreaterThan(0);
 
-    // A whole second without a request. The loop never left one.
+    // Everything answered, and a whole second without asking again.
+    // e2e-elapsed-time: in the loop each answer brought the next request
+    // within milliseconds, so a second with none is the loop's absence.
     let counted = 0;
     await expect
       .poll(
@@ -411,7 +425,7 @@ test.describe("Storefront shell", () => {
           const since = asked.length - counted;
           counted = asked.length;
 
-          return since;
+          return since + unanswered.size;
         },
         { intervals: [1000], timeout: 15_000 }
       )
