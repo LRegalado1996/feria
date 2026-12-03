@@ -253,6 +253,26 @@ describe("collectionPageMetadata", () => {
     });
   });
 
+  test("in English, a list with no English name uses none of its Spanish texts for search engines", () => {
+    const metadata = collectionPageMetadata({
+      list: makeList({
+        seoDescription: "Dijes y collares contra la envidia.",
+        seoTitle: "Ojo turco: dijes y collares",
+      }),
+      locale: "en",
+      store: makeStore(),
+    });
+
+    expect(metadata.title).toEqual({ absolute: "Ojo turco · LR Market" });
+    expect(metadata.description).toBe(
+      "Ojo turco at LR Market. See the prices and order online."
+    );
+    expect(metadata.openGraph).toMatchObject({
+      description: "Ojo turco at LR Market. See the prices and order online.",
+      title: "Ojo turco",
+    });
+  });
+
   test("a long intro is cut at a word, within what a search result shows", () => {
     const sentence = "Collares, pulseras y dijes de ojo turco para regalar.";
     const { description } = collectionPageMetadata({

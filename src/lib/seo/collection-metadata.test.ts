@@ -13,6 +13,7 @@ describe("collectionLead", () => {
       collectionLead(
         {
           description: INTRO,
+          lang: "es",
           seoDescription: "Dijes y collares contra la envidia.",
         },
         "es"
@@ -20,9 +21,26 @@ describe("collectionLead", () => {
     ).toBe("Dijes y collares contra la envidia.");
   });
 
+  test("a list with no English name is never described in Spanish to English readers", () => {
+    expect(
+      collectionLead(
+        {
+          description: INTRO,
+          // Its texts for search engines are in its name's language.
+          lang: "es",
+          seoDescription: "Dijes y collares contra la envidia.",
+        },
+        "en"
+      )
+    ).toBe("");
+  });
+
   test("without one, is its intro on one line", () => {
     expect(
-      collectionLead({ description: INTRO, seoDescription: null }, "es")
+      collectionLead(
+        { description: INTRO, lang: "es", seoDescription: null },
+        "es"
+      )
     ).toBe("Collares y pulseras. Para regalar.");
   });
 
@@ -36,6 +54,7 @@ describe("collectionLead", () => {
             lang: "es",
             text: `${sentence} ${sentence}\n\n${sentence} ${sentence}`,
           },
+          lang: "es",
           seoDescription: null,
         },
         "es"
@@ -49,8 +68,8 @@ describe("collectionLead", () => {
     ["an intro only in the other language", INTRO],
     ["no intro", null],
   ])("with %s and no description, is nothing", (_case, description) => {
-    expect(collectionLead({ description, seoDescription: null }, "en")).toBe(
-      ""
-    );
+    expect(
+      collectionLead({ description, lang: "en", seoDescription: null }, "en")
+    ).toBe("");
   });
 });

@@ -22,7 +22,7 @@ Taken while building, for Lucas to confirm:
 - A draft list has no page for anyone, a signed-in admin included (a page built from sections lets an admin preview its draft): the list is filled while a draft, and "Publicada" shows it.
 - A published list with no article to show (all drafts, or none) still answers its page, which says so and leads to the catalog, but is `noindex` and left out of the sitemap, `llms.txt` and other lists' "Seguí recorriendo", as a category with no published article is (FER-079).
 - A suggested list's card shows its phone cover (square, as the card), else its computer cover cropped to the middle, else the first photo of its published articles, in its order; "Sin foto" without any. "Seguí recorriendo" is a row of cards that pages sideways, as the home's rows.
-- On the English page, an intro written only in Spanish shows in Spanish, marked so, as a promotion's lead does; search engines are then told words made from the name in English rather than the Spanish intro.
+- On the English page, an intro written only in Spanish shows in Spanish, marked so, as a promotion's lead does; search engines are then told words made from the name in English rather than the Spanish intro. A list with no English name has no texts for search engines in English either: its English page is titled and described the same way, never in Spanish.
 
 ## Scope
 

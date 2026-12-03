@@ -428,6 +428,7 @@ describe("listIndexableCollections", () => {
       // name's row's.
       {
         description: { lang: "es", text: "Para la playa." },
+        lang: "en",
         name: "Summer",
         path: "/verano",
         seoDescription: null,
@@ -435,6 +436,8 @@ describe("listIndexableCollections", () => {
       },
       {
         description: { lang: "es", text: "Dijes y collares." },
+        // No English name: its texts for search engines are in Spanish.
+        lang: "es",
         name: "Ojo turco",
         path: "/ojo-turco",
         seoDescription: "Dijes contra la envidia.",
@@ -466,6 +469,7 @@ describe("listIndexableCollections", () => {
     ).resolves.toEqual([
       {
         description: null,
+        lang: "es",
         name: "verano",
         path: "/verano",
         seoDescription: null,

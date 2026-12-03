@@ -93,15 +93,18 @@ function descriptionOf({ list, locale, store }: LoadedCollection): string {
 
 /**
  * A list's title, description, canonical address and `hreflang`, and its
- * share card (FER-096): its own texts for search engines, else its name
- * with the store's and the start of its intro text (`descriptionOf`); its
- * cover as the card, else the brand's. A list with no article to show is
- * no page for a search engine, as a category with none (FER-079); its
- * links are followed.
+ * share card (FER-096): its own texts for search engines in the page's
+ * language, else its name with the store's and the start of its intro text
+ * (`descriptionOf`); its cover as the card, else the brand's. A list with no
+ * article to show is no page for a search engine, as a category with none
+ * (FER-079); its links are followed.
  */
 export function collectionPageMetadata(loaded: LoadedCollection): Metadata {
   const { list, locale, store } = loaded;
   const description = descriptionOf(loaded);
+  // In its name's language, as its description (`collectionLead`): never a
+  // Spanish title for the English page.
+  const searchTitle = list.lang === locale ? list.seoTitle : null;
   const { cover } = list;
 
   return {
@@ -122,13 +125,13 @@ export function collectionPageMetadata(loaded: LoadedCollection): Metadata {
           : defaultShareImage(locale),
       ],
       siteName: store.name,
-      title: list.seoTitle ?? list.name,
+      title: searchTitle ?? list.name,
       type: "website",
     },
     ...(list.articles.length === 0
       ? { robots: { follow: true, index: false } }
       : {}),
-    title: { absolute: list.seoTitle ?? storeTitle(list.name, store.name) },
+    title: { absolute: searchTitle ?? storeTitle(list.name, store.name) },
   };
 }
 

@@ -314,10 +314,11 @@ export type CollectionPage = NonNullable<
 /**
  * The store's published lists that hold a published article (FER-096), for
  * the sitemap and `llms.txt`, in the lists' order: each one's name in
- * `locale` (Spanish when it has none there), its page's address, when that
- * page last changed, the later of its row's and its words' changes, and
- * what it is as its page says it (`collectionLead`): its description for
- * search engines and its intro.
+ * `locale` (Spanish when it has none there), with the language it is in
+ * (`lang`), its page's address, when that page last changed, the later of
+ * its row's and its words' changes, and what it is as its page says it
+ * (`collectionLead`): its intro, and its description for search engines, of
+ * the name's row.
  */
 export async function listIndexableCollections(
   db: DatabaseClient,
@@ -366,6 +367,7 @@ export async function listIndexableCollections(
 
     return {
       description: introIn(own, locale),
+      lang: text?.locale ?? locale,
       name: text?.name ?? slug,
       path: `/${slug}`,
       seoDescription: text?.seoDescription ?? null,

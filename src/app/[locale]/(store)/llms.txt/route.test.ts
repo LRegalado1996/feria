@@ -67,13 +67,14 @@ function setup({
   services.listIndexableCategories.mockResolvedValue([
     { name: "Anillos", path: "/bijouterie/anillos", slug: "anillos" },
   ]);
-  // Its intro is only in Spanish (FER-096).
+  // A list with no English name: all its words are in Spanish (FER-096).
   services.listIndexableCollections.mockResolvedValue([
     {
-      description: { lang: "es", text: "Dijes contra la envidia." },
+      description: { lang: "es", text: "Una lista de dijes." },
+      lang: "es",
       name: "Ojo turco",
       path: "/ojo-turco",
-      seoDescription: null,
+      seoDescription: "Dijes contra la envidia.",
       updatedAt: new Date(),
     },
   ]);
@@ -145,8 +146,8 @@ describe("GET /[locale]/llms.txt", () => {
         { locale, storeId: 7 }
       );
       // The store's published lists (FER-096), each with what it is in the
-      // file's language, as its page tells search engines (FER-099): a
-      // Spanish intro is not told in English.
+      // file's language, as its page tells search engines (FER-099): none of
+      // its Spanish words are told in English.
       expect(body).toContain(
         locale === "en"
           ? `- [Ojo turco](${ORIGIN}/en/ojo-turco)\n`
