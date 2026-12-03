@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { RequestHandler } from "msw";
+import { HttpResponse, http, type RequestHandler } from "msw";
 import type { ReactNode } from "react";
 import { describe, expect, test, vi } from "vitest";
 
@@ -9,6 +9,7 @@ import { Toaster } from "@/app/_components/molecules/sonner";
 import { reportError } from "@/lib/errors/client";
 import type { CollectionDetail } from "@/lib/hooks/collection";
 import type { Locale } from "@/lib/i18n/config";
+import { createQueryClient } from "@/lib/orpc/query-client";
 import { renderWithI18n } from "@/test/i18n";
 import { createOrpcErrorHandler, createOrpcHandler, server } from "@/test/msw";
 
@@ -108,11 +109,17 @@ function answer(
 }
 
 function setup({
+  appClient = false,
   get = "ok",
   holdsUpload = false,
   locale = "en",
   writes = {},
 }: {
+  /**
+   * The client the app runs (`createQueryClient`: reads retried, a failed
+   * read reported) instead of the one that fails at once.
+   */
+  appClient?: boolean;
   get?: "fail" | "hang" | "ok";
   /** The store keeps each upload open until `finishUpload()`. */
   holdsUpload?: boolean;
@@ -156,9 +163,15 @@ function setup({
         }
       })
   );
-  const queryClient = new QueryClient({
-    defaultOptions: { mutations: { retry: false }, queries: { retry: false } },
-  });
+  const queryClient = appClient
+    ? createQueryClient()
+    : new QueryClient({
+        defaultOptions: {
+          mutations: { retry: false },
+          queries: { retry: false },
+        },
+      });
+  const goneReads: unknown[] = [];
 
   function Providers({ children }: { children: ReactNode }) {
     return (
@@ -178,6 +191,22 @@ function setup({
   const saveButton = () => screen.getByTestId("collection-save");
 
   return {
+    /**
+     * Another tab deletes the list: from now on each read of it is
+     * recorded in `goneReads`, and refused.
+     */
+    deleteElsewhere: () => {
+      server.use(
+        http.post("*/api/orpc/collection/get", async ({ request }) => {
+          goneReads.push(await request.json());
+
+          return HttpResponse.json(
+            { defined: true, ...REFUSALS.listGone },
+            { status: REFUSALS.listGone.status }
+          );
+        })
+      );
+    },
     finishUpload: async () => {
       await waitFor(() => {
         expect(held).toHaveLength(1);
@@ -187,6 +216,7 @@ function setup({
       });
     },
     form,
+    goneReads,
     save: async () => {
       await form();
       await user.click(saveButton());
@@ -396,6 +426,52 @@ describe("CollectionEditor", () => {
     });
     expect(reportError).not.toHaveBeenCalled();
   });
+
+  test.each([
+    [
+      "a save it refuses",
+      { update: "listGone" },
+      "This list no longer exists.",
+    ],
+    ["a delete", {}, "List deleted."],
+    ["a delete it refuses", { delete: "listGone" }, "List deleted."],
+  ] as const)(
+    "on the app's own client, a list deleted elsewhere and found gone by %s is read no more: said at once, led back, reported nowhere",
+    async (_case, writes, said) => {
+      const { deleteElsewhere, form, goneReads, save, toast, user } = setup({
+        appClient: true,
+        writes,
+      });
+      await form();
+      deleteElsewhere();
+
+      if ("update" in writes) {
+        await save();
+      } else {
+        await user.click(screen.getByTestId("collection-delete"));
+        await user.click(
+          within(await screen.findByRole("dialog")).getByRole("button", {
+            name: "Delete",
+          })
+        );
+      }
+
+      // Read again first, the news would wait out the read's three retries
+      // (1 + 2 + 4 s), past this test's own time limit.
+      expect(await toast(said)).toBeVisible();
+      await waitFor(() => {
+        expect(push).toHaveBeenCalledExactlyOnceWith("/en/admin/lists");
+      });
+      // Whatever renders the news brings, let them land.
+      await act(async () => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 50);
+        });
+      });
+      expect(goneReads).toEqual([]);
+      expect(reportError).not.toHaveBeenCalled();
+    }
+  );
 
   test("a delete called off deletes nothing and gives focus back to its button", async () => {
     const { form, spies, user } = setup();

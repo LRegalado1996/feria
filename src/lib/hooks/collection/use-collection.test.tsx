@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 
 import { orpc } from "@/lib/orpc/client";
@@ -14,7 +14,14 @@ vi.mock("@/lib/orpc/client", async () => {
 
 const ANSWER = { catalog: [], id: 31, nameEs: "Ojo turco", productIds: [] };
 
-function setup({ fails = false }: { fails?: boolean } = {}) {
+function setup({
+  enabled,
+  fails = false,
+}: {
+  /** Left out, the hook's own default. */
+  enabled?: boolean;
+  fails?: boolean;
+} = {}) {
   const read = vi.fn((_input: unknown) => ANSWER);
   server.use(
     fails
@@ -26,7 +33,10 @@ function setup({ fails = false }: { fails?: boolean } = {}) {
       : createOrpcHandler("collection.get", read)
   );
   const wrapper = createQueryWrapper();
-  const { result } = renderHook(() => useCollection(31), { wrapper });
+  const { result } = renderHook(
+    () => useCollection(31, enabled === undefined ? undefined : { enabled }),
+    { wrapper }
+  );
 
   return { queryClient: wrapper.queryClient, read, result };
 }
@@ -58,5 +68,29 @@ describe("useCollection", () => {
       });
     });
     expect(result.current.data).toBeUndefined();
+  });
+
+  test("turned off (the list found gone), reads nothing", async () => {
+    const { read, result } = setup({ enabled: false });
+
+    // Long enough for a read to have gone out, were it on.
+    await act(async () => {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 50);
+      });
+    });
+
+    expect(read).not.toHaveBeenCalled();
+    expect(result.current.fetchStatus).toBe("idle");
+    expect(result.current.data).toBeUndefined();
+  });
+
+  test("turned on, reads as it does by default", async () => {
+    const { read, result } = setup({ enabled: true });
+
+    await waitFor(() => {
+      expect(result.current.data).toEqual(ANSWER);
+    });
+    expect(read).toHaveBeenCalledExactlyOnceWith({ id: 31 });
   });
 });

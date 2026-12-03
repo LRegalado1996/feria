@@ -58,9 +58,18 @@ function CollectionEditor({ collectionId }: CollectionEditorProps) {
   const { common, lists: copy } = useDictionary();
   const locale = useLocale();
   const router = useRouter();
-  const collection = useCollection(collectionId);
   const update = useUpdateCollection();
   const deleteCollection = useDeleteCollection();
+  // A save or a delete that finds the list gone drops its read. Off from the
+  // very render that brings the news (the mutations' own state, not a state
+  // set after them, which a render could still miss), it is not built
+  // again: read, the deleted list would be refused, retried and reported
+  // while the screen leads back.
+  const gone =
+    isCollectionGone(update.error) ||
+    deleteCollection.isSuccess ||
+    isCollectionGone(deleteCollection.error);
+  const collection = useCollection(collectionId, { enabled: !gone });
   // Before React owns the form, a press would submit it the browser's way,
   // its fields in the address.
   const hydrated = useHydrated();
