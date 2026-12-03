@@ -151,10 +151,16 @@ test.describe("A list's page", () => {
       ).pathname
     ).toBe(`/${lists.evilEye.slug}`);
     const data = await structuredData(page);
+    // Its articles, the trail, and the store behind them (FER-099).
     expect(data.map((entry) => entry["@type"])).toEqual([
       "CollectionPage",
       "BreadcrumbList",
+      "Organization",
     ]);
+    expect(data[0]).toMatchObject({
+      image: [expect.stringMatching(/^https?:\/\/[^/]+\/seed\/ring-2\.jpg$/u)],
+      isPartOf: { "@type": "WebSite", name: STORE_SETTINGS.name },
+    });
     expect(data[0]?.mainEntity?.itemListElement).toEqual([
       expect.objectContaining({
         name: `Cadena ojo ${tag}`,
@@ -292,11 +298,11 @@ test.describe("A list's page", () => {
     await expect(new StorePage(page).getNotFoundHeading()).toBeVisible();
   });
 
-  test("the sitemap and llms.txt list a published list with something to show, never a draft or an empty one", async ({
+  test("the sitemap and llms.txt list a published list with something to show, llms.txt saying what it is, never a draft or an empty one", async ({
     db,
     request,
   }) => {
-    const { lists } = await setup({ db });
+    const { lists, tag } = await setup({ db });
     const listed = (paths: string[]) =>
       paths.filter((path) =>
         [lists.evilEye, lists.draftList, lists.nothingToShow].some((list) =>
@@ -316,9 +322,10 @@ test.describe("A list's page", () => {
 
     const llms = await (await request.get("/en/llms.txt")).text();
 
+    // Its link, then what it is: the start of its intro, on one line.
     expect(llms).toMatch(
       new RegExp(
-        String.raw`^- \[Evil eye [0-9a-f-]+\]\(https?://[^/)]+/en/${lists.evilEye.slug}\)$`,
+        String.raw`^- \[Evil eye ${tag}\]\(https?://[^/)]+/en/${lists.evilEye.slug}\): Necklaces and rings against envy\. To give away ${tag}\.$`,
         "mu"
       )
     );

@@ -12,11 +12,17 @@ import { interpolate } from "@/lib/i18n/interpolate";
 import { buildAlternates } from "@/lib/i18n/metadata";
 import { localizePath } from "@/lib/i18n/paths";
 import { readLocale } from "@/lib/i18n/read-locale";
-import { excerpt } from "@/lib/seo/article-metadata";
+import { collectionLead } from "@/lib/seo/collection-metadata";
 import { absoluteUrl } from "@/lib/seo/origin";
+import { pageImages } from "@/lib/seo/page-images";
 import { defaultShareImage } from "@/lib/seo/share-card";
 import { storeTitle } from "@/lib/seo/store-metadata";
-import { breadcrumbList, collectionPage } from "@/lib/seo/structured-data";
+import {
+  breadcrumbList,
+  collectionPage,
+  STORE_LOGO_PATH,
+  storeOrganization,
+} from "@/lib/seo/structured-data";
 import { businessDay } from "@/lib/utils/format";
 import { readCollectionPage } from "@/server/cache/collection";
 import { readStore } from "@/server/cache/store";
@@ -71,25 +77,18 @@ interface LoadedCollection {
 }
 
 /**
- * The page's description: its own for search engines, else the start of
- * its intro text when that is in the page's language, else words made from
- * its name and the store's in that language (an intro only in Spanish
- * shows on the English page, but a search engine is told the English
- * words), as a promotion's page does (FER-093).
+ * The page's description: what its admin says the list is
+ * (`collectionLead`), else words made from its name and the store's in the
+ * page's language, as a promotion's page does (FER-093).
  */
 function descriptionOf({ list, locale, store }: LoadedCollection): string {
-  if (list.seoDescription) {
-    return list.seoDescription;
-  }
-
-  if (list.description?.lang === locale) {
-    return excerpt(list.description.text);
-  }
-
-  return interpolate(getDictionary(locale).storefront.collection.description, {
-    name: list.name,
-    store: store.name,
-  });
+  return (
+    collectionLead(list, locale) ||
+    interpolate(getDictionary(locale).storefront.collection.description, {
+      name: list.name,
+      store: store.name,
+    })
+  );
 }
 
 /**
@@ -136,21 +135,20 @@ export function collectionPageMetadata(loaded: LoadedCollection): Metadata {
 /**
  * A list's page (FER-096) in the store's frame: its cover, name, intro,
  * articles and the other lists (`organisms/store-collection`), and its
- * structured data, the list as a `CollectionPage` of its articles (an
- * `ItemList`) and the trail from the home (`BreadcrumbList`). Everything
- * is read before anything is sent, behind no boundary, so a crawler that
- * runs no script reads it all.
+ * structured data, as a promotion's page (FER-099): the list as a
+ * `CollectionPage` of its articles (an `ItemList`) on the store's site, the
+ * trail from the home (`BreadcrumbList`) and the store behind it
+ * (`Organization`). Everything is read before anything is sent, behind no
+ * boundary, so a crawler that runs no script reads it all.
  */
 export async function CollectionPageView(loaded: LoadedCollection) {
   const { list, locale, store } = loaded;
   const { storefront } = getDictionary(locale);
   const path = `/${list.slug}`;
+  const home = absoluteUrl(localizePath("/", locale));
   const here = absoluteUrl(localizePath(path, locale));
   const trail = [
-    {
-      name: storefront.shell.home,
-      url: absoluteUrl(localizePath("/", locale)),
-    },
+    { name: storefront.shell.home, url: home },
     { name: list.name, url: here },
   ];
 
@@ -170,6 +168,8 @@ export async function CollectionPageView(loaded: LoadedCollection) {
             collectionPage({
               breadcrumb: trail,
               description: descriptionOf(loaded),
+              images: pageImages(list),
+              isPartOf: { name: store.name, url: home },
               items: list.articles.map((article) => ({
                 name: article.title,
                 url: absoluteUrl(
@@ -181,6 +181,13 @@ export async function CollectionPageView(loaded: LoadedCollection) {
               url: here,
             }),
             breadcrumbList(trail),
+            storeOrganization({
+              instagramUrl: store.instagramUrl,
+              logoUrl: absoluteUrl(STORE_LOGO_PATH),
+              name: store.name,
+              tiktokUrl: store.tiktokUrl,
+              url: home,
+            }),
           ]}
         />
         <StoreCollection collection={list} copy={storefront} locale={locale} />

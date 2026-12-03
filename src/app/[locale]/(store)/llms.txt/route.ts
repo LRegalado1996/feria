@@ -2,6 +2,7 @@ import { connection } from "next/server";
 
 import { getDictionary } from "@/content";
 import { isLocale } from "@/lib/i18n/config";
+import { collectionLead } from "@/lib/seo/collection-metadata";
 import { buildStoreLlms } from "@/lib/seo/llms";
 import { siteOrigin } from "@/lib/seo/origin";
 import { promotionSearchTexts } from "@/lib/seo/promotion-metadata";
@@ -67,7 +68,12 @@ export async function GET(_request: Request, { params }: LlmsContext) {
   const body = buildStoreLlms({
     articles,
     categories,
-    collections,
+    // Each with what it is, as its page says it.
+    collections: collections.map((entry) => ({
+      description: collectionLead(entry, locale),
+      name: entry.name,
+      path: entry.path,
+    })),
     copy: dictionary.seo.llms,
     currencyCode: store.currencyCode,
     locale,

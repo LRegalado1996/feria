@@ -394,20 +394,26 @@ describe("listIndexableCollections", () => {
         ? await Promise.resolve([
             {
               collectionId: 8,
+              description: "Dijes y collares.",
               locale: "es",
               name: "Ojo turco",
+              seoDescription: "Dijes contra la envidia.",
               updatedAt: saved,
             },
             {
               collectionId: 9,
+              description: "Para la playa.",
               locale: "es",
               name: "Verano",
+              seoDescription: "Bijou para el verano.",
               updatedAt: saved,
             },
             {
               collectionId: 9,
+              description: null,
               locale: "en",
               name: "Summer",
+              seoDescription: null,
               updatedAt: renamed,
             },
           ])
@@ -417,9 +423,23 @@ describe("listIndexableCollections", () => {
     await expect(
       listIndexableCollections(db as never, { locale: "en", storeId: STORE_ID })
     ).resolves.toEqual([
-      // Its English name changed after its row did.
-      { name: "Summer", path: "/verano", updatedAt: renamed },
-      { name: "Ojo turco", path: "/ojo-turco", updatedAt: renamed },
+      // Its English name changed after its row did. Its intro is only in
+      // Spanish, said so; the texts for search engines are its English
+      // name's row's.
+      {
+        description: { lang: "es", text: "Para la playa." },
+        name: "Summer",
+        path: "/verano",
+        seoDescription: null,
+        updatedAt: renamed,
+      },
+      {
+        description: { lang: "es", text: "Dijes y collares." },
+        name: "Ojo turco",
+        path: "/ojo-turco",
+        seoDescription: "Dijes contra la envidia.",
+        updatedAt: renamed,
+      },
     ]);
     expect(renderQuery(db.$["select.where"].mock.calls[0]?.[0])).toEqual({
       params: [STORE_ID, true, "published"],
@@ -443,7 +463,15 @@ describe("listIndexableCollections", () => {
 
     await expect(
       listIndexableCollections(db as never, { locale: "es", storeId: STORE_ID })
-    ).resolves.toEqual([{ name: "verano", path: "/verano", updatedAt: saved }]);
+    ).resolves.toEqual([
+      {
+        description: null,
+        name: "verano",
+        path: "/verano",
+        seoDescription: null,
+        updatedAt: saved,
+      },
+    ]);
   });
 
   test("with none to list, reads no names", async () => {

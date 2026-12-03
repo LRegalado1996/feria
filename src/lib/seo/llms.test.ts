@@ -47,7 +47,13 @@ function build(overrides: Partial<StoreLlmsInput> = {}) {
   return buildStoreLlms({
     articles: [makeArticle()],
     categories: [{ name: "Anillos", path: "/bijouterie/anillos" }],
-    collections: [{ name: "Ojo turco", path: "/ojo-turco" }],
+    collections: [
+      {
+        description: "Dijes y collares contra la envidia.",
+        name: "Ojo turco",
+        path: "/ojo-turco",
+      },
+    ],
     copy: (locale === "es" ? es : en).seo.llms,
     currencyCode: "UYU",
     locale,
@@ -117,6 +123,16 @@ describe("buildStoreLlms", () => {
     );
   });
 
+  test("a list with nothing to say is its link alone (FER-096)", () => {
+    expect(
+      build({
+        collections: [
+          { description: "", name: "Ojo turco", path: "/ojo-turco" },
+        ],
+      })
+    ).toContain(`- [Ojo turco](${ORIGIN}/ojo-turco)\n`);
+  });
+
   test("with no running promotion, has no promotions' section", () => {
     expect(build()).not.toContain("## Promociones");
   });
@@ -136,7 +152,8 @@ describe("buildStoreLlms", () => {
         "",
         "## Listas",
         "",
-        `- [Ojo turco](${ORIGIN}/ojo-turco)`,
+        // Followed by what it is, as a promotion (FER-099).
+        `- [Ojo turco](${ORIGIN}/ojo-turco): Dijes y collares contra la envidia.`,
         "",
         "## Páginas",
         "",
@@ -171,7 +188,7 @@ describe("buildStoreLlms", () => {
         "",
         "## Lists",
         "",
-        `- [Ojo turco](${ORIGIN}/en/ojo-turco)`,
+        `- [Ojo turco](${ORIGIN}/en/ojo-turco): Dijes y collares contra la envidia.`,
         "",
         "## Pages",
         "",

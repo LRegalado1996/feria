@@ -76,7 +76,7 @@ function makeStore(): PublicStore {
   return {
     currencyCode: "UYU",
     id: 7,
-    instagramUrl: null,
+    instagramUrl: "https://instagram.com/lrmarket.uy",
     name: "LR Market",
     tiktokUrl: null,
     translations: [],
@@ -377,7 +377,14 @@ describe("CollectionPageView", () => {
           itemListElement: trail,
         },
         description: "Collares y pulseras. Para regalar.",
+        // Its cover shows it, on the store's site (FER-099).
+        image: [`${ORIGIN}/seed/ring-2.jpg`],
         inLanguage: "es",
+        isPartOf: {
+          "@type": "WebSite",
+          name: "LR Market",
+          url: `${ORIGIN}/`,
+        },
         mainEntity: {
           "@type": "ItemList",
           itemListElement: [
@@ -404,6 +411,48 @@ describe("CollectionPageView", () => {
         "@type": "BreadcrumbList",
         itemListElement: trail,
       },
+      // The store behind it, as a promotion's page names it (FER-099).
+      {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        logo: `${ORIGIN}/brand/lr-market-logo.svg`,
+        name: "LR Market",
+        sameAs: ["https://instagram.com/lrmarket.uy"],
+        url: `${ORIGIN}/`,
+      },
+    ]);
+  });
+
+  test("without a cover, is shown by the photos of its articles on sale", async () => {
+    setup();
+    const { articles } = makeList();
+
+    render(
+      await CollectionPageView({
+        list: makeList({
+          articles: articles.map((article, index) => ({
+            ...article,
+            cover: {
+              alt: article.title,
+              height: 800,
+              url: `/seed/ring-${index + 1}.jpg`,
+              width: 800,
+            },
+            // The first is sold out: on the page, never its picture.
+            isAvailable: index > 0,
+          })),
+          cover: null,
+        }),
+        locale: "es",
+        store: makeStore(),
+      })
+    );
+
+    const script = document.querySelector('script[type="application/ld+json"]');
+    expect(JSON.parse(script?.textContent ?? "null")).toMatchObject([
+      { image: [`${ORIGIN}/seed/ring-2.jpg`] },
+      { "@type": "BreadcrumbList" },
+      { "@type": "Organization" },
     ]);
   });
 
@@ -421,6 +470,7 @@ describe("CollectionPageView", () => {
     const script = document.querySelector('script[type="application/ld+json"]');
     expect(JSON.parse(script?.textContent ?? "null")).toMatchObject([
       {
+        isPartOf: { url: `${ORIGIN}/en` },
         mainEntity: {
           itemListElement: [
             { url: `${ORIGIN}/en/productos/collar-ojo` },
@@ -435,6 +485,7 @@ describe("CollectionPageView", () => {
           { item: `${ORIGIN}/en/ojo-turco` },
         ],
       },
+      { "@type": "Organization", url: `${ORIGIN}/en` },
     ]);
   });
 });

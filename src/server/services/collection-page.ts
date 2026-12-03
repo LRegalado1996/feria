@@ -65,7 +65,7 @@ interface CollectionWords {
  * Spanish one, marked so.
  */
 function introIn(
-  words: readonly CollectionWords[],
+  words: readonly Pick<CollectionWords, "description" | "locale">[],
   locale: Locale
 ): { lang: Locale; text: string } | null {
   const written = words.filter((row) => row.description !== null);
@@ -314,8 +314,10 @@ export type CollectionPage = NonNullable<
 /**
  * The store's published lists that hold a published article (FER-096), for
  * the sitemap and `llms.txt`, in the lists' order: each one's name in
- * `locale` (Spanish when it has none there), its page's address and when
- * that page last changed, the later of its row's and its words' changes.
+ * `locale` (Spanish when it has none there), its page's address, when that
+ * page last changed, the later of its row's and its words' changes, and
+ * what it is as its page says it (`collectionLead`): its description for
+ * search engines and its intro.
  */
 export async function listIndexableCollections(
   db: DatabaseClient,
@@ -341,11 +343,13 @@ export async function listIndexableCollections(
     return [];
   }
 
-  const names = await db
+  const words = await db
     .select({
       collectionId: collectionTranslation.collectionId,
+      description: collectionTranslation.description,
       locale: collectionTranslation.locale,
       name: collectionTranslation.name,
+      seoDescription: collectionTranslation.seoDescription,
       updatedAt: collectionTranslation.updatedAt,
     })
     .from(collectionTranslation)
@@ -357,15 +361,18 @@ export async function listIndexableCollections(
     );
 
   return rows.map(({ id, slug, updatedAt }) => {
-    const own = names.filter((name) => name.collectionId === id);
+    const own = words.filter((row) => row.collectionId === id);
+    const text = pickTranslation(own, locale);
 
     return {
-      name: pickTranslation(own, locale)?.name ?? slug,
+      description: introIn(own, locale),
+      name: text?.name ?? slug,
       path: `/${slug}`,
+      seoDescription: text?.seoDescription ?? null,
       updatedAt: new Date(
         Math.max(
           updatedAt.getTime(),
-          ...own.map((name) => name.updatedAt.getTime())
+          ...own.map((row) => row.updatedAt.getTime())
         )
       ),
     };
