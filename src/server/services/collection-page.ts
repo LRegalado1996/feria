@@ -208,7 +208,8 @@ export async function getCollectionPage(
     const photos = await firstPhotos(
       tx,
       storeId,
-      others.filter((row) => row.coverUrl === null).map((row) => row.id)
+      // Only those whose card would show one: any other's goes unused.
+      others.filter((row) => pictureOf(row, null) === null).map((row) => row.id)
     );
     const own = wordsOf(found.id);
     const text = pickTranslation(own, locale);
@@ -263,7 +264,7 @@ export async function getCollectionPage(
 /**
  * The first photo of each list's published articles, in the list's order
  * (an article's first by its place, the id breaking ties), for the lists
- * that have no cover: one statement for all of them.
+ * with no cover of their own to show: one statement for all of them.
  */
 async function firstPhotos(
   tx: DatabaseClient,

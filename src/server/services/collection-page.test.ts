@@ -274,15 +274,28 @@ describe("getCollectionPage", () => {
     );
   });
 
-  test("with every suggested list covered, or none to suggest, asks for no photo", async () => {
-    const covered = setup({ others: [makeList({ id: 30, slug: "verano" })] });
-    const alone = setup();
+  test.each([
+    ["every suggested list covered", [makeList({ id: 30, slug: "verano" })]],
+    // The card shows the phone's cover first, so its photo would go unused.
+    [
+      "a suggested list covered on a phone alone",
+      [
+        makeList({
+          coverHeight: null,
+          coverUrl: null,
+          coverWidth: null,
+          id: 30,
+          slug: "verano",
+        }),
+      ],
+    ],
+    ["no list to suggest", []],
+  ])("with %s, asks for no photo", async (_case, others) => {
+    const { db, read } = setup({ others });
 
-    await covered.read();
-    await alone.read();
+    await read();
 
-    expect(covered.db.$.selectDistinctOn).not.toHaveBeenCalled();
-    expect(alone.db.$.selectDistinctOn).not.toHaveBeenCalled();
+    expect(db.$.selectDistinctOn).not.toHaveBeenCalled();
   });
 
   test("in English, its English words, and the cover described by them", async () => {
