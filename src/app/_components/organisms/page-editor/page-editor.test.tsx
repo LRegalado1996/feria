@@ -1798,6 +1798,61 @@ describe("PageEditor, the rows of the store's lists (FER-097)", () => {
     ]);
   });
 
+  test("an order refused because its list was deleted elsewhere loses its row, and the next save goes through", async () => {
+    const page = makeHomePage({ isHome: false });
+    const { loaded, spies, user } = setup({
+      data: makeData({
+        collections: makeLists(),
+        page,
+        sections: [
+          { collectionId: 8, kind: "collection" },
+          { kind: "featured" },
+        ],
+      }),
+    });
+    await loaded();
+    // Another tab deletes "Evil eye": its row goes with it, and the server
+    // refuses the order this tab still holds.
+    spies.get.mockReturnValue(
+      makeData({
+        collections: makeLists().slice(1),
+        page,
+        sections: [{ kind: "featured" }],
+      })
+    );
+    server.use(
+      createOrpcErrorHandler("page.saveLayout", {
+        code: "NOT_FOUND",
+        message: "List not found",
+        status: 404,
+      })
+    );
+    const save = within(screen.getByTestId("admin-primary-action")).getByRole(
+      "button",
+      { name: "Save order" }
+    );
+
+    await user.click(save);
+
+    expect(
+      await screen.findByText(
+        "We couldn't save the order. Your changes are still here: try again."
+      )
+    ).toBeVisible();
+    await waitFor(() => {
+      expect(listed("home-layout-rows-item")).toEqual(["Featured"]);
+    });
+
+    server.use(createOrpcHandler("page.saveLayout", spies.saveLayout));
+    await user.click(save);
+
+    await waitFor(() => {
+      expect(spies.saveLayout).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ sections: [{ kind: "featured" }] })
+      );
+    });
+  });
+
   test("a row added and not saved goes once its list is gone", async () => {
     const { loaded, refresh, user } = setup({
       data: makeData({
