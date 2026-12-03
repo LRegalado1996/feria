@@ -85,17 +85,18 @@ function setup({ fails }: { fails?: keyof typeof REFUSALS } = {}) {
       .getMutationCache()
       .getAll()
       .map((mutation) => mutation.meta);
-  const kept = () =>
-    [31, 32].filter(
-      (id) => wrapper.queryClient.getQueryState(editorKey(id)) !== undefined
+  /** The lists whose own screens were told they are gone. */
+  const gone = () =>
+    [31, 32].filter((id) =>
+      isCollectionGone(wrapper.queryClient.getQueryState(editorKey(id))?.error)
     );
 
-  return { invalidateQueries, kept, metas, result, write };
+  return { gone, invalidateQueries, metas, result, write };
 }
 
 describe("useUpdateCollection", () => {
   test("saves the edit, then reads the list screens again", async () => {
-    const { invalidateQueries, kept, result, write } = setup();
+    const { gone, invalidateQueries, result, write } = setup();
 
     await expect(result.current.mutateAsync(INPUT)).resolves.toEqual({
       id: 31,
@@ -104,7 +105,7 @@ describe("useUpdateCollection", () => {
 
     expect(write).toHaveBeenCalledExactlyOnceWith(INPUT);
     expect(invalidateQueries.mock.calls).toEqual(REREAD);
-    expect(kept()).toEqual([31, 32]);
+    expect(gone()).toEqual([]);
   });
 
   test("after a refusal reads them again too, and leaves the report to the screen", async () => {
@@ -120,22 +121,22 @@ describe("useUpdateCollection", () => {
   });
 
   test.each([
-    ["the list another tab deleted drops its read", "LIST_GONE", [32]],
+    ["the list another tab deleted is told to its screen", "LIST_GONE", [31]],
     [
-      "an article another admin deleted keeps it: the list is still there",
+      "an article another admin deleted says nothing of the list",
       "ARTICLE_GONE",
-      [31, 32],
+      [],
     ],
-    ["an address another holds keeps it", "CONFLICT", [31, 32]],
-  ] as const)("a save refused: %s", async (_case, fails, left) => {
-    const { kept, result } = setup({ fails });
+    ["nor does an address another holds", "CONFLICT", []],
+  ] as const)("a save refused: %s", async (_case, fails, told) => {
+    const { gone, result } = setup({ fails });
 
     await expect(result.current.mutateAsync(INPUT)).rejects.toMatchObject({
       code: REFUSALS[fails].code,
       message: REFUSALS[fails].message,
     });
 
-    expect(kept()).toEqual(left);
+    expect(gone()).toEqual(told);
   });
 });
 
@@ -168,16 +169,8 @@ describe("useUpdateCollection under the app's own query client (retries on)", ()
         </QueryClientProvider>
       );
     }
-    // As the list's screen: its read stays off once a save finds it gone.
     const { result } = renderHook(
-      () => {
-        const save = useUpdateCollection();
-
-        return {
-          read: useCollection(31, { enabled: !isCollectionGone(save.error) }),
-          save,
-        };
-      },
+      () => ({ read: useCollection(31), save: useUpdateCollection() }),
       { wrapper: Wrapper }
     );
     await waitFor(() => {
@@ -199,11 +192,11 @@ describe("useUpdateCollection under the app's own query client (retries on)", ()
       })
     );
 
-    return { goneReads, queryClient, result };
+    return { goneReads, result };
   }
 
-  test("a save of a list deleted elsewhere drops the screen's read of it: refused at once, read no more, reported nowhere", async () => {
-    const { goneReads, queryClient, result } = await setupGone();
+  test("a save of a list deleted elsewhere is refused at once: its screen keeps what it held and reads it no more, reported nowhere", async () => {
+    const { goneReads, result } = await setupGone();
 
     // Read again before it answers, the refusal would wait out the read's
     // three retries (1 + 2 + 4 s), past this test's own time limit.
@@ -218,11 +211,8 @@ describe("useUpdateCollection under the app's own query client (retries on)", ()
       });
     });
 
-    expect(
-      queryClient.getQueryData(
-        orpc.collection.get.queryKey({ input: { id: 31 } })
-      )
-    ).toBeUndefined();
+    expect(result.current.read.data).toEqual({ id: 31, slug: "ojo-turco" });
+    expect(isCollectionGone(result.current.read.error)).toBe(true);
     expect(goneReads).toEqual([]);
     expect(reportError).not.toHaveBeenCalled();
   });

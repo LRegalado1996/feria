@@ -1,6 +1,8 @@
+import { ORPCError } from "@orpc/client";
 import { type QueryClient, useQuery } from "@tanstack/react-query";
 
 import { orpc } from "@/lib/orpc/client";
+import { COLLECTION_NOT_FOUND } from "@/lib/schemas/collection";
 
 /** The query key of the store's lists, for the writes beside it. */
 export function collectionsKey() {
@@ -16,6 +18,23 @@ export async function invalidateCollections(queryClient: QueryClient) {
     queryClient.invalidateQueries({ queryKey: collectionsKey() }),
     queryClient.invalidateQueries({ queryKey: orpc.collection.get.key() }),
   ]);
+}
+
+/**
+ * Tells the list `id`'s own screen that the list is gone, as a write just
+ * found out: its read ends refused, the way the server would refuse it, and
+ * keeps what it last held. That screen may be hidden by now and shown again
+ * by the browser's Back (Next keeps it mounted). `id` as a write's input
+ * carries it, which the server coerces.
+ */
+export function markCollectionGone(queryClient: QueryClient, id: unknown) {
+  queryClient
+    .getQueryCache()
+    .find({ queryKey: orpc.collection.get.queryKey({ input: { id } }) })
+    ?.setState({
+      error: new ORPCError("NOT_FOUND", { message: COLLECTION_NOT_FOUND }),
+      status: "error",
+    });
 }
 
 /**

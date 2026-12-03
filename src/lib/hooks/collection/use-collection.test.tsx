@@ -1,9 +1,13 @@
+import { focusManager, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { describe, expect, test, vi } from "vitest";
+import { HttpResponse, http } from "msw";
+import type { ReactNode } from "react";
+import { afterEach, describe, expect, test, vi } from "vitest";
 
+import { reportError } from "@/lib/errors/client";
 import { orpc } from "@/lib/orpc/client";
-import { createOrpcErrorHandler, createOrpcHandler, server } from "@/test/msw";
-import { createQueryWrapper } from "@/test/setup-helpers";
+import { createQueryClient } from "@/lib/orpc/query-client";
+import { createOrpcHandler, server } from "@/test/msw";
 
 import { useCollection } from "./use-collection";
 
@@ -12,37 +16,71 @@ vi.mock("@/lib/orpc/client", async () => {
   return orpcClientMock;
 });
 
+vi.mock("@/lib/errors/client", () => ({ reportError: vi.fn() }));
+
 const ANSWER = { catalog: [], id: 31, nameEs: "Ojo turco", productIds: [] };
 
-function setup({
-  enabled,
-  fails = false,
-}: {
-  /** Left out, the hook's own default. */
-  enabled?: boolean;
-  fails?: boolean;
-} = {}) {
-  const read = vi.fn((_input: unknown) => ANSWER);
-  server.use(
-    fails
-      ? createOrpcErrorHandler("collection.get", {
-          code: "NOT_FOUND",
-          message: "List not found",
-          status: 404,
-        })
-      : createOrpcHandler("collection.get", read)
-  );
-  const wrapper = createQueryWrapper();
-  const { result } = renderHook(
-    () => useCollection(31, enabled === undefined ? undefined : { enabled }),
-    { wrapper }
-  );
+const REFUSALS = {
+  FAILED: {
+    code: "INTERNAL_SERVER_ERROR",
+    message: "Internal server error",
+    status: 500,
+  },
+  GONE: { code: "NOT_FOUND", message: "List not found", status: 404 },
+} as const;
 
-  return { queryClient: wrapper.queryClient, read, result };
+/**
+ * The hook on the client the app runs, with its retries and its report of a
+ * failed read, but no wait between tries.
+ */
+function setup() {
+  const queryClient = createQueryClient();
+  const { queries } = queryClient.getDefaultOptions();
+  queryClient.setDefaultOptions({ queries: { ...queries, retryDelay: 0 } });
+  const read = vi.fn((_input: unknown) => ANSWER);
+  const refused = vi.fn<() => void>();
+  server.use(createOrpcHandler("collection.get", read));
+  const { result } = renderHook(() => useCollection(31), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    ),
+  });
+
+  return {
+    queryClient,
+    read,
+    /** From now on the server refuses the read, each time counted. */
+    refuse: (refusal: keyof typeof REFUSALS) => {
+      server.use(
+        http.post("*/api/orpc/collection/get", () => {
+          refused();
+
+          return HttpResponse.json(
+            { defined: true, ...REFUSALS[refusal] },
+            { status: REFUSALS[refusal].status }
+          );
+        })
+      );
+    },
+    refused,
+    result,
+    /** Back in the tab a while later, what it shows grown old. */
+    returnToTab: async () => {
+      await queryClient.invalidateQueries({ refetchType: "none" });
+      act(() => {
+        focusManager.setFocused(false);
+        focusManager.setFocused(true);
+      });
+    },
+  };
 }
 
+afterEach(() => {
+  focusManager.setFocused(undefined);
+});
+
 describe("useCollection", () => {
-  test("reads the list by its id, cached under the key its writes drop", async () => {
+  test("reads the list by its id, cached under the key its writes look for", async () => {
     const { queryClient, read, result } = setup();
 
     await waitFor(() => {
@@ -50,16 +88,20 @@ describe("useCollection", () => {
     });
     expect(read).toHaveBeenCalledExactlyOnceWith({ id: 31 });
     expect(
-      queryClient
-        .getQueriesData({
-          queryKey: orpc.collection.get.key({ input: { id: 31 } }),
-        })
-        .map(([, data]) => data)
-    ).toEqual([ANSWER]);
+      queryClient.getQueryData(
+        orpc.collection.get.queryKey({ input: { id: 31 } })
+      )
+    ).toEqual(ANSWER);
   });
 
-  test("fails with the server's code, never an empty answer", async () => {
-    const { result } = setup({ fails: true });
+  test("back in a tab whose list was deleted elsewhere, asks once, keeps what it held, reports nothing and asks no more", async () => {
+    const { refuse, refused, result, returnToTab } = setup();
+    await waitFor(() => {
+      expect(result.current.data).toEqual(ANSWER);
+    });
+    refuse("GONE");
+
+    await returnToTab();
 
     await waitFor(() => {
       expect(result.current.error).toMatchObject({
@@ -67,30 +109,33 @@ describe("useCollection", () => {
         message: "List not found",
       });
     });
-    expect(result.current.data).toBeUndefined();
-  });
+    expect(result.current.data).toEqual(ANSWER);
 
-  test("turned off (the list found gone), reads nothing", async () => {
-    const { read, result } = setup({ enabled: false });
+    await returnToTab();
 
-    // Long enough for a read to have gone out, were it on.
-    await act(async () => {
-      await new Promise((resolve) => {
-        setTimeout(resolve, 50);
-      });
-    });
-
-    expect(read).not.toHaveBeenCalled();
     expect(result.current.fetchStatus).toBe("idle");
-    expect(result.current.data).toBeUndefined();
+    expect(refused).toHaveBeenCalledOnce();
+    expect(reportError).not.toHaveBeenCalled();
   });
 
-  test("turned on, reads as it does by default", async () => {
-    const { read, result } = setup({ enabled: true });
-
+  test("any other failure is tried three times more, then reported", async () => {
+    const { refuse, refused, result, returnToTab } = setup();
     await waitFor(() => {
       expect(result.current.data).toEqual(ANSWER);
     });
-    expect(read).toHaveBeenCalledExactlyOnceWith({ id: 31 });
+    refuse("FAILED");
+
+    await returnToTab();
+
+    await waitFor(() => {
+      expect(result.current.error).toMatchObject({
+        code: "INTERNAL_SERVER_ERROR",
+      });
+    });
+    expect(refused).toHaveBeenCalledTimes(4);
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ code: "INTERNAL_SERVER_ERROR" }),
+      { action: "Query.failed" }
+    );
   });
 });

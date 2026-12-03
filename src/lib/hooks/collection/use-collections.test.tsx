@@ -8,6 +8,7 @@ import { createQueryWrapper } from "@/test/setup-helpers";
 import {
   collectionsKey,
   invalidateCollections,
+  markCollectionGone,
   useCollections,
 } from "./use-collections";
 
@@ -83,5 +84,51 @@ describe("invalidateCollections", () => {
       [{ queryKey: collectionsKey() }],
       [{ queryKey: orpc.collection.get.key() }],
     ]);
+  });
+});
+
+describe("markCollectionGone", () => {
+  function setupEditors() {
+    const { queryClient } = createQueryWrapper();
+    const stateOf = (id: number) =>
+      queryClient.getQueryState(
+        orpc.collection.get.queryKey({ input: { id } })
+      );
+    for (const id of [31, 32]) {
+      queryClient
+        .getQueryCache()
+        .build(queryClient, {
+          queryKey: orpc.collection.get.queryKey({ input: { id } }),
+        })
+        .setState({ data: { id }, status: "success" });
+    }
+
+    return { queryClient, stateOf };
+  }
+
+  test("ends the list's own read refused, keeping what it last held, and leaves another's", () => {
+    const { queryClient, stateOf } = setupEditors();
+
+    markCollectionGone(queryClient, 31);
+
+    expect(stateOf(31)).toMatchObject({
+      data: { id: 31 },
+      error: { code: "NOT_FOUND", message: "List not found" },
+      status: "error",
+    });
+    expect(stateOf(32)).toMatchObject({
+      data: { id: 32 },
+      error: null,
+      status: "success",
+    });
+  });
+
+  test("a list whose screen was never opened has no read to end", () => {
+    const { queryClient, stateOf } = setupEditors();
+
+    markCollectionGone(queryClient, 33);
+
+    expect(stateOf(33)).toBeUndefined();
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(2);
   });
 });

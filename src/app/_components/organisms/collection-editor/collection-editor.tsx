@@ -51,31 +51,27 @@ function inLocale(es: string, en: string | null, locale: Locale): string {
  * bar and under the thumb on a phone, enabled once React owns the page and
  * while no photo is on its way; then deleting it, which asks first and
  * leads back to the lists. A save says how it ended in a toast; a refused
- * address is said under the address too. A list deleted elsewhere is taken
- * as gone: a save or a delete says so and leads back, reporting nothing.
+ * address is said under the address too. A list that is gone, wherever it
+ * was deleted, is no failure: a save or a delete that finds it so says it
+ * and leads back. Until the lists render, and for whoever comes back to this
+ * screen later (Next keeps it mounted, hidden), it keeps what the list held
+ * with its actions off, and says it no longer exists.
  */
 function CollectionEditor({ collectionId }: CollectionEditorProps) {
   const { common, lists: copy } = useDictionary();
   const locale = useLocale();
   const router = useRouter();
+  const collection = useCollection(collectionId);
   const update = useUpdateCollection();
   const deleteCollection = useDeleteCollection();
-  // A save or a delete that finds the list gone drops its read. Off from the
-  // very render that brings the news (the mutations' own state, not a state
-  // set after them, which a render could still miss), it is not built
-  // again: read, the deleted list would be refused, retried and reported
-  // while the screen leads back.
-  const gone =
-    isCollectionGone(update.error) ||
-    deleteCollection.isSuccess ||
-    isCollectionGone(deleteCollection.error);
-  const collection = useCollection(collectionId, { enabled: !gone });
+  const gone = isCollectionGone(collection.error);
   // Before React owns the form, a press would submit it the browser's way,
   // its fields in the address.
   const hydrated = useHydrated();
   const formId = useId();
   const [uploading, setUploading] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const backLink = useRef<HTMLAnchorElement>(null);
   const deleteButton = useRef<HTMLButtonElement>(null);
   const listPath = localizePath("/admin/lists", locale);
   const data = collection.data;
@@ -106,9 +102,11 @@ function CollectionEditor({ collectionId }: CollectionEditorProps) {
       }
 
       // Deleted elsewhere: nothing to save it into, nor anything to report.
+      // The lists take this screen's place in the history, here and after a
+      // delete, so Back never returns to it.
       if (isCollectionGone(error)) {
         toast.error(copy.editor.errors.gone);
-        router.push(listPath);
+        router.replace(listPath);
 
         return "failed";
       }
@@ -134,8 +132,11 @@ function CollectionEditor({ collectionId }: CollectionEditorProps) {
       }
     }
 
+    // Closed before leaving: left open while a slow connection brings the
+    // lists, its button would delete again.
+    setDeleting(false);
     toast.success(copy.deleted);
-    router.push(listPath);
+    router.replace(listPath);
   };
 
   const name = data ? inLocale(data.nameEs, data.nameEn, locale) : copy.title;
@@ -151,7 +152,7 @@ function CollectionEditor({ collectionId }: CollectionEditorProps) {
             <Button
               className="w-full md:w-auto"
               data-testid="collection-save"
-              disabled={!hydrated || update.isPending || uploading}
+              disabled={!hydrated || gone || update.isPending || uploading}
               form={formId}
               type="submit"
             >
@@ -162,13 +163,18 @@ function CollectionEditor({ collectionId }: CollectionEditorProps) {
         title={name}
       >
         <Button asChild className="w-fit" size="sm" variant="ghost">
-          <Link href={listPath}>
+          <Link href={listPath} ref={backLink}>
             <ArrowLeft aria-hidden="true" />
             {copy.editor.back}
           </Link>
         </Button>
+        {gone ? (
+          <p className={`text-sm ${CARD}`} role="alert">
+            {copy.editor.errors.gone}
+          </p>
+        ) : null}
         {data ? (
-          <div className="grid min-w-0 gap-5">
+          <fieldset className="grid min-w-0 gap-5" disabled={gone}>
             <CollectionForm
               collection={data}
               id={formId}
@@ -196,9 +202,9 @@ function CollectionEditor({ collectionId }: CollectionEditorProps) {
                 {copy.editor.danger.button}
               </Button>
             </div>
-          </div>
+          </fieldset>
         ) : null}
-        {collection.isError && !data ? (
+        {collection.isError && !data && !gone ? (
           <div className={`space-y-3 ${CARD}`} role="alert">
             <p className="text-sm">{copy.editor.errors.load}</p>
             <Button
@@ -225,7 +231,8 @@ function CollectionEditor({ collectionId }: CollectionEditorProps) {
         isPending={deleteCollection.isPending}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
-          deleteButton.current?.focus();
+          // Once the list is gone its delete button is off.
+          (gone ? backLink : deleteButton).current?.focus();
         }}
         onConfirm={() => {
           void confirmDelete();

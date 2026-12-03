@@ -3,13 +3,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { orpc } from "@/lib/orpc/client";
 import { isCollectionGone } from "@/lib/schemas/collection";
 
-import { invalidateCollections } from "./use-collections";
+import { invalidateCollections, markCollectionGone } from "./use-collections";
 
 /**
  * Deletes a list (FER-095), then reads the list screens again, after a
- * refusal too: one deleted from another tab is gone either way. The
- * deleted one's own read is dropped first: read again, it would only be
- * refused, while its editor waits to move on.
+ * refusal too: one deleted from another tab is gone either way. Its own
+ * screen is told first, and reads it no more.
  */
 export function useDeleteCollection() {
   const queryClient = useQueryClient();
@@ -20,9 +19,7 @@ export function useDeleteCollection() {
     meta: { suppressGlobalErrorReport: true },
     onSettled: async (_deleted, error, { id }) => {
       if (error === null || isCollectionGone(error)) {
-        queryClient.removeQueries({
-          queryKey: orpc.collection.get.queryKey({ input: { id } }),
-        });
+        markCollectionGone(queryClient, id);
       }
 
       await invalidateCollections(queryClient);

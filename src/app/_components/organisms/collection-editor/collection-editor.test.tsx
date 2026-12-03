@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http, type RequestHandler } from "msw";
-import type { ReactNode } from "react";
+import { Activity, type ReactNode } from "react";
 import { describe, expect, test, vi } from "vitest";
 
 import { Toaster } from "@/app/_components/molecules/sonner";
@@ -22,10 +22,12 @@ vi.mock("@/lib/orpc/client", async () => {
 
 vi.mock("@/lib/errors/client", () => ({ reportError: vi.fn() }));
 
-const { push } = vi.hoisted(() => ({ push: vi.fn<(href: string) => void>() }));
+const { replace } = vi.hoisted(() => ({
+  replace: vi.fn<(href: string) => void>(),
+}));
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push, replace: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), replace }),
 }));
 
 // The upload runs for real but for its two edges: the browser's canvas and
@@ -120,7 +122,7 @@ function setup({
    * read reported) instead of the one that fails at once.
    */
   appClient?: boolean;
-  get?: "fail" | "hang" | "ok";
+  get?: "fail" | "hang" | "listGone" | "ok";
   /** The store keeps each upload open until `finishUpload()`. */
   holdsUpload?: boolean;
   locale?: Locale;
@@ -168,7 +170,8 @@ function setup({
     : new QueryClient({
         defaultOptions: {
           mutations: { retry: false },
-          queries: { retry: false },
+          // The list's read retries by itself: no wait between its tries.
+          queries: { retryDelay: 0 },
         },
       });
   const goneReads: unknown[] = [];
@@ -183,7 +186,14 @@ function setup({
   }
 
   const user = userEvent.setup();
-  renderWithI18n(<CollectionEditor collectionId={4} />, {
+  // Next hides a page it leaves in an `<Activity>`, its state kept, and shows
+  // it again on the browser's Back.
+  const page = (mode: "hidden" | "visible") => (
+    <Activity mode={mode}>
+      <CollectionEditor collectionId={4} />
+    </Activity>
+  );
+  const { rerender } = renderWithI18n(page("visible"), {
     locale,
     wrapper: Providers,
   });
@@ -191,6 +201,11 @@ function setup({
   const saveButton = () => screen.getByTestId("collection-save");
 
   return {
+    /** Left, then shown again by the browser's Back. */
+    comeBack: () => {
+      rerender(page("hidden"));
+      rerender(page("visible"));
+    },
     /**
      * Another tab deletes the list: from now on each read of it is
      * recorded in `goneReads`, and refused.
@@ -217,6 +232,16 @@ function setup({
     },
     form,
     goneReads,
+    /** Deletes the list: its button, then the dialog's. */
+    remove: async () => {
+      await form();
+      await user.click(screen.getByTestId("collection-delete"));
+      await user.click(
+        within(await screen.findByRole("dialog")).getByRole("button", {
+          name: "Delete",
+        })
+      );
+    },
     save: async () => {
       await form();
       await user.click(saveButton());
@@ -350,7 +375,7 @@ describe("CollectionEditor", () => {
         "We couldn't save the list. What you typed is still here: try again."
       )
     ).toBeVisible();
-    expect(push).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ code: "INTERNAL_SERVER_ERROR" }),
       { action: "Lists.save_list" }
@@ -364,7 +389,7 @@ describe("CollectionEditor", () => {
 
     expect(await toast("This list no longer exists.")).toBeVisible();
     await waitFor(() => {
-      expect(push).toHaveBeenCalledExactlyOnceWith("/en/admin/lists");
+      expect(replace).toHaveBeenCalledExactlyOnceWith("/en/admin/lists");
     });
     expect(reportError).not.toHaveBeenCalled();
   });
@@ -403,7 +428,7 @@ describe("CollectionEditor", () => {
     await user.click(within(dialog).getByRole("button", { name: "Delete" }));
 
     await waitFor(() => {
-      expect(push).toHaveBeenCalledExactlyOnceWith("/en/admin/lists");
+      expect(replace).toHaveBeenCalledExactlyOnceWith("/en/admin/lists");
     });
     expect(spies.delete).toHaveBeenCalledExactlyOnceWith({ id: 4 });
     expect(await toast("List deleted.")).toBeVisible();
@@ -422,7 +447,7 @@ describe("CollectionEditor", () => {
 
     expect(await toast("List deleted.")).toBeVisible();
     await waitFor(() => {
-      expect(push).toHaveBeenCalledExactlyOnceWith("/en/admin/lists");
+      expect(replace).toHaveBeenCalledExactlyOnceWith("/en/admin/lists");
     });
     expect(reportError).not.toHaveBeenCalled();
   });
@@ -460,7 +485,7 @@ describe("CollectionEditor", () => {
       // (1 + 2 + 4 s), past this test's own time limit.
       expect(await toast(said)).toBeVisible();
       await waitFor(() => {
-        expect(push).toHaveBeenCalledExactlyOnceWith("/en/admin/lists");
+        expect(replace).toHaveBeenCalledExactlyOnceWith("/en/admin/lists");
       });
       // Whatever renders the news brings, let them land.
       await act(async () => {
@@ -472,6 +497,72 @@ describe("CollectionEditor", () => {
       expect(reportError).not.toHaveBeenCalled();
     }
   );
+
+  test("a save that finds the list gone keeps what was typed on screen, every action off", async () => {
+    const { form, save, user } = setup({ writes: { update: "listGone" } });
+    await form();
+    const name = screen.getByRole("textbox", { name: /Name in Spanish/u });
+    await user.type(name, " grande");
+
+    await save();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This list no longer exists."
+    );
+    expect(name).toHaveValue("Ojo turco grande");
+    expect(name).toBeDisabled();
+    expect(screen.getByTestId("collection-save")).toBeDisabled();
+    expect(screen.getByTestId("collection-delete")).toBeDisabled();
+  });
+
+  test("shown again by the browser's Back, a deleted list says it no longer exists and waits on nothing", async () => {
+    const { comeBack, remove } = setup({ appClient: true });
+    await remove();
+    await waitFor(() => {
+      expect(replace).toHaveBeenCalledExactlyOnceWith("/en/admin/lists");
+    });
+
+    comeBack();
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "This list no longer exists."
+    );
+    expect(screen.getByRole("link", { name: "Lists" })).toHaveAttribute(
+      "href",
+      "/en/admin/lists"
+    );
+    expect(
+      screen.queryByTestId("collection-editor-skeleton")
+    ).not.toBeInTheDocument();
+  });
+
+  test("a list that is gone already says so, with the way back and nothing to try again", async () => {
+    setup({ appClient: true, get: "listGone" });
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This list no longer exists."
+    );
+    expect(screen.getByRole("link", { name: "Lists" })).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Try again" })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId("collection-editor-skeleton")
+    ).not.toBeInTheDocument();
+  });
+
+  test("the delete dialog is closed while the lists are on their way, focus on the way back", async () => {
+    const { remove, spies } = setup();
+
+    await remove();
+
+    // `replace` leads nowhere here: the slowest connection there is.
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole("link", { name: "Lists" })).toHaveFocus();
+    expect(spies.delete).toHaveBeenCalledExactlyOnceWith({ id: 4 });
+  });
 
   test("a delete called off deletes nothing and gives focus back to its button", async () => {
     const { form, spies, user } = setup();
@@ -506,7 +597,7 @@ describe("CollectionEditor", () => {
     expect(
       await toast("We couldn't delete the list. Try again.")
     ).toBeVisible();
-    expect(push).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ code: "INTERNAL_SERVER_ERROR" }),
       { action: "Lists.delete_list" }

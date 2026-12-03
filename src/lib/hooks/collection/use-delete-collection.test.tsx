@@ -2,6 +2,7 @@ import { renderHook } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 
 import { orpc } from "@/lib/orpc/client";
+import { isCollectionGone } from "@/lib/schemas/collection";
 import { createOrpcErrorHandler, createOrpcHandler, server } from "@/test/msw";
 import { createQueryWrapper } from "@/test/setup-helpers";
 
@@ -56,17 +57,18 @@ function setup({ fails }: { fails?: keyof typeof FAILURES } = {}) {
       .getMutationCache()
       .getAll()
       .map((mutation) => mutation.meta);
-  const kept = () =>
-    [31, 32].filter(
-      (id) => wrapper.queryClient.getQueryState(editorKey(id)) !== undefined
+  /** The lists whose own screens were told they are gone. */
+  const gone = () =>
+    [31, 32].filter((id) =>
+      isCollectionGone(wrapper.queryClient.getQueryState(editorKey(id))?.error)
     );
 
-  return { invalidateQueries, kept, metas, result, write };
+  return { gone, invalidateQueries, metas, result, write };
 }
 
 describe("useDeleteCollection", () => {
-  test("deletes the list, drops its own read and reads the list screens again", async () => {
-    const { invalidateQueries, kept, result, write } = setup();
+  test("deletes the list, tells its own screen and reads the list screens again", async () => {
+    const { gone, invalidateQueries, result, write } = setup();
 
     await expect(result.current.mutateAsync(INPUT)).resolves.toEqual({
       id: 31,
@@ -74,8 +76,7 @@ describe("useDeleteCollection", () => {
 
     expect(write).toHaveBeenCalledExactlyOnceWith(INPUT);
     expect(invalidateQueries.mock.calls).toEqual(REREAD);
-    // Read again, it would only be refused while its editor waits.
-    expect(kept()).toEqual([32]);
+    expect(gone()).toEqual([31]);
   });
 
   test("after a refusal reads them again too, and leaves the report to the screen", async () => {
@@ -91,19 +92,19 @@ describe("useDeleteCollection", () => {
   });
 
   test.each([
-    ["one another tab deleted drops its read too", "NOT_FOUND", [32]],
+    ["one another tab deleted is told to its screen too", "NOT_FOUND", [31]],
     [
-      "one that failed otherwise keeps it: it is still there",
+      "one that failed otherwise is not: it is still there",
       "INTERNAL_SERVER_ERROR",
-      [31, 32],
+      [],
     ],
-  ] as const)("a delete refused: %s", async (_case, fails, left) => {
-    const { kept, result } = setup({ fails });
+  ] as const)("a delete refused: %s", async (_case, fails, told) => {
+    const { gone, result } = setup({ fails });
 
     await expect(result.current.mutateAsync(INPUT)).rejects.toMatchObject({
       code: fails,
     });
 
-    expect(kept()).toEqual(left);
+    expect(gone()).toEqual(told);
   });
 });
