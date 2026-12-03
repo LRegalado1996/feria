@@ -2,7 +2,7 @@
 
 - **Milestone:** M6 Launch
 - **Priority:** P0
-- **Status:** in progress
+- **Status:** done
 - **Depends on:** FER-034, FER-069, FER-100
 
 ## Goal
@@ -29,6 +29,7 @@ It is also what the proxy costs: a server that reads the database is billed unti
 - **A flip of the switch is seen sooner than before: within about 2 seconds, 5 at the very most** (it was 5). Saving it drops the copy in every region (Vercel: within 300 ms), and each server trusts what it has for 2 seconds. A read that was already on its way when the switch was flipped could put the old value back, so the copy is dropped again 3 seconds later.
 - **A database outage leaves the store as it was,** open or closed, while a copy can answer. Before, it closed an open store within seconds. Without a copy it still closes: an outage never opens a closed store.
 - **If the drop were ever lost,** the copy is read again every five minutes while visitors keep coming. After a quiet spell the first visitor may get the old answer once, and the read it starts makes the next one right.
+- **One step after the release:** reload any admin tab opened before it, before opening or closing the store. Such a tab can still save through the previous build (`docs/agents/skew-protection.md`), which drops no copy.
 - **Addresses** need no drop: an address the copy does not know is looked up in the database before it is refused, so a category, a page or a promotion made a moment ago answers at once, and one just taken down shows its not-found page as before (its status stays 200 until the copy is read again).
 - Prices, stock, articles, promotions, the cart and the order do not go through this copy.
 - Off Vercel, and when the cache fails or takes over 300 ms, the proxy asks the database as it always did.
@@ -41,6 +42,7 @@ It is also what the proxy costs: a server that reads the database is billed unti
 ## Acceptance criteria
 
 - Unit tests hold the copy's life, its renewal, both drops and every way it can fail (`src/server/cache/region-copy.test.ts`).
+- On a Vercel preview (2026-12-03): a copy five minutes old answered and was renewed behind the answer; a drop was seen in 0.4 seconds; an old value put back on purpose a second later was gone with the second drop.
 - In production, an article's page answers its first byte in about the same time 6 and 40 seconds after the last request as right after it.
 - `docs/agents/nextjs.md` § Proxy says how the two reads work.
 
