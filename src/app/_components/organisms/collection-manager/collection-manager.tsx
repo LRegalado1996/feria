@@ -1,6 +1,5 @@
 "use client";
 
-import { ORPCError } from "@orpc/client";
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -35,8 +34,8 @@ import type { Locale } from "@/lib/i18n/config";
 import { interpolate } from "@/lib/i18n/interpolate";
 import { localizePath } from "@/lib/i18n/paths";
 import {
-  COLLECTION_NOT_FOUND,
   type CreateCollectionValues,
+  isCollectionGone,
 } from "@/lib/schemas/collection";
 import { formatInteger } from "@/lib/utils/format";
 
@@ -273,11 +272,7 @@ function CollectionManager() {
     } catch (error) {
       // Deleted in another tab first: gone all the same, its row with it
       // once the lists are read again, and nothing to report.
-      if (
-        error instanceof ORPCError &&
-        error.code === "NOT_FOUND" &&
-        error.message === COLLECTION_NOT_FOUND
-      ) {
+      if (isCollectionGone(error)) {
         toast.success(copy.deleted);
       } else {
         reportError(error, { action: "Lists.delete_list" });

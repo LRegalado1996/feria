@@ -1,3 +1,4 @@
+import { ORPCError } from "@orpc/client";
 import { z } from "zod";
 
 import { COVER_ALT_MAX_LENGTH, INT4_MAX } from "@/lib/schemas/catalog";
@@ -140,6 +141,19 @@ export const COLLECTION_ARTICLE_NOT_FOUND = "Article not found";
  * (another tab deleted it): its screens take it as already gone.
  */
 export const COLLECTION_NOT_FOUND = "List not found";
+
+/**
+ * Whether `error` is a list's own NOT_FOUND (`COLLECTION_NOT_FOUND`), as
+ * the client receives it: the list is gone, never a failure to report. An
+ * article's NOT_FOUND on a save is another refusal.
+ */
+export function isCollectionGone(error: unknown): boolean {
+  return (
+    error instanceof ORPCError &&
+    error.code === "NOT_FOUND" &&
+    error.message === COLLECTION_NOT_FOUND
+  );
+}
 
 /** Every list of the store, once each, in the new order. */
 export const reorderCollectionsSchema = z.object({

@@ -1,7 +1,7 @@
-import { ORPCError } from "@orpc/client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { orpc } from "@/lib/orpc/client";
+import { isCollectionGone } from "@/lib/schemas/collection";
 
 import { invalidateCollections } from "./use-collections";
 
@@ -19,10 +19,7 @@ export function useDeleteCollection() {
     // The screen says the failure itself, and reports it.
     meta: { suppressGlobalErrorReport: true },
     onSettled: async (_deleted, error, { id }) => {
-      if (
-        error === null ||
-        (error instanceof ORPCError && error.code === "NOT_FOUND")
-      ) {
+      if (error === null || isCollectionGone(error)) {
         queryClient.removeQueries({
           queryKey: orpc.collection.get.queryKey({ input: { id } }),
         });

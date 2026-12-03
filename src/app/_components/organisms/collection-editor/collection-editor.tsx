@@ -29,7 +29,7 @@ import { interpolate } from "@/lib/i18n/interpolate";
 import { localizePath } from "@/lib/i18n/paths";
 import {
   COLLECTION_ARTICLE_NOT_FOUND,
-  COLLECTION_NOT_FOUND,
+  isCollectionGone,
   type UpdateCollectionValues,
 } from "@/lib/schemas/collection";
 
@@ -38,15 +38,6 @@ export interface CollectionEditorProps {
 }
 
 const CARD = "rounded-lg border bg-card p-4 text-card-foreground md:p-6";
-
-/** Whether a refusal says the list itself is gone (another tab deleted it). */
-function isListGone(error: unknown): boolean {
-  return (
-    error instanceof ORPCError &&
-    error.code === "NOT_FOUND" &&
-    error.message === COLLECTION_NOT_FOUND
-  );
-}
 
 /** A text in `locale`, else its Spanish one. */
 function inLocale(es: string, en: string | null, locale: Locale): string {
@@ -106,7 +97,7 @@ function CollectionEditor({ collectionId }: CollectionEditorProps) {
       }
 
       // Deleted elsewhere: nothing to save it into, nor anything to report.
-      if (isListGone(error)) {
+      if (isCollectionGone(error)) {
         toast.error(copy.editor.errors.gone);
         router.push(listPath);
 
@@ -125,7 +116,7 @@ function CollectionEditor({ collectionId }: CollectionEditorProps) {
       await deleteCollection.mutateAsync({ id: collectionId });
     } catch (error) {
       // Deleted elsewhere first: gone all the same, and nothing to report.
-      if (!isListGone(error)) {
+      if (!isCollectionGone(error)) {
         reportError(error, { action: "Lists.delete_list" });
         toast.error(copy.errors.delete);
         setDeleting(false);

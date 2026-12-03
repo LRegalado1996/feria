@@ -1,3 +1,4 @@
+import { ORPCError } from "@orpc/client";
 import { describe, expect, test } from "vitest";
 
 import {
@@ -10,6 +11,7 @@ import {
   createCollectionFormSchema,
   createCollectionSchema,
   createNewCollectionFormSchema,
+  isCollectionGone,
   isCollectionSlug,
   reorderCollectionsSchema,
   updateCollectionSchema,
@@ -362,5 +364,29 @@ describe("createCollectionFormSchema", () => {
         makeFields({ nameEn: "Evil eye", seoTitleEn: "Evil eye" })
       ).success
     ).toBe(true);
+  });
+});
+
+describe("isCollectionGone", () => {
+  test.each([
+    [
+      "the list's own NOT_FOUND",
+      true,
+      new ORPCError("NOT_FOUND", { message: "List not found" }),
+    ],
+    [
+      "an article's NOT_FOUND on a save",
+      false,
+      new ORPCError("NOT_FOUND", { message: "Article not found" }),
+    ],
+    [
+      "another code in the list's words",
+      false,
+      new ORPCError("CONFLICT", { message: "List not found" }),
+    ],
+    ["a plain error in the list's words", false, new Error("List not found")],
+    ["no error at all", false, null],
+  ])("%s says the list is gone: %s", (_case, gone, error) => {
+    expect(isCollectionGone(error)).toBe(gone);
   });
 });
