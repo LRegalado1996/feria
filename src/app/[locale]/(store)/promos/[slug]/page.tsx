@@ -12,10 +12,8 @@ import { buildAlternates } from "@/lib/i18n/metadata";
 import { localizePath } from "@/lib/i18n/paths";
 import { readLocale } from "@/lib/i18n/read-locale";
 import { absoluteUrl } from "@/lib/seo/origin";
-import {
-  promotionSearchTexts,
-  promotionSharePhotos,
-} from "@/lib/seo/promotion-metadata";
+import { pageImages } from "@/lib/seo/page-images";
+import { promotionSearchTexts } from "@/lib/seo/promotion-metadata";
 import {
   breadcrumbList,
   collectionPage,
@@ -155,10 +153,7 @@ export default async function PromotionPage(props: PromotionPageProps) {
               description: searchTexts(promotion, store, locale).description,
               // What shows it: its cover, else its articles' photos, as
               // its share card draws them.
-              images: (promotion.cover
-                ? [promotion.cover.computer.url]
-                : promotionSharePhotos(promotion.articles)
-              ).map((url) => absoluteUrl(url)),
+              images: pageImages(promotion),
               isPartOf: { name: store.name, url: home },
               items: promotion.articles.map((article) => ({
                 name: article.title,
