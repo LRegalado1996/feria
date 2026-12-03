@@ -225,10 +225,14 @@ function CollectionForm({
   const hasCover = cover !== null;
 
   // Follows every read of the stored list (another admin's save, this
-  // admin's own coming back), keeping what this admin is changing.
+  // admin's own coming back), keeping what this admin is changing and what a
+  // refused save said: that save reads the list again right after it.
   useEffect(() => {
     received.current = collection;
-    form.reset(fieldsOf(collection), { keepDirtyValues: true });
+    form.reset(fieldsOf(collection), {
+      keepDirtyValues: true,
+      keepErrors: true,
+    });
   }, [form, collection]);
 
   const onUpload = (slot: "cover" | "coverPhone", busy: boolean) => {

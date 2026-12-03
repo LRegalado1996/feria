@@ -352,6 +352,18 @@ describe("CollectionForm", () => {
     expect(field("Address")).toHaveAttribute("aria-invalid", "true");
   });
 
+  test("the refused address stays said when the list, read again after the refusal, has changed elsewhere", async () => {
+    const { reread, save } = setup({ saves: "taken" });
+    await save();
+    const message = "Another page, list or category already has that address.";
+    expect(await screen.findByText(message)).toBeVisible();
+
+    // An article another admin added since: the list's answer is a new one.
+    reread({ ...makeCollection() });
+
+    expect(screen.getByText(message)).toBeVisible();
+  });
+
   test.each(["failed", "missing"] as const)(
     "a save that %s keeps everything typed, the form open again",
     async (saves) => {
