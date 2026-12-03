@@ -6,6 +6,7 @@ import { IDLE_TIMEOUT_MS } from "@/server/db/connect-retry";
 import { createMockDatabase, type MockDatabase } from "@/server/test/context";
 import { renderQuery } from "@/server/test/render-sql";
 
+import type { Answer } from "./region-copy";
 import {
   ADDRESSES_STATEMENT_TIMEOUT_MS,
   ADDRESSES_TIMEOUT_MS,
@@ -22,6 +23,22 @@ const { captureExceptionWithScope } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/sentry", () => ({ captureExceptionWithScope }));
+
+// The region's copies are `region-copy.test.ts`'s: here, which one is asked
+// for and under what. Both go to the database, as they do off Vercel.
+const { copy } = vi.hoisted(() => {
+  const ask = async (
+    _key: string,
+    read: () => Promise<unknown>
+  ): Promise<{ isCopy: boolean; value: unknown }> => ({
+    isCopy: false,
+    value: await read(),
+  });
+
+  return { copy: { read: vi.fn(ask), refresh: vi.fn(ask) } };
+});
+
+vi.mock("./region-copy", () => ({ regionCopyOf: () => copy }));
 
 const TTL = 5000;
 const TIMEOUT = 2000;
@@ -53,15 +70,24 @@ function deferredRead() {
   return { answer, fail, settle };
 }
 
+/** What `current` asks for: the region's copy will do. */
+const ANY = { fresh: false };
+/** What `since` asks for: the database, now. */
+const FRESH = { fresh: true };
+
 /**
  * A book over a read double: `answers` are what each read returns in turn
  * (addresses, an `Error` thrown, `"hang"` never settling, or a promise the
- * test settles), on a clock the test moves; `fakeTimers` also puts the
- * time limit's timer on the test's clock.
+ * test settles), from the database, or from the region's copy where
+ * `hasCopy` and it will do. On a clock the test moves; `fakeTimers` also
+ * puts the time limit's timer on the test's clock.
  */
 function setup(
   answers: (Error | Promise<StoreAddresses> | StoreAddresses | "hang")[],
-  { fakeTimers = false }: { fakeTimers?: boolean } = {}
+  {
+    fakeTimers = false,
+    hasCopy = false,
+  }: { fakeTimers?: boolean; hasCopy?: boolean } = {}
 ) {
   if (fakeTimers) {
     vi.useFakeTimers();
@@ -69,23 +95,29 @@ function setup(
 
   const clock = { now: 1_000_000 };
   const queue = [...answers];
-  const read = vi.fn(async (): Promise<StoreAddresses | null> => {
-    const answer = queue.shift();
+  const read = vi.fn(
+    async ({
+      fresh,
+    }: {
+      fresh: boolean;
+    }): Promise<Answer<StoreAddresses | null>> => {
+      const answer = queue.shift();
 
-    if (answer === "hang") {
-      return await new Promise<StoreAddresses>(() => {});
+      if (answer === "hang") {
+        return await new Promise<never>(() => {});
+      }
+
+      if (answer instanceof Error) {
+        throw answer;
+      }
+
+      if (answer === undefined) {
+        throw new Error("read more often than the test expected");
+      }
+
+      return { isCopy: hasCopy && !fresh, value: await answer };
     }
-
-    if (answer instanceof Error) {
-      throw answer;
-    }
-
-    if (answer === undefined) {
-      throw new Error("read more often than the test expected");
-    }
-
-    return await answer;
-  });
+  );
   const report = vi.fn<(error: unknown) => void>();
   const book = createStoreAddressBook({
     now: () => clock.now,
@@ -113,11 +145,11 @@ describe("createStoreAddressBook: current", () => {
     await expect(book.current()).resolves.toBe(FIRST);
     advance(TTL - 1);
     await expect(book.current()).resolves.toBe(FIRST);
-    expect(read.mock.calls).toEqual([[]]);
+    expect(read.mock.calls).toEqual([[ANY]]);
 
     advance(1);
     await expect(book.current()).resolves.toBe(SECOND);
-    expect(read.mock.calls).toEqual([[], []]);
+    expect(read.mock.calls).toEqual([[ANY], [ANY]]);
   });
 
   test("requests that arrive together share one read", async () => {
@@ -126,7 +158,7 @@ describe("createStoreAddressBook: current", () => {
     await expect(
       Promise.all([book.current(), book.current()])
     ).resolves.toEqual([FIRST, FIRST]);
-    expect(read.mock.calls).toEqual([[]]);
+    expect(read.mock.calls).toEqual([[ANY]]);
   });
 
   test("fails open: a read that throws is reported and answers null for the window, one read per window", async () => {
@@ -137,7 +169,7 @@ describe("createStoreAddressBook: current", () => {
     expect(report).toHaveBeenCalledExactlyOnceWith(outage);
     advance(TTL - 1);
     await expect(book.current()).resolves.toBeNull();
-    expect(read.mock.calls).toEqual([[]]);
+    expect(read.mock.calls).toEqual([[ANY]]);
 
     advance(1);
     await expect(book.current()).resolves.toBe(FIRST);
@@ -155,7 +187,7 @@ describe("createStoreAddressBook: current", () => {
     await expect(book.current()).resolves.toBeNull();
     advance(TTL - 1);
     await expect(book.current()).resolves.toBeNull();
-    expect(read.mock.calls).toEqual([[]]);
+    expect(read.mock.calls).toEqual([[ANY]]);
 
     advance(1);
     await expect(book.current()).resolves.toBe(FIRST);
@@ -184,7 +216,7 @@ describe("createStoreAddressBook: since", () => {
     await book.current();
 
     await expect(book.since(arrived)).resolves.toBe(FIRST);
-    expect(read.mock.calls).toEqual([[]]);
+    expect(read.mock.calls).toEqual([[ANY]]);
   });
 
   test("a read that started before the time is not: it reads again, and the new read is the one kept", async () => {
@@ -194,7 +226,7 @@ describe("createStoreAddressBook: since", () => {
     advance(1);
 
     await expect(book.since(clock.now)).resolves.toBe(SECOND);
-    expect(read.mock.calls).toEqual([[], []]);
+    expect(read.mock.calls).toEqual([[ANY], [FRESH]]);
     await expect(book.current()).resolves.toBe(SECOND);
   });
 
@@ -208,7 +240,7 @@ describe("createStoreAddressBook: since", () => {
     running.settle(FIRST);
 
     await expect(Promise.all([first, fresh])).resolves.toEqual([FIRST, FIRST]);
-    expect(read.mock.calls).toEqual([[]]);
+    expect(read.mock.calls).toEqual([[ANY]]);
   });
 
   test("does not join a running read that started before the time, and an older read finishing last does not replace the newer", async () => {
@@ -221,7 +253,7 @@ describe("createStoreAddressBook: since", () => {
     older.settle(FIRST);
 
     await expect(stale).resolves.toBe(FIRST);
-    expect(read.mock.calls).toEqual([[], []]);
+    expect(read.mock.calls).toEqual([[ANY], [FRESH]]);
     await expect(book.current()).resolves.toBe(SECOND);
   });
 
@@ -243,7 +275,7 @@ describe("createStoreAddressBook: since", () => {
     expect(report).toHaveBeenCalledExactlyOnceWith(outage);
     // The newer read is still trusted for its window: no read, no null.
     await expect(book.current()).resolves.toBe(SECOND);
-    expect(read.mock.calls).toEqual([[], []]);
+    expect(read.mock.calls).toEqual([[ANY], [FRESH]]);
   });
 
   test("a request after the newer read ended starts its own, while the older one still runs", async () => {
@@ -259,7 +291,64 @@ describe("createStoreAddressBook: since", () => {
     older.settle(SECOND);
     await stale;
 
-    expect(read.mock.calls).toEqual([[], [], []]);
+    expect(read.mock.calls).toEqual([[ANY], [FRESH], [FRESH]]);
+  });
+});
+
+describe("createStoreAddressBook: the region's copy", () => {
+  test("is trusted for the window from when it was asked for, however old it is", async () => {
+    const { advance, book, read } = setup([FIRST, SECOND], { hasCopy: true });
+
+    await expect(book.current()).resolves.toBe(FIRST);
+    advance(TTL - 1);
+    await expect(book.current()).resolves.toBe(FIRST);
+    expect(read.mock.calls).toEqual([[ANY]]);
+
+    advance(1);
+    await expect(book.current()).resolves.toBe(SECOND);
+  });
+
+  test("never answers since: a page made a moment ago is looked up in the database", async () => {
+    const { book, clock, read } = setup([FIRST, SECOND], { hasCopy: true });
+    const arrived = clock.now;
+    await book.current();
+
+    await expect(book.since(arrived)).resolves.toBe(SECOND);
+    expect(read.mock.calls).toEqual([[ANY], [FRESH]]);
+    // The newer answer is the one kept.
+    await expect(book.current()).resolves.toBe(SECOND);
+  });
+
+  test("on its way when since asks, does not answer it either", async () => {
+    const running = deferredRead();
+    const { book, clock, read } = setup([running.answer, SECOND], {
+      hasCopy: true,
+    });
+
+    const copied = book.current();
+    const fresh = book.since(clock.now);
+    running.settle(FIRST);
+
+    await expect(Promise.all([copied, fresh])).resolves.toEqual([
+      FIRST,
+      SECOND,
+    ]);
+    expect(read.mock.calls).toEqual([[ANY], [FRESH]]);
+  });
+
+  test("requests that waited for it together share one read of the database", async () => {
+    const running = deferredRead();
+    const { book, clock, read } = setup([running.answer, SECOND], {
+      hasCopy: true,
+    });
+
+    const copied = book.current();
+    const waiting = Promise.all([book.since(clock.now), book.since(clock.now)]);
+    running.settle(FIRST);
+
+    await expect(waiting).resolves.toEqual([SECOND, SECOND]);
+    await expect(copied).resolves.toBe(FIRST);
+    expect(read.mock.calls).toEqual([[ANY], [FRESH]]);
   });
 });
 
@@ -289,6 +378,16 @@ describe("currentStoreAddresses and storeAddressesSince", () => {
       pages: [],
       promotions: ["combo"],
     });
+    // Under the store's day, so tomorrow's promotions are another copy; the
+    // second answer had to be as new as its request, so it skipped the copy.
+    expect(copy.read).toHaveBeenCalledExactlyOnceWith(
+      "2026-11-25",
+      expect.any(Function)
+    );
+    expect(copy.refresh).toHaveBeenCalledExactlyOnceWith(
+      "2026-11-25",
+      expect.any(Function)
+    );
     // The promotions that run on the store's day, not UTC's.
     expect(renderQuery(tx.$["select.where"].mock.calls[0]?.[0]).params).toEqual(
       [7, true, "2026-11-25", "2026-11-25"]

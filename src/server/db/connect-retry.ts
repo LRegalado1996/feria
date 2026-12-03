@@ -78,12 +78,13 @@ export const CONNECT_TIMEOUT_MS = 3000;
  * has closed every connection. At 30 s each 0.2 s render of the home was
  * billed 30 s, most of what the functions cost (FER-100).
  *
- * Two seconds past the proxy's 5-second windows (`SWITCH_TTL_MS`,
- * `ADDRESSES_TTL_MS`): while a request reaches the proxy at least every two
- * seconds, each window's read finds the last one's connection still open, so
- * steady traffic pays no new handshake, a few hundred milliseconds from a
- * visitor's region, and no new chance of a connection that fails to open.
- * After a longer lull the next request opens one, retried if it fails.
+ * Two seconds past the longest of the proxy's windows (`ADDRESSES_TTL_MS`,
+ * 5): when the region's copy cannot answer (`region-copy.ts`) and a request
+ * reaches the proxy at least every two seconds, each window's read finds the
+ * last one's connection still open, so steady traffic pays no new handshake,
+ * a few hundred milliseconds from a visitor's region, and no new chance of a
+ * connection that fails to open. After a longer lull the next request opens
+ * one, retried if it fails.
  */
 export const IDLE_TIMEOUT_MS = 7000;
 
