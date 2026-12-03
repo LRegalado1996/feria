@@ -13,7 +13,7 @@ Detail behind `AGENTS.md` § Error reporting. Read it before you report an error
 
 ## Sentry
 
-- **Inert without a DSN.** `NEXT_PUBLIC_SENTRY_DSN` unset: nothing initialises, every capture helper returns `null`, and the build needs no Sentry credentials. Source maps upload only when `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT` are set at build time.
+- **Inert without a DSN.** `NEXT_PUBLIC_SENTRY_DSN` unset: nothing initialises, every capture helper returns `null`, and the build needs no Sentry credentials. Source maps upload only from a production deployment's build (`uploadsSourceMaps`, `src/lib/sentry-source-maps.ts`) and only when `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT` are set at build time. A `qa` or preview build skips them, a fifth of its billed build time (FER-100): its errors still reach Sentry, with minified stack traces.
 - **Two runtimes, one options module.** `sentry.server.config.ts` (loaded by `register()` in `src/instrumentation.ts`, Node only) and `instrumentation-client.ts` both take their settings from `src/lib/sentry-options.ts`, the only place they are testable. There is no edge config: the proxy runs on Node and no route declares the edge runtime.
 - **Environments come from the branch** (`resolveSentryEnvironment`). The production deployment (branch `main`) and the `qa` one report as `production` and `qa`. Any other Vercel preview never initialises, so a dead branch cannot keep an issue open. Local, CI and Docker report under `NODE_ENV` when a DSN is set.
 - **Live production is `isProductionDeploy()`** (`src/lib/env/deploy.ts`, `VERCEL_ENV === "production"`), never `NODE_ENV`: every `next build` runs with `NODE_ENV=production`, previews and `qa` included.
