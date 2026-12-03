@@ -13,9 +13,12 @@ import { comingSoonRouter } from "./coming-soon";
 // wiring; the queries are `src/server/services/coming-soon.test.ts`'s and
 // the rules of each field `src/lib/schemas/coming-soon/coming-soon.test.ts`'s.
 
-const { invalidateComingSoonCache } = vi.hoisted(() => ({
-  invalidateComingSoonCache: vi.fn<() => void>(),
-}));
+const { forgetStorefrontSwitch, invalidateComingSoonCache } = vi.hoisted(
+  () => ({
+    forgetStorefrontSwitch: vi.fn<() => void>(),
+    invalidateComingSoonCache: vi.fn<() => void>(),
+  })
+);
 
 vi.mock("@/env", () => ({
   env: { DATABASE_URL: process.env.DATABASE_URL, NODE_ENV: "test" },
@@ -27,6 +30,9 @@ vi.mock("@/server/better-auth", () => ({
 
 // Next's tag cache only exists inside a Next request.
 vi.mock("@/server/cache/coming-soon", () => ({ invalidateComingSoonCache }));
+
+// What the proxy of each region keeps of the switch (FER-102).
+vi.mock("@/server/cache/storefront-switch", () => ({ forgetStorefrontSwitch }));
 
 const SIGNED_OUT = { code: "UNAUTHORIZED", message: "Unauthorized" };
 const INVALID_INPUT = {
@@ -101,7 +107,7 @@ describe("comingSoon.get", () => {
 
 describe("comingSoon.setPublished", () => {
   test.each([true, false])(
-    "an admin sets published %s on the store's own page, then drops the cached page",
+    "an admin sets published %s on the store's own page, then has every region read the switch again and drops the cached page",
     async (published) => {
       const { db, setPublished } = setup({ signedIn: true });
       db.$["insert.returning"].mockResolvedValue([{ published }]);
@@ -115,6 +121,7 @@ describe("comingSoon.setPublished", () => {
         storeId: STORE_ID,
       });
       expect(invalidateComingSoonCache).toHaveBeenCalledExactlyOnceWith();
+      expect(forgetStorefrontSwitch).toHaveBeenCalledExactlyOnceWith();
     }
   );
 
@@ -126,6 +133,7 @@ describe("comingSoon.setPublished", () => {
     );
     expect(db.$.insert).not.toHaveBeenCalled();
     expect(invalidateComingSoonCache).not.toHaveBeenCalled();
+    expect(forgetStorefrontSwitch).not.toHaveBeenCalled();
   });
 
   test("refuses a login removed since its session began, writing nothing", async () => {
@@ -173,6 +181,8 @@ describe("comingSoon.update", () => {
       { countdownTo: null, storeId: STORE_ID },
     ]);
     expect(invalidateComingSoonCache).toHaveBeenCalledExactlyOnceWith();
+    // The texts are not the switch: no region has anything to read again.
+    expect(forgetStorefrontSwitch).not.toHaveBeenCalled();
   });
 
   test("never takes the switch or a store from the input", async () => {

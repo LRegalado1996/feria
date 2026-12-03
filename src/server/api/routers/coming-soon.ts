@@ -5,6 +5,7 @@ import {
 import { adminProcedure } from "@/server/api/orpc";
 import { writeToStore } from "@/server/api/utils/write-to-store";
 import { invalidateComingSoonCache } from "@/server/cache/coming-soon";
+import { forgetStorefrontSwitch } from "@/server/cache/storefront-switch";
 import {
   findComingSoon,
   setComingSoonPublished,
@@ -36,7 +37,9 @@ export const comingSoonRouter = {
         async (tx, storeId) =>
           await setComingSoonPublished(tx, storeId, input.published)
       );
-      // The sitemap lists the store only while it is open.
+      // The proxy of every region, then the sitemap, which lists the store
+      // only while it is open.
+      forgetStorefrontSwitch();
       invalidateComingSoonCache();
 
       return saved;

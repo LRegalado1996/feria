@@ -1,19 +1,23 @@
+import { z } from "zod";
+
 import type { StoreAddresses } from "@/lib/catalog/store-address";
 import { captureExceptionWithScope } from "@/lib/sentry";
 import { businessDay } from "@/lib/utils/format";
 import { within } from "@/lib/utils/within";
+import { type Dated, regionCopyOf } from "@/server/cache/region-copy";
 import { db } from "@/server/db";
 import { withStatementTimeout } from "@/server/db/statement-timeout";
 import { listStoreAddresses } from "@/server/services/store-address";
 
 /**
  * How long one instance trusts the addresses it read to let a page
- * through. Next runs no `"use cache"` in the proxy and the proxy shares no
- * memory with the functions that save, so no tag reaches this read: a
- * category or a page deleted from the admin still reaches its route for
- * this long, which answers it the way it did before FER-069 (the
+ * through, before it asks the region's copy (`region-copy.ts`) again. Next
+ * runs no `"use cache"` in the proxy and the proxy shares no memory with the
+ * functions that save, so a category or a page deleted from the admin still
+ * reaches its route until the copy is read again (`COPY_REFRESH_MS` while
+ * visitors keep coming), which answers it the way it did before FER-069 (the
  * not-found page, with a 200). Anything but a page let through is decided
- * on a read that started after the request arrived (below).
+ * on a read of the database that started after the request arrived (below).
  */
 export const ADDRESSES_TTL_MS = 5000;
 
@@ -32,8 +36,11 @@ export const ADDRESSES_STATEMENT_TIMEOUT_MS = 4000;
 
 interface StoreAddressBookOptions {
   now: () => number;
-  /** The store's addresses, `null` before its row exists. */
-  read: () => Promise<StoreAddresses | null>;
+  /**
+   * The store's addresses, `null` before its row exists, and when they were
+   * read: now if `fresh`, else whenever the region's copy was.
+   */
+  read: (options: { fresh: boolean }) => Promise<Dated<StoreAddresses | null>>;
   report: (error: unknown) => void;
   timeoutMs: number;
   ttlMs: number;
@@ -42,8 +49,10 @@ interface StoreAddressBookOptions {
 interface Snapshot {
   /** `null` when the read failed or the store has no row yet. */
   addresses: StoreAddresses | null;
-  /** When the read that made it started: which of two reads is newer. */
+  /** When this server asked for it: which of two answers is newer. */
   askedAt: number;
+  /** When the database was read for it: never after `askedAt`'s own read. */
+  readAt: number;
   /** Until when `current()` trusts it. */
   until: number;
 }
@@ -67,27 +76,37 @@ export function createStoreAddressBook({
   let known: Snapshot | null = null;
   let pending: { askedAt: number; snapshot: Promise<Snapshot> } | null = null;
 
-  async function load(askedAt: number): Promise<Snapshot> {
+  async function load(askedAt: number, fresh: boolean): Promise<Snapshot> {
     try {
-      const addresses = await within(
-        read(),
+      const found = await within(
+        read({ fresh }),
         timeoutMs,
         "The store's addresses"
       );
 
-      return { addresses, askedAt, until: askedAt + ttlMs };
+      return {
+        addresses: found.value,
+        askedAt,
+        readAt: found.askedAt,
+        until: askedAt + ttlMs,
+      };
     } catch (error) {
       report(error);
 
       // A failure is trusted for a window from when it was known, like the
       // launch switch's; it stays as old as its read for which is newer.
-      return { addresses: null, askedAt, until: now() + ttlMs };
+      return {
+        addresses: null,
+        askedAt,
+        readAt: askedAt,
+        until: now() + ttlMs,
+      };
     }
   }
 
-  async function start(): Promise<Snapshot> {
+  async function start({ fresh }: { fresh: boolean }): Promise<Snapshot> {
     const askedAt = now();
-    const snapshot = load(askedAt);
+    const snapshot = load(askedAt, fresh);
     pending = { askedAt, snapshot };
     const loaded = await snapshot;
 
@@ -105,41 +124,70 @@ export function createStoreAddressBook({
   }
 
   return {
-    /** The last read while it is under `ttlMs` old, else a new one. */
+    /** The last answer while it is under `ttlMs` old, else a new one. */
     async current(): Promise<StoreAddresses | null> {
       if (known && now() < known.until) {
         return known.addresses;
       }
 
-      return (await (pending?.snapshot ?? start())).addresses;
+      return (await (pending?.snapshot ?? start({ fresh: false }))).addresses;
     },
 
-    /** A read that started at or after `time`: the last, a running one, or a new one. */
+    /**
+     * The addresses as the database had them at or after `time`: the last
+     * answer, a running one, or a new read.
+     */
     async since(time: number): Promise<StoreAddresses | null> {
-      if (known && known.askedAt >= time) {
+      if (known && known.readAt >= time) {
         return known.addresses;
       }
 
-      if (pending && pending.askedAt >= time) {
-        return (await pending.snapshot).addresses;
-      }
+      // What is running may turn out to be the region's copy, read before.
+      const running =
+        pending && pending.askedAt >= time ? await pending.snapshot : null;
 
-      return (await start()).addresses;
+      return running && running.readAt >= time
+        ? running.addresses
+        : (await start({ fresh: true })).addresses;
     },
   };
 }
 
+const addressesCopy = regionCopyOf<StoreAddresses | null>({
+  action: "Storefront.keep_addresses",
+  name: "store-addresses",
+  schema: z
+    .object({
+      categories: z.array(z.object({ path: z.string(), slug: z.string() })),
+      pages: z.array(
+        z.object({
+          isHome: z.boolean(),
+          isPublished: z.boolean(),
+          slug: z.string(),
+        })
+      ),
+      promotions: z.array(z.string()),
+    })
+    .nullable(),
+});
+
 const storeAddressBook = createStoreAddressBook({
   now: () => Date.now(),
-  read: async () =>
-    await withStatementTimeout(
-      db,
-      ADDRESSES_STATEMENT_TIMEOUT_MS,
-      // By the store's day, not UTC's (FER-093): a promotion's page answers
-      // until the store's midnight, as the cart applies it.
-      async (tx) =>
-        await listStoreAddresses(tx, { today: businessDay(new Date()) })
-    ),
+  read: async ({ fresh }) => {
+    // By the store's day, not UTC's (FER-093): a promotion's page answers
+    // until the store's midnight, as the cart applies it.
+    const today = businessDay(new Date());
+
+    return await addressesCopy[fresh ? "refresh" : "read"](
+      today,
+      async () =>
+        await withStatementTimeout(
+          db,
+          ADDRESSES_STATEMENT_TIMEOUT_MS,
+          async (tx) => await listStoreAddresses(tx, { today })
+        )
+    );
+  },
   report: (error) => {
     captureExceptionWithScope(error, { action: "Storefront.read_addresses" });
   },
@@ -147,12 +195,12 @@ const storeAddressBook = createStoreAddressBook({
   ttlMs: ADDRESSES_TTL_MS,
 });
 
-/** The store's addresses the proxy last read, trusted for a few seconds. */
+/** The store's addresses the proxy last had, trusted for a few seconds. */
 export async function currentStoreAddresses(): Promise<StoreAddresses | null> {
   return await storeAddressBook.current();
 }
 
-/** The store's addresses from a read that started at or after `time`. */
+/** The store's addresses from a database read at or after `time`. */
 export async function storeAddressesSince(
   time: number
 ): Promise<StoreAddresses | null> {

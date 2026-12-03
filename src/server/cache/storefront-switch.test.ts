@@ -11,6 +11,7 @@ import { renderQuery } from "@/server/test/render-sql";
 
 import {
   createStorefrontSwitch,
+  forgetStorefrontSwitch,
   isStorefrontClosed,
   SWITCH_STATEMENT_TIMEOUT_MS,
   SWITCH_TIMEOUT_MS,
@@ -24,6 +25,20 @@ const { captureExceptionWithScope } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/sentry", () => ({ captureExceptionWithScope }));
+
+// The region's copy is `region-copy.test.ts`'s: here, that the switch is read
+// through it and dropped from it. It goes to the database, as off Vercel.
+const { copy } = vi.hoisted(() => ({
+  copy: {
+    forget: vi.fn<() => void>(),
+    read: vi.fn(async (_key: string, read: () => Promise<unknown>) => ({
+      askedAt: 0,
+      value: await read(),
+    })),
+  },
+}));
+
+vi.mock("./region-copy", () => ({ regionCopyOf: () => copy }));
 
 const TTL = 5000;
 const TIMEOUT = 2000;
@@ -249,6 +264,11 @@ describe("isStorefrontClosed", () => {
       }))
     );
     expect(tx.$["select.limit"].mock.calls).toEqual([[1], [1]]);
+    // Through the region's copy, which spares it most of these reads.
+    expect(copy.read.mock.calls).toEqual([
+      ["published", expect.any(Function)],
+      ["published", expect.any(Function)],
+    ]);
     expect(database.$.execute).not.toHaveBeenCalled();
     expect(database.$["select.limit"]).not.toHaveBeenCalled();
     // Short enough for a flip to show in seconds; long enough to spare the
@@ -280,5 +300,13 @@ describe("isStorefrontClosed", () => {
     expect(IDLE_TIMEOUT_MS - SWITCH_TTL_MS).toBeGreaterThanOrEqual(
       STEADY_GAP_MS
     );
+  });
+});
+
+describe("forgetStorefrontSwitch", () => {
+  test("drops the region's copy, so a flip is read again everywhere", () => {
+    forgetStorefrontSwitch();
+
+    expect(copy.forget).toHaveBeenCalledExactlyOnceWith();
   });
 });

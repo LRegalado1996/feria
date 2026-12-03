@@ -1,5 +1,8 @@
+import { z } from "zod";
+
 import { captureExceptionWithScope } from "@/lib/sentry";
 import { within } from "@/lib/utils/within";
+import { regionCopyOf } from "@/server/cache/region-copy";
 import { db } from "@/server/db";
 import { withStatementTimeout } from "@/server/db/statement-timeout";
 import { isComingSoonPublished } from "@/server/services/coming-soon";
@@ -7,9 +10,11 @@ import { isComingSoonPublished } from "@/server/services/coming-soon";
 /**
  * How long one instance trusts the switch it read. Next runs no `"use cache"`
  * in the proxy and the proxy shares no memory with the functions that save,
- * so no tag can reach this read: a flip from the admin takes effect on every
- * instance within this window, and a busy instance asks the database once
- * per window, not once per page.
+ * so nothing can reach this: a flip from the admin takes effect on every
+ * instance within this window, and a busy instance asks once per window, not
+ * once per page. It asks the region's copy (`region-copy.ts`), which a flip
+ * drops everywhere at once (`forgetStorefrontSwitch`), and the database only
+ * when there is none.
  */
 export const SWITCH_TTL_MS = 5000;
 
@@ -101,14 +106,23 @@ export function createStorefrontSwitch({
   };
 }
 
+const switchCopy = regionCopyOf({
+  action: "ComingSoon.keep_switch",
+  name: "storefront-switch",
+  schema: z.boolean(),
+});
+
+async function readSwitch(): Promise<boolean> {
+  return await withStatementTimeout(
+    db,
+    SWITCH_STATEMENT_TIMEOUT_MS,
+    async (tx) => await isComingSoonPublished(tx)
+  );
+}
+
 const storefrontSwitch = createStorefrontSwitch({
   now: () => Date.now(),
-  read: async () =>
-    await withStatementTimeout(
-      db,
-      SWITCH_STATEMENT_TIMEOUT_MS,
-      async (tx) => await isComingSoonPublished(tx)
-    ),
+  read: async () => (await switchCopy.read("published", readSwitch)).value,
   report: (error) => {
     captureExceptionWithScope(error, {
       action: "ComingSoon.read_switch",
@@ -124,4 +138,13 @@ const storefrontSwitch = createStorefrontSwitch({
  */
 export async function isStorefrontClosed(): Promise<boolean> {
   return await storefrontSwitch.isClosed();
+}
+
+/**
+ * Has every region read the switch again, after a flip: each server sees it
+ * within its window (`SWITCH_TTL_MS`), as it did when it always asked the
+ * database.
+ */
+export function forgetStorefrontSwitch(): void {
+  switchCopy.forget();
 }
