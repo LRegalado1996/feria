@@ -4,9 +4,7 @@ import { eq } from "drizzle-orm";
 import { collection } from "../../../server/db/schema";
 import { type DbFixture, expect, test, uniqueTag } from "../../fixtures";
 import { interceptBlobStore, seedPhoto } from "../../fixtures/blob-store";
-import { clickUntilVisible } from "../../fixtures/click-until-visible";
 import { completeRpcAction } from "../../fixtures/complete-rpc-action";
-import { expectDialogRemoved } from "../../fixtures/expect-dialog-removed";
 import { AdminListsPage } from "../../page-objects/admin-lists.page";
 
 // FER-095. Each test works on lists, categories and articles of its own,
@@ -180,26 +178,10 @@ test.describe("Lists in the admin", () => {
     });
     const lists = new AdminListsPage(page);
     await lists.open();
-    const dialog = page.getByRole("dialog");
-
-    // The first open after a load: repeated until React owns the button.
-    await clickUntilVisible(
-      lists.row(name).getByRole("button", { name: `Borrar: ${name}` }),
-      dialog
+    await expect(await lists.askToDelete(name)).toContainText(
+      `Se borra «${name}», con su página y sus filas en otras páginas. Sus artículos siguen en la tienda`
     );
-    await expect(dialog).toContainText(
-      `Se borra «${name}». Sus artículos siguen en la tienda`
-    );
-    await completeRpcAction(
-      page,
-      "/api/orpc/collection/delete",
-      async () => {
-        await dialog.getByRole("button", { name: "Borrar" }).click();
-      },
-      { input: { id: list.id } }
-    );
-    await expectDialogRemoved(page, dialog);
-    await expect(page.getByText("Lista borrada.")).toBeVisible();
+    await lists.confirmDelete(list.id);
     await expect(lists.row(name)).toHaveCount(0);
   });
 
@@ -281,24 +263,11 @@ test.describe("Lists in the admin", () => {
     });
     const lists = new AdminListsPage(page);
     await lists.open();
-    const dialog = page.getByRole("dialog");
-    await clickUntilVisible(
-      lists.row(name).getByRole("button", { name: `Borrar: ${name}` }),
-      dialog
-    );
+    await lists.askToDelete(name);
     await deleteElsewhere(page, db, list.id);
 
-    await completeRpcAction(
-      page,
-      "/api/orpc/collection/delete",
-      async () => {
-        await dialog.getByRole("button", { name: "Borrar" }).click();
-      },
-      { input: { id: list.id }, status: 404 }
-    );
+    await lists.confirmDelete(list.id, 404);
 
-    await expectDialogRemoved(page, dialog);
-    await expect(page.getByText("Lista borrada.")).toBeVisible();
     await expect(lists.row(name)).toHaveCount(0);
     await expect(
       page.getByText("No pudimos borrar la lista. Probá de nuevo.")
