@@ -247,7 +247,7 @@ describe("isStorefrontClosed", () => {
       action: "ComingSoon.read_switch",
     });
 
-    at("2026-11-18T12:00:05.000Z");
+    at("2026-11-18T12:00:02.000Z");
     await expect(isStorefrontClosed()).resolves.toBe(false);
     // Each read runs in its own transaction, under a server-side limit set
     // before it, so Postgres cancels a stalled one and frees its connection.
@@ -277,7 +277,7 @@ describe("isStorefrontClosed", () => {
       SWITCH_TTL_MS,
       SWITCH_TIMEOUT_MS,
       SWITCH_STATEMENT_TIMEOUT_MS,
-    ]).toEqual([5000, 7000, 4000]);
+    ]).toEqual([2000, 7000, 4000]);
   });
 
   test("past one hung connection attempt, leaves the retry and the read their time", () => {

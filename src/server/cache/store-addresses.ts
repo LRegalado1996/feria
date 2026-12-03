@@ -123,6 +123,22 @@ export function createStoreAddressBook({
     return loaded;
   }
 
+  async function since(time: number): Promise<StoreAddresses | null> {
+    if (known && known.readAt >= time) {
+      return known.addresses;
+    }
+
+    if (!pending || pending.askedAt < time) {
+      return (await start({ fresh: true })).addresses;
+    }
+
+    const running = await pending.snapshot;
+
+    // What was running may be the region's copy, read before `time`. Look
+    // again: whoever waited with this request may have asked by now.
+    return running.readAt >= time ? running.addresses : await since(time);
+  }
+
   return {
     /** The last answer while it is under `ttlMs` old, else a new one. */
     async current(): Promise<StoreAddresses | null> {
@@ -133,23 +149,8 @@ export function createStoreAddressBook({
       return (await (pending?.snapshot ?? start({ fresh: false }))).addresses;
     },
 
-    /**
-     * The addresses as the database had them at or after `time`: the last
-     * answer, a running one, or a new read.
-     */
-    async since(time: number): Promise<StoreAddresses | null> {
-      if (known && known.readAt >= time) {
-        return known.addresses;
-      }
-
-      // What is running may turn out to be the region's copy, read before.
-      const running =
-        pending && pending.askedAt >= time ? await pending.snapshot : null;
-
-      return running && running.readAt >= time
-        ? running.addresses
-        : (await start({ fresh: true })).addresses;
-    },
+    /** The addresses as the database had them at or after `time`. */
+    since,
   };
 }
 

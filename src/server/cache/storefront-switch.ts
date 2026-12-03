@@ -10,13 +10,13 @@ import { isComingSoonPublished } from "@/server/services/coming-soon";
 /**
  * How long one instance trusts the switch it read. Next runs no `"use cache"`
  * in the proxy and the proxy shares no memory with the functions that save,
- * so nothing can reach this: a flip from the admin takes effect on every
- * instance within this window, and a busy instance asks once per window, not
- * once per page. It asks the region's copy (`region-copy.ts`), which a flip
- * drops everywhere at once (`forgetStorefrontSwitch`), and the database only
- * when there is none.
+ * so nothing can reach this: a busy instance asks once per window, not once
+ * per page. It asks the region's copy (`region-copy.ts`), which a flip drops
+ * everywhere (`forgetStorefrontSwitch`), and the database only when there is
+ * none. With `COPY_SETTLE_MS`, it is how soon every instance sees a flip:
+ * within this window, five seconds at the very most.
  */
-export const SWITCH_TTL_MS = 5000;
+export const SWITCH_TTL_MS = 2000;
 
 /**
  * How long a page request waits for the switch before it gives up and
@@ -134,17 +134,14 @@ const storefrontSwitch = createStorefrontSwitch({
 
 /**
  * Whether the public sees only the coming-soon page (FER-034): its switch,
- * read for the proxy. Closed when the database cannot say.
+ * read for the proxy. While the database cannot say, the region's copy does,
+ * so an outage leaves the store as it was; without one, it is closed.
  */
 export async function isStorefrontClosed(): Promise<boolean> {
   return await storefrontSwitch.isClosed();
 }
 
-/**
- * Has every region read the switch again, after a flip: each server sees it
- * within its window (`SWITCH_TTL_MS`), as it did when it always asked the
- * database.
- */
+/** Has every region read the switch again, after a flip. */
 export function forgetStorefrontSwitch(): void {
   switchCopy.forget();
 }

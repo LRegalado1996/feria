@@ -336,6 +336,21 @@ describe("createStoreAddressBook: the region's copy", () => {
     ]);
     expect(read.mock.calls).toEqual([[ANY], [FRESH]]);
   });
+
+  test("requests that waited for it together share one read of the database", async () => {
+    const running = deferredRead();
+    const { book, clock, read } = setup([running.answer, SECOND], {
+      copiedAt: 1,
+    });
+
+    const copied = book.current();
+    const waiting = Promise.all([book.since(clock.now), book.since(clock.now)]);
+    running.settle(FIRST);
+
+    await expect(waiting).resolves.toEqual([SECOND, SECOND]);
+    await expect(copied).resolves.toBe(FIRST);
+    expect(read.mock.calls).toEqual([[ANY], [FRESH]]);
+  });
 });
 
 describe("currentStoreAddresses and storeAddressesSince", () => {

@@ -26,7 +26,8 @@ It is also what the proxy costs: a server that reads the database is billed unti
 ## Done here
 
 - What a server of the region reads is kept for the region's other servers, in Vercel's Runtime Cache (`src/server/cache/region-copy.ts`), where it answers in about 5 ms. The switch (`storefront-switch.ts`) and the addresses (`store-addresses.ts`) are read through it.
-- **A flip of the switch is seen as soon as before.** Saving it drops the copy in every region (Vercel: within 300 ms), and each server still trusts what it has for 5 seconds at most. A read that was already on its way when the switch was flipped could put the old value back, so the copy is dropped again 4 seconds later.
+- **A flip of the switch is seen sooner than before: within about 2 seconds, 5 at the very most** (it was 5). Saving it drops the copy in every region (Vercel: within 300 ms), and each server trusts what it has for 2 seconds. A read that was already on its way when the switch was flipped could put the old value back, so the copy is dropped again 3 seconds later.
+- **A database outage leaves the store as it was,** open or closed, while a copy can answer. Before, it closed an open store within seconds. Without a copy it still closes: an outage never opens a closed store.
 - **If the drop were ever lost,** the copy is read again every five minutes while visitors keep coming. After a quiet spell the first visitor may get the old answer once, and the read it starts makes the next one right.
 - **Addresses** need no drop: an address the copy does not know is looked up in the database before it is refused, so a category, a page or a promotion made a moment ago answers at once, and one just taken down shows its not-found page as before (its status stays 200 until the copy is read again).
 - Prices, stock, articles, promotions, the cart and the order do not go through this copy.
@@ -35,7 +36,7 @@ It is also what the proxy costs: a server that reads the database is billed unti
 ## What it saves
 
 - Time: 0.5 to 1.2 seconds on almost every click.
-- Money: the proxy's memory, some USD 0.0015 of the cost of a three-minute visit. At 300 visits a day, USD 5 to 9 a month. The cache itself costs about USD 0.25 at that traffic (two reads every 5 seconds per server in use).
+- Money: the proxy's memory, some USD 0.0015 of the cost of a three-minute visit. At 300 visits a day, USD 5 to 9 a month. The cache itself costs about USD 0.50 at that traffic (a read every 2 to 5 seconds per server in use).
 
 ## Acceptance criteria
 

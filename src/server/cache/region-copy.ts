@@ -23,17 +23,14 @@ export const COPY_REFRESH_MS = 300_000;
  */
 export const COPY_LIFE_MS = 3_600_000;
 
-/** A read slower than this answers its request and is not kept. */
-export const COPY_KEEP_WITHIN_MS = 3000;
-
 /**
- * When `forget` runs a second time. A read that started before the write can
- * be kept after the first one, with what was there before; by now every such
- * read is kept already or never will be.
+ * When `forget` drops the copies again. A read that started before the write
+ * can put the old value back after the first drop; one that would take longer
+ * than this is never kept, so the second drop covers every such read.
  */
-export const COPY_SETTLE_MS = COPY_KEEP_WITHIN_MS + 1000;
+export const COPY_SETTLE_MS = 3000;
 
-/** How long work behind a response may keep the server up, `forget` included. */
+/** How long each piece of work behind a response may keep the server up. */
 export const COPY_WORK_MS = 10_000;
 
 async function sleep(ms: number): Promise<void> {
@@ -76,22 +73,24 @@ export function createRegionCopy<T>({
   tag,
 }: RegionCopyOptions<T>) {
   const kept = z.object({ askedAt: z.number(), value: schema });
-  let refreshing = false;
+  let renewing = false;
+
+  /**
+   * Work no request waits for. A failure costs a read, never an answer, and
+   * nothing here outlives `COPY_WORK_MS`.
+   */
+  async function settle(work: () => Promise<void>): Promise<void> {
+    try {
+      await within(work(), COPY_WORK_MS, "Work on the region's copy");
+    } catch (error) {
+      report(error);
+    }
+  }
 
   async function ask(read: () => Promise<T>): Promise<Dated<T>> {
     const askedAt = now();
 
     return { askedAt, value: await read() };
-  }
-
-  async function keep(
-    region: RuntimeCache,
-    key: string,
-    fresh: Dated<T>
-  ): Promise<void> {
-    if (now() - fresh.askedAt <= COPY_KEEP_WITHIN_MS) {
-      await region.set(key, fresh, { tags: [tag], ttl: COPY_LIFE_MS / 1000 });
-    }
   }
 
   async function find(
@@ -113,33 +112,47 @@ export function createRegionCopy<T>({
     }
   }
 
-  /** Work no request waits for: a failure costs a read, never an answer. */
-  async function settle(work: Promise<void>): Promise<void> {
-    try {
-      await within(work, COPY_WORK_MS, "Work on the region's copy");
-    } catch (error) {
-      report(error);
+  async function keep(
+    region: RuntimeCache,
+    key: string,
+    fresh: Dated<T>
+  ): Promise<void> {
+    const isLate = () => now() - fresh.askedAt >= COPY_SETTLE_MS;
+
+    if (isLate()) {
+      return;
+    }
+
+    await region.set(key, fresh, { tags: [tag], ttl: COPY_LIFE_MS / 1000 });
+
+    // Kept too late for the second drop of a write it may be older than.
+    if (isLate()) {
+      await region.delete(key);
     }
   }
 
-  async function refreshBehind(
+  /** Reads again behind an answer, once however many answers find it old. */
+  async function renew(
     region: RuntimeCache,
     key: string,
     read: () => Promise<T>
   ): Promise<void> {
-    refreshing = true;
-
-    try {
+    renewing = true;
+    await settle(async () => {
       await keep(region, key, await ask(read));
-    } finally {
-      refreshing = false;
-    }
+    });
+    renewing = false;
   }
 
-  async function expire(region: RuntimeCache): Promise<void> {
-    await region.expireTag(tag);
+  async function dropTwice(region: RuntimeCache): Promise<void> {
+    const drop = async () => {
+      await region.expireTag(tag);
+    };
+
+    // Each on its own: a first drop that fails leaves the second to do it.
+    await settle(drop);
     await sleep(COPY_SETTLE_MS);
-    await region.expireTag(tag);
+    await settle(drop);
   }
 
   /** What `read` answers now, kept under `key` for the next request. */
@@ -151,7 +164,11 @@ export function createRegionCopy<T>({
     const fresh = await ask(read);
 
     if (region !== null) {
-      background(settle(keep(region, key, fresh)));
+      background(
+        settle(async () => {
+          await keep(region, key, fresh);
+        })
+      );
     }
 
     return fresh;
@@ -167,8 +184,8 @@ export function createRegionCopy<T>({
         return await refresh(key, read);
       }
 
-      if (now() - copy.askedAt >= COPY_REFRESH_MS && !refreshing) {
-        background(settle(refreshBehind(region, key, read)));
+      if (now() - copy.askedAt >= COPY_REFRESH_MS && !renewing) {
+        background(renew(region, key, read));
       }
 
       return copy;
@@ -184,7 +201,7 @@ export function createRegionCopy<T>({
       const region = cache();
 
       if (region !== null) {
-        background(settle(expire(region)));
+        background(dropTwice(region));
       }
     },
   };
