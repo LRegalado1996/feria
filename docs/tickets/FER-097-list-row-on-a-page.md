@@ -40,7 +40,9 @@ Built as:
 
 Migration `0039` only adds a column, its key, its index and its checks, and widens the check on a block's kind: nothing to do by hand when it deploys.
 
-The previous build, while it still serves tabs pinned to it (`docs/agents/skew-protection.md`), draws a block kind it does not know as a "Destacados" row, and an admin's tab on it cannot save that page's order, nor add a banner or a spotlight between its rows (the save is refused and nothing is lost). Before adding a list row to a page in production, set the new deployment's Skew Protection Threshold in Vercel. A rollback past this release does the same to every page that holds one: take the rows off first.
+The previous build, while it still serves tabs pinned to it (`docs/agents/skew-protection.md`), draws a block kind it does not know as a "Destacados" row, and an admin's tab on it cannot save that page's order, nor add a banner or a spotlight between its rows (the save is refused and nothing is lost). Before adding a list row to a page in production, set the new deployment's Skew Protection Threshold in Vercel.
+
+**Rollback.** Before rolling production back past this release, take the list rows off every page ("Quitar" in the page's editor). An admin's tab opened on this release keeps writing through it after the rollback (`docs/agents/skew-protection.md`), so reload it too. A build without FER-097 shows "Destacados" in a list row's place (nothing, when no featured article can be shown) and cannot save a page that holds one: its form does not know the block, and a banner or a spotlight added between the rows is refused by the table's check (`page_section_collection_target`), since that build writes the row without its list. Nothing is lost, and the migration can stay: that build writes none of its column. After a rollback done without this, take the rows out of the database: `delete from page_section where kind = 'collection'`.
 
 ## Acceptance criteria
 
