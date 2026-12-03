@@ -6,6 +6,7 @@ The rules this app's Next configuration imposes. The API reference is `node_modu
 
 - `cacheComponents` and `partialPrefetching` are on: every route renders dynamically unless cached, Next prerenders the static part into a shell, and a `<Link>` prefetches that shell ahead of the click.
 - `reactCompiler` is on, through Turbopack's native compiler (`experimental.turbopackRustReactCompiler`), so no Babel plugin is installed.
+- `experimental.optimisticRouting` is off (FER-101): it has the router guess an address's route from one it has seen, and the proxy's rewrites break the guess. From the language pill's `/en` it took every one-segment address for the home, and a page open on its footer asked for `/contacto` several times a second without end. Before turning it on again after a Next upgrade, run `tests/store/store-shell.e2e.ts` with it.
 - `output: "standalone"` only off Vercel (`VERCEL !== "1"`): Vercel packages the app itself; standalone is for Docker and CI's e2e runtime.
 - Response headers that every deployment target must send (security headers) live in `headers()` here, never in `vercel.json`.
 - `images.remotePatterns` allows this deployment's own Blob store and nothing else (`blobImagePatterns`, `src/lib/blob/host.ts`): the host comes from `BLOB_READ_WRITE_TOKEN` at build, over HTTPS, without a query. A build without the token allows no remote image.

@@ -36,6 +36,12 @@ const config: NextConfig = {
     // The compiler as native code inside Turbopack, so no Babel plugin is
     // installed. Throws unless `reactCompiler` is on, and under webpack.
     turbopackRustReactCompiler: true,
+    // Off: the router would guess an address's route from one it has seen,
+    // and the proxy serves Spanish from addresses that carry no language.
+    // `/en` (the home) taught it that `/contacto` is a home too, and the
+    // browser asked for it without end, several times a second, for as long
+    // as its link was on screen (FER-101, Next 16.4.6).
+    optimisticRouting: false,
   },
 
   // Uploaded images (FER-011) are served by `next/image` from this
