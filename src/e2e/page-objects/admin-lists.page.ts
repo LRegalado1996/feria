@@ -87,6 +87,24 @@ export class AdminListsPage extends AdminPage {
     return this.getByTestId("collection-save");
   }
 
+  /** Opens a list's screen from its row, by its edit link. */
+  async openFromRow(name: string): Promise<void> {
+    await this.row(name)
+      .getByRole("link", { exact: true, name: `Editar: ${name}` })
+      .click();
+    await this.waitForForm();
+  }
+
+  /** The list's screen on show: one left behind stays mounted, hidden. */
+  editor(): Locator {
+    return this.getByTestId("collection-editor").filter({ visible: true });
+  }
+
+  /** The list's screen's way back to the lists. */
+  backLink(): Locator {
+    return this.editor().getByRole("link", { exact: true, name: "Listas" });
+  }
+
   /** The screen's "Borrar la lista", under the form. */
   deleteButton(): Locator {
     return this.getByTestId("collection-delete");

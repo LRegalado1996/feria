@@ -226,7 +226,10 @@ test.describe("Lists in the admin", () => {
       { input: { id: list.id }, status: 404 }
     );
 
-    await expect(page.getByText("Esta lista ya no existe.")).toBeVisible();
+    // The toast: the list's screen, left behind, says the same.
+    await expect(
+      page.getByRole("listitem").filter({ hasText: "Esta lista ya no existe." })
+    ).toBeVisible();
     await expect(page).toHaveURL("/admin/lists");
     await expect(lists.heading()).toHaveText("Listas");
     await expect(lists.row(name)).toHaveCount(0);
@@ -300,5 +303,55 @@ test.describe("Lists in the admin", () => {
     await expect(
       page.getByText("No pudimos borrar la lista. Probá de nuevo.")
     ).toHaveCount(0);
+  });
+
+  test("the browser's Back after deleting a list skips its screen, and an earlier visit to it says the list no longer exists", async ({
+    db,
+    page,
+  }) => {
+    const tag = uniqueTag();
+    const name = `Verano ${tag}`;
+    const list = await db.seed.createCollection({
+      nameEs: name,
+      slug: `verano-${tag}`,
+    });
+    const lists = new AdminListsPage(page);
+    await lists.open();
+    // Twice, so the history still holds one visit after the delete.
+    await lists.openFromRow(name);
+    await lists.backLink().click();
+    await expect(lists.row(name)).toBeVisible();
+    await lists.openFromRow(name);
+
+    const dialog = page.getByRole("dialog");
+    await lists.deleteButton().click();
+    await completeRpcAction(
+      page,
+      "/api/orpc/collection/delete",
+      async () => {
+        await dialog.getByRole("button", { name: "Borrar" }).click();
+      },
+      { input: { id: list.id } }
+    );
+    await expect(page.getByText("Lista borrada.")).toBeVisible();
+    await expect(page).toHaveURL("/admin/lists");
+
+    await page.goBack();
+    await expect(page).toHaveURL("/admin/lists");
+    await expect(lists.heading()).toHaveText("Listas");
+    await expect(lists.row(name)).toHaveCount(0);
+
+    await page.goBack();
+    await expect(page).toHaveURL(`/admin/lists/${String(list.id)}`);
+    await expect(lists.editor().getByRole("alert")).toHaveText(
+      "Esta lista ya no existe."
+    );
+    await expect(
+      lists.editor().getByTestId("collection-editor-skeleton")
+    ).toHaveCount(0);
+    await expect(lists.saveButton()).toBeDisabled();
+
+    await lists.backLink().click();
+    await expect(page).toHaveURL("/admin/lists");
   });
 });

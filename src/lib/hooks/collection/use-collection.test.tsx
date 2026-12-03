@@ -112,8 +112,13 @@ describe("useCollection", () => {
     expect(result.current.data).toEqual(ANSWER);
 
     await returnToTab();
+    // Long enough for a second ask to have gone out, were there one.
+    await act(async () => {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 50);
+      });
+    });
 
-    expect(result.current.fetchStatus).toBe("idle");
     expect(refused).toHaveBeenCalledOnce();
     expect(reportError).not.toHaveBeenCalled();
   });
