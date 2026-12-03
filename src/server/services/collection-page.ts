@@ -320,8 +320,13 @@ export async function listCollectionRows(
     ),
     with: { translations: { columns: { locale: true, name: true } } },
   });
+
+  if (rows.length === 0) {
+    return [];
+  }
+
   const articleIds = await publishedArticleIds(db, {
-    collectionIds,
+    collectionIds: rows.map((row) => row.id),
     storeId,
   });
 

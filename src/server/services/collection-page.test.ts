@@ -453,10 +453,19 @@ describe("listCollectionRows (FER-097)", () => {
       params: [STORE_ID, true, 9, 8, 7],
       sql: '("collection"."storeId" = $1 and "collection"."isPublished" = $2 and "collection"."id" in ($3, $4, $5))',
     });
+    // The articles of those alone: list 7, a draft, was asked for too.
     expect(renderQuery(db.$["select.where"].mock.calls[0]?.[0])).toEqual({
-      params: [9, 8, 7, STORE_ID, "published"],
-      sql: articlesSql(3),
+      params: [8, 9, STORE_ID, "published"],
+      sql: articlesSql(2),
     });
+  });
+
+  test("a page whose lists are all drafts reads no articles", async () => {
+    const { db, read } = setupRows();
+    db.query.collection.findMany.mockResolvedValue([]);
+
+    await expect(read()).resolves.toEqual([]);
+    expect(db.$.select).not.toHaveBeenCalled();
   });
 
   test("a page with no list's row reads nothing", async () => {
