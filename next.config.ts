@@ -4,6 +4,7 @@ import type { NextConfig } from "next";
 
 import "./src/env.js";
 import { blobImagePatterns } from "./src/lib/blob/host";
+import { uploadsSourceMaps } from "./src/lib/sentry-source-maps";
 
 // ── Security headers ─────────────────────────────────────────────────────────
 // Here and not in vercel.json, so a standalone or Docker build sends them too.
@@ -35,6 +36,12 @@ const config: NextConfig = {
     // The compiler as native code inside Turbopack, so no Babel plugin is
     // installed. Throws unless `reactCompiler` is on, and under webpack.
     turbopackRustReactCompiler: true,
+    // Off: the router would guess an address's route from one it has seen,
+    // and the proxy serves Spanish from addresses that carry no language.
+    // `/en` (the home) taught it that `/contacto` is a home too, and the
+    // browser asked for it without end, several times a second, for as long
+    // as its link was on screen (FER-101, Next 16.4.6).
+    optimisticRouting: false,
   },
 
   // Uploaded images (FER-011) are served by `next/image` from this
@@ -57,9 +64,11 @@ const config: NextConfig = {
   },
 };
 
-// Inert without a DSN at runtime. Source maps upload only with
-// SENTRY_AUTH_TOKEN (plus SENTRY_ORG and SENTRY_PROJECT), so a local build
-// needs no Sentry credentials.
+// Inert without a DSN at runtime. Source maps upload only from a production
+// deployment's build with SENTRY_AUTH_TOKEN (plus SENTRY_ORG and
+// SENTRY_PROJECT): a qa or preview build skips the upload, about a fifth of
+// its billed build time (FER-100), and a local build needs no Sentry
+// credentials.
 // BotID (FER-026) adds the rewrites its browser script and checks travel
 // through; they are inert off Vercel, where the script is never loaded.
 export default withSentryConfig(withBotId(config), {
@@ -70,7 +79,7 @@ export default withSentryConfig(withBotId(config), {
   widenClientFileUpload: true,
   // Browser events go through this app's own origin, past ad blockers.
   tunnelRoute: "/monitoring",
-  sourcemaps: { disable: !process.env.SENTRY_AUTH_TOKEN },
+  sourcemaps: { disable: !uploadsSourceMaps(process.env) },
   // `next build` is Turbopack, where every `webpack.*` option is inert. These
   // are the Turbopack spellings; re-check them on a @sentry/nextjs bump.
   _experimental: {

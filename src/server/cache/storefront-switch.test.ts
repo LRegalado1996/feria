@@ -1,13 +1,19 @@
 import { describe, expect, test, vi } from "vitest";
 
 import { db } from "@/server/db";
-import { CONNECT_RETRY, CONNECT_TIMEOUT_MS } from "@/server/db/connect-retry";
+import {
+  CONNECT_RETRY,
+  CONNECT_TIMEOUT_MS,
+  IDLE_TIMEOUT_MS,
+} from "@/server/db/connect-retry";
 import { createMockDatabase, type MockDatabase } from "@/server/test/context";
 import { renderQuery } from "@/server/test/render-sql";
 
 import {
   createStorefrontSwitch,
+  forgetStorefrontSwitch,
   isStorefrontClosed,
+  SWITCH_OUTAGE_MS,
   SWITCH_STATEMENT_TIMEOUT_MS,
   SWITCH_TIMEOUT_MS,
   SWITCH_TTL_MS,
@@ -21,8 +27,23 @@ const { captureExceptionWithScope } = vi.hoisted(() => ({
 
 vi.mock("@/lib/sentry", () => ({ captureExceptionWithScope }));
 
+// The region's copy is `region-copy.test.ts`'s: here, that the switch is read
+// through it and dropped from it. It goes to the database, as off Vercel.
+const { copy } = vi.hoisted(() => ({
+  copy: {
+    forget: vi.fn<() => void>(),
+    read: vi.fn(async (_key: string, read: () => Promise<unknown>) => ({
+      isCopy: false,
+      value: await read(),
+    })),
+  },
+}));
+
+vi.mock("./region-copy", () => ({ regionCopyOf: () => copy }));
+
 const TTL = 5000;
 const TIMEOUT = 2000;
+const OUTAGE_WINDOW = 8000;
 
 /** A read that answers `published` after `ms` on the test's clock. */
 interface SlowAnswer {
@@ -102,6 +123,7 @@ function setup(
   const report = vi.fn<(error: unknown) => void>();
   const storefront = createStorefrontSwitch({
     now: () => clock.now,
+    outageMs: OUTAGE_WINDOW,
     read,
     report,
     timeoutMs: TIMEOUT,
@@ -169,7 +191,7 @@ describe("createStorefrontSwitch", () => {
 
     await expect(storefront.isClosed()).resolves.toBe(true);
     expect(report).toHaveBeenCalledExactlyOnceWith(outage);
-    advance(TTL - 1);
+    advance(OUTAGE_WINDOW - 1);
     await expect(storefront.isClosed()).resolves.toBe(true);
     expect(read.mock.calls).toEqual([[]]);
 
@@ -195,7 +217,7 @@ describe("createStorefrontSwitch", () => {
     expect(report).toHaveBeenCalledExactlyOnceWith(outage);
 
     // The outage costs one read per window, not one per request.
-    advance(TTL - 1);
+    advance(OUTAGE_WINDOW - 1);
     await expect(storefront.isClosed()).resolves.toBe(true);
     expect(read.mock.calls).toEqual([[]]);
 
@@ -245,15 +267,21 @@ describe("isStorefrontClosed", () => {
       }))
     );
     expect(tx.$["select.limit"].mock.calls).toEqual([[1], [1]]);
+    // Through the region's copy, which spares it most of these reads.
+    expect(copy.read.mock.calls).toEqual([
+      ["published", expect.any(Function)],
+      ["published", expect.any(Function)],
+    ]);
     expect(database.$.execute).not.toHaveBeenCalled();
     expect(database.$["select.limit"]).not.toHaveBeenCalled();
     // Short enough for a flip to show in seconds; long enough to spare the
     // database a read per page. The server gives up before the proxy does.
     expect([
       SWITCH_TTL_MS,
+      SWITCH_OUTAGE_MS,
       SWITCH_TIMEOUT_MS,
       SWITCH_STATEMENT_TIMEOUT_MS,
-    ]).toEqual([5000, 7000, 4000]);
+    ]).toEqual([2000, 5000, 7000, 4000]);
   });
 
   test("past one hung connection attempt, leaves the retry and the read their time", () => {
@@ -265,5 +293,24 @@ describe("isStorefrontClosed", () => {
     const lost = CONNECT_TIMEOUT_MS + CONNECT_RETRY.baseDelayMs;
 
     expect(SWITCH_TIMEOUT_MS - lost).toBeGreaterThanOrEqual(RETRY_AND_READ_MS);
+  });
+
+  test("a window's read finds the last one's connection still open while traffic is steady", () => {
+    // A request reaching the proxy at least this often: the pool closes an
+    // idle connection only after the next window's read has taken it, so
+    // steady traffic opens no new connection per window (FER-100).
+    const STEADY_GAP_MS = 2000;
+
+    expect(IDLE_TIMEOUT_MS - SWITCH_TTL_MS).toBeGreaterThanOrEqual(
+      STEADY_GAP_MS
+    );
+  });
+});
+
+describe("forgetStorefrontSwitch", () => {
+  test("drops the region's copy, so a flip is read again everywhere", () => {
+    forgetStorefrontSwitch();
+
+    expect(copy.forget).toHaveBeenCalledExactlyOnceWith();
   });
 });

@@ -70,8 +70,8 @@ type LaunchDecision =
   | { preview: boolean };
 
 /**
- * The coming-soon switch (FER-034), read from the database
- * (`isStorefrontClosed`, closed when it cannot be read). Published, every
+ * The coming-soon switch (FER-034), from the region's copy or the database
+ * (`isStorefrontClosed`, closed when neither can say). Published, every
  * address but the admin and the coming-soon page leads to that page, in the
  * language of the address, except for a signed-in admin, who sees the store
  * with a notice. Unpublished, the store is open and the coming-soon page

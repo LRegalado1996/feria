@@ -71,6 +71,23 @@ export function isTransientConnectError(error: unknown): error is Error {
  */
 export const CONNECT_TIMEOUT_MS = 3000;
 
+/**
+ * How long the pool keeps an idle connection, and so how long every request
+ * that used the database is billed after its last query: `attachDatabasePool`
+ * keeps the instance up, its memory charged by the second, until the timeout
+ * has closed every connection. At 30 s each 0.2 s render of the home was
+ * billed 30 s, most of what the functions cost (FER-100).
+ *
+ * Two seconds past the longest of the proxy's windows (`ADDRESSES_TTL_MS`,
+ * 5): when the region's copy cannot answer (`region-copy.ts`) and a request
+ * reaches the proxy at least every two seconds, each window's read finds the
+ * last one's connection still open, so steady traffic pays no new handshake,
+ * a few hundred milliseconds from a visitor's region, and no new chance of a
+ * connection that fails to open. After a longer lull the next request opens
+ * one, retried if it fails.
+ */
+export const IDLE_TIMEOUT_MS = 7000;
+
 /** The pool's retry of a connection that failed to open. */
 export const CONNECT_RETRY = { attempts: 3, baseDelayMs: 200 } as const;
 

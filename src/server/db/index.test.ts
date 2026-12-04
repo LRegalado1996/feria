@@ -106,11 +106,13 @@ describe("database client", () => {
 
     // No `max`: pg's default lets one warm instance serve concurrent requests.
     // No `min`: every idle connection closes before the instance suspends.
+    // Seven idle seconds: Vercel bills the instance that long after each
+    // request's last query (FER-100).
     expect(ResilientPool).toHaveBeenCalledExactlyOnceWith(
       {
         connectionString: LOCAL_URL,
         keepAlive: true,
-        idleTimeoutMillis: 30_000,
+        idleTimeoutMillis: 7000,
         connectionTimeoutMillis: 3000,
       },
       { attempts: 3, baseDelayMs: 200, onRetry: expect.any(Function) }
