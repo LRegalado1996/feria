@@ -28,14 +28,30 @@ function makeSpotlight(spotlightId: number): PageSection {
   return { kind: "spotlight", spotlightId };
 }
 
+function makeCollection(collectionId: number): PageSection {
+  return { collectionId, kind: "collection" };
+}
+
+/** What the store holds for a page to show: one category unless given. */
+function makeHeld(
+  overrides: Partial<Parameters<typeof resolvePageSections>[1]> = {}
+): Parameters<typeof resolvePageSections>[1] {
+  return {
+    categoryIds: [1],
+    collectionIds: [],
+    rowBannerIds: [],
+    spotlightIds: [],
+    ...overrides,
+  };
+}
+
 describe("resolvePageSections", () => {
   test("a store that never saved opens on the best sellers, the featured, then its categories and banners in their order", () => {
     expect(
-      resolvePageSections([], {
-        categoryIds: [3, 1],
-        rowBannerIds: [9],
-        spotlightIds: [],
-      })
+      resolvePageSections(
+        [],
+        makeHeld({ categoryIds: [3, 1], rowBannerIds: [9] })
+      )
     ).toEqual([
       BEST,
       FEATURED,
@@ -56,12 +72,11 @@ describe("resolvePageSections", () => {
     ];
 
     expect(
-      resolvePageSections(saved, {
+      resolvePageSections(
+        saved,
         // 5 was deleted, 6 is new; banner 7 went to the cover, 9 is new.
-        categoryIds: [6, 2],
-        rowBannerIds: [8, 9],
-        spotlightIds: [],
-      })
+        makeHeld({ categoryIds: [6, 2], rowBannerIds: [8, 9] })
+      )
     ).toEqual([
       makeCategory(2),
       makeBanner(8),
@@ -73,7 +88,7 @@ describe("resolvePageSections", () => {
   });
 
   test('"how to buy" stays where it was saved and is never filled in, on the home either (FER-076)', () => {
-    const targets = { categoryIds: [1], rowBannerIds: [], spotlightIds: [] };
+    const targets = makeHeld();
 
     expect(
       resolvePageSections([BEST, { kind: "how_to_buy" }, FEATURED], targets)
@@ -98,7 +113,7 @@ describe("resolvePageSections", () => {
       resolvePageSections(
         [makeSpotlight(4), makeCategory(1), makeSpotlight(3), BEST, FEATURED],
         // 3 was deleted; 6 is on the page with no place yet.
-        { categoryIds: [1], rowBannerIds: [], spotlightIds: [4, 6] }
+        makeHeld({ spotlightIds: [4, 6] })
       )
     ).toEqual([
       makeSpotlight(4),
@@ -109,13 +124,31 @@ describe("resolvePageSections", () => {
     ]);
   });
 
+  test("a list's row stays where it was saved while its list is there, and is never filled in, on the home either (FER-097)", () => {
+    const held = makeHeld({ collectionIds: [8, 9] });
+
+    expect(
+      resolvePageSections(
+        // 7 was deleted.
+        [makeCollection(8), BEST, makeCollection(7), FEATURED],
+        held
+      )
+    ).toEqual([makeCollection(8), BEST, FEATURED, makeCategory(1)]);
+    // A home that never saved a list's row does not get one.
+    expect(resolvePageSections([], held)).toEqual([
+      BEST,
+      FEATURED,
+      makeCategory(1),
+    ]);
+    // Another page keeps it among the blocks it was given.
+    expect(
+      resolvePageSections([makeCollection(9)], { ...held, fillIn: false })
+    ).toEqual([makeCollection(9)]);
+  });
+
   test("puts a missing curated row first, the best sellers before the featured", () => {
     expect(
-      resolvePageSections([makeCategory(1), FEATURED], {
-        categoryIds: [1],
-        rowBannerIds: [],
-        spotlightIds: [],
-      })
+      resolvePageSections([makeCategory(1), FEATURED], makeHeld())
     ).toEqual([BEST, makeCategory(1), FEATURED]);
   });
 
@@ -123,7 +156,7 @@ describe("resolvePageSections", () => {
     expect(
       resolvePageSections(
         [makeCategory(1), BEST, makeCategory(1), FEATURED, BEST],
-        { categoryIds: [1], rowBannerIds: [], spotlightIds: [] }
+        makeHeld()
       )
     ).toEqual([makeCategory(1), BEST, FEATURED]);
   });
@@ -263,19 +296,29 @@ describe("followServerOrder", () => {
 });
 
 describe("followServerLayout", () => {
-  /** What the store holds now: every banner, category and spotlight the lists name. */
+  /**
+   * What the store holds now: every banner, category, list and spotlight
+   * the lists name.
+   */
   function makeTargets(
     articles: number[],
     {
       banners = [1, 2, 3, 9],
       categories = [4],
+      collections = [8],
       spotlights = [51, 52],
-    }: { banners?: number[]; categories?: number[]; spotlights?: number[] } = {}
+    }: {
+      banners?: number[];
+      categories?: number[];
+      collections?: number[];
+      spotlights?: number[];
+    } = {}
   ) {
     return {
       articles: new Set(articles),
       banners: new Set(banners),
       categories: new Set(categories),
+      collections: new Set(collections),
       spotlights: new Set(spotlights),
     };
   }
@@ -453,12 +496,15 @@ describe("followServerLayout", () => {
         { section: makeSpotlight(51) },
         { section: makeSpotlight(52) },
         { section: makeBanner(8) },
+        { section: makeCollection(8) },
+        { section: makeCollection(9) },
       ],
     });
 
     const lists = followServerLayout(
       { draft, next: makeLists(), previous },
-      // Category 6, spotlight 52 and banners 8 and 9 deleted meanwhile.
+      // Category 6, spotlight 52, banners 8 and 9 and list 9 deleted
+      // meanwhile.
       makeTargets([5, 6, 7, 8], {
         banners: [1, 2, 3],
         categories: [4, 7],
@@ -471,6 +517,7 @@ describe("followServerLayout", () => {
       ...previous.sections,
       { section: makeCategory(7) },
       { section: makeSpotlight(51) },
+      { section: makeCollection(8) },
     ]);
   });
 

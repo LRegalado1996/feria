@@ -423,7 +423,7 @@ describe("CollectionEditor", () => {
     await user.click(screen.getByTestId("collection-delete"));
     const dialog = await screen.findByRole("dialog");
     expect(dialog).toHaveTextContent(
-      "“Evil eye” is deleted. Its articles stay in the store and in their categories."
+      "“Evil eye” is deleted, with its page and its rows on other pages. Its articles stay in the store and in their categories."
     );
     await user.click(within(dialog).getByRole("button", { name: "Delete" }));
 

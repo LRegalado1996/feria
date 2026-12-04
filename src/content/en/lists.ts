@@ -43,7 +43,7 @@ export const lists: Dictionary["lists"] = {
   deleteConfirm: "Delete",
   deleted: "List deleted.",
   deleteDescription:
-    "“{name}” is deleted. Its articles stay in the store and in their categories.",
+    "“{name}” is deleted, with its page and its rows on other pages. Its articles stay in the store and in their categories.",
   deletePending: "Deleting…",
   deleteTitle: "Delete the list?",
   description:
@@ -55,7 +55,8 @@ export const lists: Dictionary["lists"] = {
     back: "Lists",
     danger: {
       button: "Delete the list",
-      description: "Its articles stay in the store and in their categories.",
+      description:
+        "Its page and its rows on other pages go. Its articles stay in the store and in their categories.",
       heading: "Delete the list",
     },
     errors: {

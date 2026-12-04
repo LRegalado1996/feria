@@ -17,6 +17,8 @@ import {
   banner,
   bannerTranslation,
   category,
+  collection,
+  collectionProduct,
   featuredProduct,
   page,
   pageCoverBanner,
@@ -200,6 +202,23 @@ function insertedRows(
   }
 
   return typeof rows === "object" && rows !== null ? [{ ...rows }] : [];
+}
+
+/** A place of the page's sequence as the database is given it. */
+function makeWrittenSection(
+  position: number,
+  section: Partial<typeof pageSection.$inferInsert>
+) {
+  return {
+    bannerId: null,
+    categoryId: null,
+    collectionId: null,
+    pageId: PAGE_ID,
+    position,
+    spotlightId: null,
+    storeId: STORE_ID,
+    ...section,
+  };
 }
 
 /** The store's pages' advisory lock, as `lockStorePages` renders it. */
@@ -424,6 +443,65 @@ describe("getPageContent", () => {
         }),
     };
   }
+
+  test("a list's row holds its published list's first articles in its order, named in the page's language, and leads to its page; a draft's shows nothing (FER-097)", async () => {
+    const { db, read } = setup();
+    db.query.pageSection.findMany.mockResolvedValue([
+      { collectionId: 8, kind: "collection" },
+      { collectionId: 9, kind: "collection" },
+      // A row the table's check would refuse: skipped.
+      { collectionId: null, kind: "collection" },
+    ]);
+    // The published ones alone: 9 is a draft.
+    db.query.collection.findMany.mockResolvedValue([
+      {
+        id: 8,
+        slug: "ojo-turco",
+        translations: [{ locale: "es", name: "Ojo turco" }],
+      },
+    ]);
+    answerSelects(
+      db,
+      new Map<unknown, unknown[]>([
+        // Another page than the home: only the blocks it was given.
+        [store, [{ homePageId: 99 }]],
+        [
+          collectionProduct,
+          [
+            { collectionId: 8, id: 113 },
+            { collectionId: 8, id: 21 },
+            { collectionId: 8, id: 100 },
+          ],
+        ],
+      ])
+    );
+
+    const { sections } = await read();
+
+    expect(sections).toEqual([
+      {
+        // In the list's order; the sold-out one stays, as in a category's.
+        articles: [
+          makeCard(113),
+          makeCard(21, { isAvailable: false }),
+          makeCard(100),
+        ],
+        collection: {
+          id: 8,
+          lang: "es",
+          name: "Ojo turco",
+          path: "/ojo-turco",
+        },
+        key: "collection:8",
+        kind: "collection",
+      },
+    ]);
+    const [query] = db.query.collection.findMany.mock.calls[0] ?? [];
+    expect(renderQuery((query as { where: unknown }).where)).toEqual({
+      params: [STORE_ID, true, 8, 9],
+      sql: '("collection"."storeId" = $1 and "collection"."isPublished" = $2 and "collection"."id" in ($3, $4))',
+    });
+  });
 
   test("reads in one read-only snapshot", async () => {
     const { db, read } = setup();
@@ -769,8 +847,29 @@ describe("getPageCuration", () => {
         translations: [],
       },
     ]);
+    db.query.collection.findMany.mockResolvedValue([
+      {
+        id: 8,
+        isPublished: true,
+        products: [{ productId: 11 }, { productId: 10 }],
+        slug: "ojo-turco",
+        translations: [
+          { locale: "es", name: "Ojo turco" },
+          { locale: "en", name: "Evil eye" },
+        ],
+      },
+      {
+        id: 9,
+        isPublished: false,
+        products: [],
+        slug: "verano",
+        translations: [{ locale: "es", name: "Verano" }],
+      },
+      { id: 7, isPublished: false, products: [], slug: "x", translations: [] },
+    ]);
     db.query.pageSection.findMany.mockResolvedValue([
       { bannerId: null, categoryId: 4, kind: "category" },
+      { collectionId: 9, kind: "collection" },
       { bannerId: 2, categoryId: null, kind: "banner" },
     ]);
     db.query.rankingEntry.findMany.mockResolvedValue([{ productId: 10 }]);
@@ -879,6 +978,34 @@ describe("getPageCuration", () => {
         { id: 4, nameEn: null, nameEs: "", path: "/bijouterie/aros" },
         { id: 5, nameEn: null, nameEs: "", path: "/sueltos" },
       ],
+      // The store's lists (FER-097), drafts too, each with its articles in
+      // its order.
+      collections: [
+        {
+          id: 8,
+          isPublished: true,
+          nameEn: "Evil eye",
+          nameEs: "Ojo turco",
+          path: "/ojo-turco",
+          productIds: [11, 10],
+        },
+        {
+          id: 9,
+          isPublished: false,
+          nameEn: null,
+          nameEs: "Verano",
+          path: "/verano",
+          productIds: [],
+        },
+        {
+          id: 7,
+          isPublished: false,
+          nameEn: null,
+          nameEs: "",
+          path: "/x",
+          productIds: [],
+        },
+      ],
       coverBannerIds: [1, 3, 4, 6],
       currencyCode: "UYU",
       featuredProductIds: [],
@@ -901,12 +1028,30 @@ describe("getPageCuration", () => {
         { kind: "best_sellers" },
         { kind: "featured" },
         { categoryId: 4, kind: "category" },
+        { collectionId: 9, kind: "collection" },
         { bannerId: 2, kind: "banner" },
         { categoryId: 3, kind: "category" },
         { categoryId: 5, kind: "category" },
       ],
       spotlights: [],
       today: TODAY,
+    });
+    // In the admin's order of the lists, each one's articles in its own.
+    const [lists] = db.query.collection.findMany.mock.calls[0] ?? [];
+    const ofLists = lists as {
+      orderBy: unknown;
+      where: unknown;
+      with: { products: { orderBy: unknown } };
+    };
+    expect(renderOrderBy(ofLists.orderBy)).toBe(
+      '"collection"."position" asc, "collection"."id" asc'
+    );
+    expect(renderOrderBy(ofLists.with.products.orderBy)).toBe(
+      '"collection_product"."position" asc'
+    );
+    expect(renderQuery(ofLists.where)).toEqual({
+      params: [STORE_ID],
+      sql: '"collection"."storeId" = $1',
     });
     expect(db.$.transaction).toHaveBeenCalledExactlyOnceWith(
       expect.any(Function),
@@ -1128,12 +1273,14 @@ function makeTargets({
     { id: 3, imagePhoneUrl: null, imageUrl: "/c.jpg" },
   ],
   categories = [{ id: 11 }, { id: 12 }],
+  collections = [{ id: 61 }],
   pages = [{ id: PAGE_ID }],
   products = [{ id: 40 }],
   spotlights = [{ id: 51 }, { id: 52 }],
 }: {
   banners?: Record<string, unknown>[];
   categories?: { id: number }[];
+  collections?: { id: number }[];
   pages?: { id: number }[];
   products?: { id: number }[];
   spotlights?: { id: number }[];
@@ -1141,6 +1288,7 @@ function makeTargets({
   return new Map<unknown, unknown[]>([
     [banner, banners],
     [category, categories],
+    [collection, collections],
     [page, pages],
     [product, products],
     [spotlight, spotlights],
@@ -1221,8 +1369,8 @@ describe("createBanner", () => {
 
     // The page, held to the store's, then the categories, both held.
     expect(readsOf(db)).toEqual({
-      locks: ["key share", "key share", "key share"],
-      tables: [page, category, spotlight, banner, store],
+      locks: ["key share", "key share", "key share", "key share"],
+      tables: [page, category, spotlight, collection, banner, store],
     });
     expect(renderQuery(db.$["select.where"].mock.calls[0]?.[0])).toEqual({
       params: [STORE_ID, PAGE_ID],
@@ -1309,60 +1457,12 @@ describe("createBanner", () => {
     });
     expect(db.$.insert.mock.calls[2]?.[0]).toBe(pageSection);
     expect(db.$["insert.values"].mock.calls[2]?.[0]).toEqual([
-      {
-        bannerId: null,
-        categoryId: null,
-        kind: "best_sellers",
-        pageId: PAGE_ID,
-        position: 0,
-        spotlightId: null,
-        storeId: STORE_ID,
-      },
-      {
-        bannerId: null,
-        categoryId: 11,
-        kind: "category",
-        pageId: PAGE_ID,
-        position: 1,
-        spotlightId: null,
-        storeId: STORE_ID,
-      },
-      {
-        bannerId: 9,
-        categoryId: null,
-        kind: "banner",
-        pageId: PAGE_ID,
-        position: 2,
-        spotlightId: null,
-        storeId: STORE_ID,
-      },
-      {
-        bannerId: 3,
-        categoryId: null,
-        kind: "banner",
-        pageId: PAGE_ID,
-        position: 3,
-        spotlightId: null,
-        storeId: STORE_ID,
-      },
-      {
-        bannerId: null,
-        categoryId: null,
-        kind: "featured",
-        pageId: PAGE_ID,
-        position: 4,
-        spotlightId: null,
-        storeId: STORE_ID,
-      },
-      {
-        bannerId: null,
-        categoryId: 12,
-        kind: "category",
-        pageId: PAGE_ID,
-        position: 5,
-        spotlightId: null,
-        storeId: STORE_ID,
-      },
+      makeWrittenSection(0, { kind: "best_sellers" }),
+      makeWrittenSection(1, { categoryId: 11, kind: "category" }),
+      makeWrittenSection(2, { bannerId: 9, kind: "banner" }),
+      makeWrittenSection(3, { bannerId: 3, kind: "banner" }),
+      makeWrittenSection(4, { kind: "featured" }),
+      makeWrittenSection(5, { categoryId: 12, kind: "category" }),
     ]);
   });
 
@@ -1389,8 +1489,8 @@ describe("createBanner", () => {
     );
 
     expect(readsOf(db)).toEqual({
-      locks: ["key share", "key share", "key share", "key share"],
-      tables: [page, category, product, spotlight, banner, store],
+      locks: ["key share", "key share", "key share", "key share", "key share"],
+      tables: [page, category, product, spotlight, collection, banner, store],
     });
     expect(renderQuery(db.$["select.where"].mock.calls[2]?.[0])).toEqual({
       params: [STORE_ID, 40],
@@ -1828,15 +1928,9 @@ describe("updateBanner", () => {
 
     await update(makeUpdateValues({ rowsIndex: 0 }));
 
-    expect(insertedRows(db, 1)[0]).toEqual({
-      bannerId: 3,
-      categoryId: null,
-      kind: "banner",
-      pageId: PAGE_ID,
-      position: 0,
-      spotlightId: null,
-      storeId: STORE_ID,
-    });
+    expect(insertedRows(db, 1)[0]).toEqual(
+      makeWrittenSection(0, { bannerId: 3, kind: "banner" })
+    );
   });
 
   test("refuses a page the store does not have, writing nothing", async () => {
@@ -1971,8 +2065,8 @@ describe("savePageLayout", () => {
     });
 
     expect(readsOf(db)).toEqual({
-      locks: ["key share", "key share", "key share", "key share"],
-      tables: [page, category, product, spotlight, banner, store],
+      locks: ["key share", "key share", "key share", "key share", "key share"],
+      tables: [page, category, product, spotlight, collection, banner, store],
     });
     expect(db.$.delete.mock.calls.map(([table]) => table)).toEqual([
       pageSection,
@@ -2007,6 +2101,38 @@ describe("savePageLayout", () => {
     ]);
     // Banners keep no place of their own: nothing on `banner` is written.
     expect(db.$.update).not.toHaveBeenCalled();
+  });
+
+  test("keeps a list's row where it is listed, held by its list's id, which a deletion waits for (FER-097)", async () => {
+    const { db, save } = setup();
+
+    await expect(
+      save(
+        makeLayoutValues({
+          sections: [
+            { collectionId: 61, kind: "collection" },
+            { kind: "best_sellers" },
+            { kind: "featured" },
+            { categoryId: 11, kind: "category" },
+            { bannerId: 3, kind: "banner" },
+            { categoryId: 12, kind: "category" },
+          ],
+        })
+      )
+    ).resolves.toMatchObject({
+      sections: expect.arrayContaining([
+        { collectionId: 61, kind: "collection" },
+      ]),
+    });
+    expect(insertedRows(db, 0)[0]).toEqual(
+      makeWrittenSection(0, { collectionId: 61, kind: "collection" })
+    );
+    // The store's lists alone, in id order, as every writer that holds them.
+    const at = readsOf(db).tables.indexOf(collection);
+    expect(renderQuery(db.$["select.where"].mock.calls[at]?.[0])).toEqual({
+      params: [STORE_ID],
+      sql: '"collection"."storeId" = $1',
+    });
   });
 
   test.each([
@@ -2045,6 +2171,7 @@ describe("savePageLayout", () => {
       page,
       category,
       spotlight,
+      collection,
       banner,
       store,
     ]);
@@ -2065,6 +2192,12 @@ describe("savePageLayout", () => {
       { sections: [{ categoryId: 99, kind: "category" }] },
       "NOT_FOUND",
       "Category not found",
+    ],
+    [
+      "a list the store does not have",
+      { sections: [{ collectionId: 99, kind: "collection" }] },
+      "NOT_FOUND",
+      "List not found",
     ],
     [
       "a banner the store does not have",
@@ -2385,8 +2518,8 @@ describe("createSpotlight", () => {
       locks: [PAGES_LOCK],
     });
     expect(readsOf(db)).toEqual({
-      locks: ["key share", "key share", "key share", "key share"],
-      tables: [page, category, product, spotlight, banner, store],
+      locks: ["key share", "key share", "key share", "key share", "key share"],
+      tables: [page, category, product, spotlight, collection, banner, store],
     });
     expect(db.$.insert.mock.calls.map(([table]) => table)).toEqual([
       spotlight,
@@ -2417,15 +2550,9 @@ describe("createSpotlight", () => {
       ["banner", 3],
       ["category", 12],
     ]);
-    expect(insertedRows(db, 2)[0]).toEqual({
-      bannerId: null,
-      categoryId: null,
-      kind: "spotlight",
-      pageId: PAGE_ID,
-      position: 0,
-      spotlightId: 51,
-      storeId: STORE_ID,
-    });
+    expect(insertedRows(db, 2)[0]).toEqual(
+      makeWrittenSection(0, { kind: "spotlight", spotlightId: 51 })
+    );
   });
 
   test("at the place chosen, and with words in one language only, the other's row goes", async () => {
@@ -2704,15 +2831,9 @@ describe("savePageLayout with spotlights", () => {
     const sectionsWrite = db.$.insert.mock.calls.findIndex(
       ([table]) => table === pageSection
     );
-    expect(insertedRows(db, sectionsWrite)).toContainEqual({
-      bannerId: null,
-      categoryId: null,
-      kind: "spotlight",
-      pageId: PAGE_ID,
-      position: 3,
-      spotlightId: 51,
-      storeId: STORE_ID,
-    });
+    expect(insertedRows(db, sectionsWrite)).toContainEqual(
+      makeWrittenSection(3, { kind: "spotlight", spotlightId: 51 })
+    );
   });
 
   test.each([

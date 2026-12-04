@@ -42,7 +42,7 @@ export const lists = {
   deleteConfirm: "Borrar",
   deleted: "Lista borrada.",
   deleteDescription:
-    "Se borra «{name}». Sus artículos siguen en la tienda y en sus categorías.",
+    "Se borra «{name}», con su página y sus filas en otras páginas. Sus artículos siguen en la tienda y en sus categorías.",
   deletePending: "Borrando…",
   deleteTitle: "¿Borrar la lista?",
   description:
@@ -54,7 +54,8 @@ export const lists = {
     back: "Listas",
     danger: {
       button: "Borrar la lista",
-      description: "Sus artículos siguen en la tienda y en sus categorías.",
+      description:
+        "Se van su página y sus filas en otras páginas. Sus artículos siguen en la tienda y en sus categorías.",
       heading: "Borrar la lista",
     },
     errors: {

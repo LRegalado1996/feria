@@ -2,7 +2,7 @@ import { getDictionary } from "@/content";
 import { articlePath } from "@/lib/catalog/paths";
 import type { Locale } from "@/lib/i18n/config";
 import { localizePath } from "@/lib/i18n/paths";
-import type { PageContent } from "@/lib/page/content";
+import { type PageContent, pageRowHeading } from "@/lib/page/content";
 import { absoluteUrl } from "@/lib/seo/origin";
 import { itemList } from "@/lib/seo/structured-data";
 
@@ -14,10 +14,11 @@ interface ListedArticle {
 
 /**
  * What a page's blocks tell search engines and assistants (FER-022,
- * FER-058): each row as a list of its articles and each article in the
- * spotlight as a list of one (FER-059), named as on the page, in its order
- * there. Banners link elsewhere and list nothing, nor does "how to buy",
- * which holds no article.
+ * FER-058): each row as a list of its articles, a store's list's row among
+ * them (FER-097), and each article in the spotlight as a list of one
+ * (FER-059), named as on the page, in its order there. Banners link
+ * elsewhere and list nothing, nor does "how to buy", which holds no
+ * article.
  */
 export function sectionLists(
   content: PageContent<ListedArticle>,
@@ -40,18 +41,10 @@ export function sectionLists(
       return [itemList({ items: [urlOf(article)], name: article.title })];
     }
 
-    const names = {
-      best_sellers: storefront.home.bestSellers,
-      featured: storefront.home.featured,
-    };
-
     return [
       itemList({
         items: section.articles.map(urlOf),
-        name:
-          section.kind === "category"
-            ? section.category.name
-            : names[section.kind],
+        name: pageRowHeading(section, storefront).text,
       }),
     ];
   });

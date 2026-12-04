@@ -5,6 +5,7 @@ import {
   completeRpcAction,
   type RpcInput,
 } from "../fixtures/complete-rpc-action";
+import { expectDialogRemoved } from "../fixtures/expect-dialog-removed";
 import { AdminPage } from "./admin.page";
 
 // The admin reads in Spanish, the language of an unprefixed URL.
@@ -34,6 +35,38 @@ export class AdminListsPage extends AdminPage {
   /** The names of the lists whose name holds `tag`, in the order shown. */
   ownNames(tag: string): Locator {
     return this.getByTestId("collection-name").filter({ hasText: tag });
+  }
+
+  /**
+   * Asks to delete the list `name` from its row; answers the question.
+   * Repeated until React owns the button.
+   */
+  async askToDelete(name: string): Promise<Locator> {
+    const dialog = this.page.getByRole("dialog");
+    await clickUntilVisible(
+      this.row(name).getByRole("button", { name: `Borrar: ${name}` }),
+      dialog
+    );
+
+    return dialog;
+  }
+
+  /**
+   * Answers yes to it, waiting for `collection.delete` to answer for `id`:
+   * a 404 when another tab deleted it first, which the screen says the same.
+   */
+  async confirmDelete(id: number, status = 200): Promise<void> {
+    const dialog = this.page.getByRole("dialog");
+    await completeRpcAction(
+      this.page,
+      "/api/orpc/collection/delete",
+      async () => {
+        await dialog.getByRole("button", { name: "Borrar" }).click();
+      },
+      { input: { id }, status }
+    );
+    await expectDialogRemoved(this.page, dialog);
+    await expect(this.page.getByText("Lista borrada.")).toBeVisible();
   }
 
   /** The side sheet "Nueva lista" opens. */

@@ -428,7 +428,7 @@ describe("CollectionManager: deleting", () => {
     const dialog = await screen.findByRole("dialog");
 
     expect(dialog).toHaveTextContent(
-      "“Evil eye” is deleted. Its articles stay in the store and in their categories."
+      "“Evil eye” is deleted, with its page and its rows on other pages. Its articles stay in the store and in their categories."
     );
     // The list read after the deletion no longer holds it.
     server.use(createOrpcHandler("collection.list", () => ROWS.slice(1)));

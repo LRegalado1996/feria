@@ -8,7 +8,7 @@ import type { Currency } from "@/lib/utils/format";
 
 import {
   composePageSections,
-  PAGE_CATEGORY_ROW_MAX,
+  PAGE_ROW_MAX,
   type ShownAnnouncement,
   type PageBanner,
   type PageContent,
@@ -213,6 +213,7 @@ export function previewPageContent(
     sections: composePageSections(
       resolvePageSections(drafts.layout.sections, {
         categoryIds: data.categories.map((entry) => entry.id),
+        collectionIds: data.collections.map((entry) => entry.id),
         fillIn: data.page.isHome,
         rowBannerIds: [...rowBanners.keys()],
         spotlightIds: data.spotlights.flatMap((entry) =>
@@ -233,13 +234,41 @@ export function previewPageContent(
               {
                 articles: published
                   .filter((article) => article.categoryId === entry.id)
-                  .slice(0, PAGE_CATEGORY_ROW_MAX)
+                  .slice(0, PAGE_ROW_MAX)
                   .map((article) => cardOf(article)),
                 lang: name.lang,
                 name: name.text,
                 path: entry.path,
               },
             ];
+          })
+        ),
+        // The published lists' articles in each one's order (FER-097), as
+        // the storefront's read picks them; a draft's row shows nothing.
+        collections: new Map(
+          data.collections.flatMap((entry) => {
+            const name = inLocale(
+              { en: entry.nameEn, es: entry.nameEs },
+              locale
+            );
+
+            return entry.isPublished
+              ? [
+                  [
+                    entry.id,
+                    {
+                      articles: entry.productIds
+                        .flatMap((id) => articles.get(id) ?? [])
+                        .filter((article) => article.status === "published")
+                        .slice(0, PAGE_ROW_MAX)
+                        .map((article) => cardOf(article)),
+                      lang: name.lang,
+                      name: name.text,
+                      path: entry.path,
+                    },
+                  ] as const,
+                ]
+              : [];
           })
         ),
         featured: curated(drafts.layout.featuredProductIds),

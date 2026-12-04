@@ -16,6 +16,7 @@ import {
   type PageContentSection,
   type PageRow,
   pageHref,
+  pageRowHeading,
 } from "@/lib/page/content";
 import { cn } from "@/lib/utils";
 import type { Currency } from "@/lib/utils/format";
@@ -67,25 +68,10 @@ function isPicture(section: PageContentSection<StorePageArticle>): boolean {
   return section.kind === "banner" || section.kind === "spotlight";
 }
 
-/** A row's heading: its category's name, or the curated row's own. */
-function rowTitle(
-  section: PageRow<StorePageArticle>,
-  copy: Dictionary["storefront"]
-): string {
-  if (section.kind === "category") {
-    return section.category.name;
-  }
-
-  return section.kind === "best_sellers"
-    ? copy.home.bestSellers
-    : copy.home.featured;
-}
-
 /**
- * A row of the home: its heading, "Ver todo" for a category, which leads to
- * its page, and the catalog's cards. A curated row ("Más vendidos",
- * "Destacados") already shows every article it holds, so it has no "Ver
- * todo": the whole catalog under its name would promise what it is not.
+ * A row of the home: its heading, "Ver todo" for a category or a list
+ * (FER-097), which leads to its page, and the catalog's cards. What each
+ * row is called and leads to is `pageRowHeading`'s.
  */
 function HomeArticleRow({
   copy,
@@ -99,6 +85,7 @@ function HomeArticleRow({
   section: PageRow<StorePageArticle>;
 }) {
   const labels = { card: copy.articleCard, price: copy.price };
+  const heading = pageRowHeading(section, copy);
 
   return (
     <StoreArticleRow
@@ -125,14 +112,10 @@ function HomeArticleRow({
         ),
         id: String(article.id),
       }))}
-      title={rowTitle(section, copy)}
-      titleLang={
-        section.kind === "category" ? section.category.lang : undefined
-      }
+      title={heading.text}
+      titleLang={heading.lang ?? undefined}
       viewAllHref={
-        section.kind === "category"
-          ? localizePath(section.category.path, locale)
-          : undefined
+        heading.path === null ? undefined : localizePath(heading.path, locale)
       }
     />
   );

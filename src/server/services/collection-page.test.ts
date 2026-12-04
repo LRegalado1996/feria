@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 
+import { PAGE_ROW_MAX } from "@/lib/page/content";
 import { collection, collectionTranslation } from "@/server/db/schema";
 import type * as Catalog from "@/server/services/catalog";
 import { createMockDatabase } from "@/server/test/context";
@@ -7,6 +8,7 @@ import { renderOrderBy, renderQuery } from "@/server/test/render-sql";
 
 import {
   getCollectionPage,
+  listCollectionRows,
   listIndexableCollections,
   OTHER_COLLECTIONS_MAX,
 } from "./collection-page";
@@ -30,8 +32,12 @@ const TODAY = "2026-12-05";
 
 const FIND_SQL =
   '("collection"."storeId" = $1 and "collection"."slug" = $2 and "collection"."isPublished" = $3)';
-const MEMBERS_SQL =
-  '("collection_product"."collectionId" = $1 and "product"."storeId" = $2 and "product"."status" = $3)';
+/** The published articles of `count` lists of the store. */
+function articlesSql(count: number) {
+  const ids = Array.from({ length: count }, (_, at) => `$${String(at + 1)}`);
+
+  return `("collection_product"."collectionId" in (${ids.join(", ")}) and "product"."storeId" = $${String(count + 1)} and "product"."status" = $${String(count + 2)})`;
+}
 /** A list that holds a published article of its own store. */
 function holdsPublished(param: number) {
   return `exists (select 1 from "collection_product" inner join "product" on "product"."id" = "collection_product"."productId" where ("collection_product"."collectionId" = "collection"."id" and "product"."storeId" = "collection"."storeId" and "product"."status" = $${String(param)}))`;
@@ -104,8 +110,11 @@ function setup({
       sql.startsWith('"collection_translation"."collectionId" in') ? words : []
     );
   });
-  // The articles' places: the members' query is the one that ends there.
-  db.$["select.orderBy"].mockResolvedValue([{ id: 21 }, { id: 20 }]);
+  // The articles' places: the one query that ends there.
+  db.$["select.orderBy"].mockResolvedValue([
+    { collectionId: 8, id: 21 },
+    { collectionId: 8, id: 20 },
+  ]);
   db.$["select.limit"].mockResolvedValue(others);
   db.$["selectDistinctOn.orderBy"].mockResolvedValue(photos);
   loadCards.mockResolvedValue([{ id: 21 }, { id: 20 }]);
@@ -159,10 +168,10 @@ describe("getCollectionPage", () => {
     // Its published articles of the store only, in the list's order.
     expect(renderQuery(db.$["select.where"].mock.calls[1]?.[0])).toEqual({
       params: [8, STORE_ID, "published"],
-      sql: MEMBERS_SQL,
+      sql: articlesSql(1),
     });
     expect(renderOrderBy(db.$["select.orderBy"].mock.calls[0])).toBe(
-      '"collection_product"."position" asc'
+      '"collection_product"."collectionId" asc, "collection_product"."position" asc'
     );
     expect(loadCards).toHaveBeenCalledExactlyOnceWith(db, {
       currencyCode: "UYU",
@@ -377,6 +386,94 @@ describe("getCollectionPage", () => {
     await expect(read()).resolves.toBeNull();
     expect(db.$["select.where"]).toHaveBeenCalledOnce();
     expect(loadCards).not.toHaveBeenCalled();
+  });
+});
+
+describe("listCollectionRows (FER-097)", () => {
+  /** The store's lists 8 and 9, and the articles each shows. */
+  function setupRows() {
+    const db = createMockDatabase();
+    db.query.collection.findMany.mockResolvedValue([
+      {
+        id: 8,
+        slug: "ojo-turco",
+        translations: [
+          { locale: "es", name: "Ojo turco" },
+          { locale: "en", name: "Evil eye" },
+        ],
+      },
+      {
+        id: 9,
+        slug: "verano",
+        translations: [{ locale: "es", name: "Verano" }],
+      },
+    ]);
+    // One more than a row holds in the first list; none in the second.
+    db.$["select.orderBy"].mockResolvedValue(
+      Array.from({ length: PAGE_ROW_MAX + 1 }, (_, at) => ({
+        collectionId: 8,
+        id: 100 + at,
+      }))
+    );
+
+    return {
+      db,
+      read: async (collectionIds: readonly number[] = [9, 8, 7]) =>
+        await listCollectionRows(db as never, {
+          collectionIds,
+          locale: "en",
+          storeId: STORE_ID,
+        }),
+    };
+  }
+
+  test("answers each published list with its name, its page and its first published articles in its order, as many as a row holds", async () => {
+    const { db, read } = setupRows();
+
+    await expect(read()).resolves.toEqual([
+      {
+        articleIds: Array.from({ length: PAGE_ROW_MAX }, (_, at) => 100 + at),
+        id: 8,
+        lang: "en",
+        name: "Evil eye",
+        path: "/ojo-turco",
+      },
+      // No English name: the Spanish one, saying so. Nothing to show.
+      {
+        articleIds: [],
+        id: 9,
+        lang: "es",
+        name: "Verano",
+        path: "/verano",
+      },
+    ]);
+    // Only the store's published lists among those asked for.
+    const [query] = db.query.collection.findMany.mock.calls[0] ?? [];
+    expect(renderQuery((query as { where: unknown }).where)).toEqual({
+      params: [STORE_ID, true, 9, 8, 7],
+      sql: '("collection"."storeId" = $1 and "collection"."isPublished" = $2 and "collection"."id" in ($3, $4, $5))',
+    });
+    // The articles of those alone: list 7, a draft, was asked for too.
+    expect(renderQuery(db.$["select.where"].mock.calls[0]?.[0])).toEqual({
+      params: [8, 9, STORE_ID, "published"],
+      sql: articlesSql(2),
+    });
+  });
+
+  test("a page whose lists are all drafts reads no articles", async () => {
+    const { db, read } = setupRows();
+    db.query.collection.findMany.mockResolvedValue([]);
+
+    await expect(read()).resolves.toEqual([]);
+    expect(db.$.select).not.toHaveBeenCalled();
+  });
+
+  test("a page with no list's row reads nothing", async () => {
+    const { db, read } = setupRows();
+
+    await expect(read([])).resolves.toEqual([]);
+    expect(db.query.collection.findMany).not.toHaveBeenCalled();
+    expect(db.$.select).not.toHaveBeenCalled();
   });
 });
 

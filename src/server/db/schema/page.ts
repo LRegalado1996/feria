@@ -30,6 +30,7 @@ import {
 } from "@/lib/schemas/page";
 
 import { category, product } from "./catalog";
+import { collection } from "./collection";
 import { coverChecks } from "./cover";
 import { localeEnum } from "./locale";
 import { page, store } from "./store";
@@ -396,9 +397,10 @@ const sectionKinds = kindList(PAGE_SECTION_KINDS);
  * curated rows, "how to buy") appears once per page. `kind` is text held by a CHECK, not
  * an enum: adding a block rewrites the CHECK in one migration, where a new
  * enum value could not be used in the transaction that adds it
- * (docs/agents/database.md § Migrations). Deleting the page, a category or
- * a banner takes its places with it. `storeId` is the page's, held so by
- * the (store, page) key, and keeps a category to the page's store.
+ * (docs/agents/database.md § Migrations). Deleting the page, a category, a
+ * banner, a spotlight or a list (FER-097) takes its places with it.
+ * `storeId` is the page's, held so by the (store, page) key, and keeps a
+ * category and a list to the page's store.
  */
 export const pageSection = pgTable(
   "page_section",
@@ -413,6 +415,7 @@ export const pageSection = pgTable(
     spotlightId: integer().references(() => spotlight.id, {
       onDelete: "cascade",
     }),
+    collectionId: integer(),
     ...timestamps,
   },
   (table) => [
@@ -421,12 +424,14 @@ export const pageSection = pgTable(
     unique().on(table.pageId, table.categoryId),
     unique().on(table.pageId, table.bannerId),
     unique().on(table.pageId, table.spotlightId),
+    unique().on(table.pageId, table.collectionId),
     uniqueIndex("page_section_untargeted_once")
       .on(table.pageId, table.kind)
       .where(sql`${table.kind} IN (${kindList(UNTARGETED_SECTION_KINDS)})`),
     index().on(table.storeId, table.categoryId),
     index().on(table.bannerId),
     index().on(table.spotlightId),
+    index().on(table.storeId, table.collectionId),
     foreignKey({
       columns: [table.storeId, table.pageId],
       foreignColumns: [page.storeId, page.id],
@@ -436,6 +441,11 @@ export const pageSection = pgTable(
       columns: [table.storeId, table.categoryId],
       foreignColumns: [category.storeId, category.id],
       name: "page_section_store_category_fk",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.storeId, table.collectionId],
+      foreignColumns: [collection.storeId, collection.id],
+      name: "page_section_store_collection_fk",
     }).onDelete("cascade"),
     check("page_section_kind", sql`${table.kind} IN (${sectionKinds})`),
     check("page_section_position", sql`${table.position} >= 0`),
@@ -450,6 +460,10 @@ export const pageSection = pgTable(
     check(
       "page_section_spotlight_target",
       sql`(${table.kind} = 'spotlight') = (${table.spotlightId} IS NOT NULL)`
+    ),
+    check(
+      "page_section_collection_target",
+      sql`(${table.kind} = 'collection') = (${table.collectionId} IS NOT NULL)`
     ),
   ]
 );
