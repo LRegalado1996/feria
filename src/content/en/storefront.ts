@@ -251,6 +251,13 @@ export const storefront: Dictionary["storefront"] = {
     title: "Order {code}",
     total: "Total",
   },
+  // A list's page (FER-096), at `/en/<slug>`.
+  collection: {
+    browse: "See the catalog",
+    description: "{name} at {store}. See the prices and order online.",
+    empty: "This list has no articles for sale yet.",
+    keepExploring: "Keep exploring",
+  },
   // A promotion's page (FER-093), at `/promos/<slug>`.
   promotion: {
     articles: "Articles in the promotion",

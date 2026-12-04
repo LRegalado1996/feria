@@ -4,6 +4,8 @@ import {
   banner,
   bannerTranslation,
   category,
+  collection,
+  page,
   pageCoverBanner,
   pageSection,
   product,
@@ -34,8 +36,9 @@ vi.mock("@/server/services/page-settings", () => ({ createPage }));
 const STORE_ID = 7;
 
 /**
- * A store with (or without) a page at the example's address, the article
- * the spotlight features and the categories its rows show.
+ * A store with the pages and lists (FER-095) holding the slugs given, the
+ * article the spotlight features and the categories its rows show; the
+ * address space is read by the real `takenAddresses`.
  */
 function setup({
   article = true,
@@ -44,14 +47,15 @@ function setup({
     { id: 2, slug: "anillos" },
     { id: 4, slug: "collares" },
   ],
-  existing = false,
+  lists = [],
+  pages = [],
 }: {
   article?: boolean;
   categories?: { id: number; slug: string }[];
-  existing?: boolean;
+  lists?: string[];
+  pages?: string[];
 } = {}) {
   const db = createMockDatabase();
-  db.query.page.findFirst.mockResolvedValue(existing ? { id: 2 } : undefined);
   db.$["insert.returning"].mockResolvedValue([{ id: 30 }]);
   const read: { table: unknown } = { table: null };
   db.$["select.from"].mockImplementation((table: unknown) => {
@@ -59,6 +63,8 @@ function setup({
   });
   const rows = new Map<unknown, unknown[]>([
     [category, categories],
+    [collection, lists.map((slug) => ({ slug }))],
+    [page, pages.map((slug) => ({ slug }))],
     [product, article ? [{ id: 40 }] : []],
   ]);
   db.$["select.where"].mockImplementation(
@@ -84,7 +90,15 @@ describe("seedPages", () => {
     expect(lockStoreCategories.mock.invocationCallOrder[0]).toBeLessThan(
       db.$["select.from"].mock.invocationCallOrder[0] ?? 0
     );
-    expect(db.$["select.from"].mock.calls[0]).toEqual([category]);
+    // The address space the categories, pages and lists share, then the
+    // categories its rows show, then the spotlight's article.
+    expect(db.$["select.from"].mock.calls).toEqual([
+      [category],
+      [page],
+      [collection],
+      [category],
+      [product],
+    ]);
     expect(createPage).toHaveBeenCalledExactlyOnceWith(db, {
       storeId: STORE_ID,
       values: { ...SEED_PAGE.values, slug: "regalos" },
@@ -153,17 +167,36 @@ describe("seedPages", () => {
     });
   });
 
-  test("leaves a store that already has a page at the address alone", async () => {
-    const { db, run } = setup({ existing: true });
+  test.each([
+    ["a page", { pages: ["home", "regalos"] }],
+    ["a list (FER-095)", { lists: ["verano", "regalos"] }],
+  ])(
+    "leaves the store alone when %s already holds the address",
+    async (_holder, holders) => {
+      const { db, run } = setup(holders);
 
-    await expect(run()).resolves.toBe(false);
+      await expect(run()).resolves.toBe(false);
 
-    expect(createPage).not.toHaveBeenCalled();
-    expect(db.$.insert).not.toHaveBeenCalled();
-    const [query] = db.query.page.findFirst.mock.calls[0] ?? [];
-    expect(renderQuery((query as { where: unknown }).where)).toEqual({
-      params: [STORE_ID, "regalos"],
-      sql: '("page"."storeId" = $1 and "page"."slug" = $2)',
+      expect(createPage).not.toHaveBeenCalled();
+      expect(db.$.insert).not.toHaveBeenCalled();
+      expect(
+        db.$["select.where"].mock.calls.map(([where]) => renderQuery(where))
+      ).toEqual([
+        { params: [STORE_ID], sql: '"category"."storeId" = $1' },
+        { params: [STORE_ID], sql: '"page"."storeId" = $1' },
+        { params: [STORE_ID], sql: '"collection"."storeId" = $1' },
+      ]);
+    }
+  );
+
+  test("a page and a list at addresses of their own leave the example page to be added", async () => {
+    const { db, run } = setup({ lists: ["verano"], pages: ["home"] });
+
+    await expect(run()).resolves.toBe(true);
+
+    expect(createPage).toHaveBeenCalledExactlyOnceWith(db, {
+      storeId: STORE_ID,
+      values: { ...SEED_PAGE.values, slug: "regalos" },
     });
   });
 

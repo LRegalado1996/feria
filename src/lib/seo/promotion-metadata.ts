@@ -68,25 +68,3 @@ export function promotionSearchTexts(
     rule,
   };
 }
-
-/** At most this many photos show a promotion without a cover: four. */
-export const PROMOTION_SHARE_PHOTOS = 4;
-
-/**
- * The photos that show a promotion without a cover of its own (FER-099),
- * on its share card and in its page's structured data: the first photo of
- * each of its articles that can be bought, in the page's order, at most
- * four. A sold-out article is on the page, but never on the card.
- */
-export function promotionSharePhotos(
-  articles: readonly {
-    cover: { url: string } | null;
-    isAvailable: boolean;
-  }[]
-): string[] {
-  return articles
-    .flatMap((article) =>
-      article.isAvailable && article.cover ? [article.cover.url] : []
-    )
-    .slice(0, PROMOTION_SHARE_PHOTOS);
-}

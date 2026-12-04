@@ -11,6 +11,11 @@ import type { IndexableArticle, IndexableStore } from "@/server/services/seo";
 export interface StoreLlmsInput {
   articles: Pick<IndexableArticle, "priceAmount" | "slug" | "titles">[];
   categories: { name: string; path: string }[];
+  /**
+   * The published lists that hold a published article (FER-096), each with
+   * what it is, in the file's language (`collectionLead`).
+   */
+  collections: { description: string; name: string; path: string }[];
   copy: Dictionary["seo"]["llms"];
   currencyCode: Currency;
   locale: Locale;
@@ -35,6 +40,13 @@ function linkText(text: string) {
   return oneLine(text).replaceAll(/([\\[\]])/gu, "\\$1");
 }
 
+/** `link`, then what it leads to on the same line, if anything is said. */
+function withAbout(link: string, description: string) {
+  const about = oneLine(description);
+
+  return about === "" ? link : `${link}: ${about}`;
+}
+
 function section(title: string, lines: string[]) {
   return lines.length > 0 ? [`## ${title}`, "", ...lines, ""] : [];
 }
@@ -43,14 +55,16 @@ function section(title: string, lines: string[]) {
  * The store's `llms.txt` (llmstxt.org) in `locale`: the store's name as the
  * one H1, its tagline as the blockquote summary, its description, then
  * links to its categories' and groups' pages (FER-043), to its published
- * pages built from sections (FER-060), to its running promotions' pages
- * (FER-093), each followed by what it is on one line (FER-099: "Llevá 3
- * artículos por $ 600"), and to every published article with its price.
- * Generated from the same rows as the pages, so it never drifts from them.
+ * lists (FER-096), to its published pages built from sections (FER-060), to
+ * its running promotions' pages (FER-093) and to every published article
+ * with its price. A list or a promotion is followed by what it is, on one
+ * line (FER-099: "Llevá 3 artículos por $ 600"). Generated from the same
+ * rows as the pages, so it never drifts from them.
  */
 export function buildStoreLlms({
   articles,
   categories,
+  collections,
   copy,
   currencyCode,
   locale,
@@ -78,6 +92,15 @@ export function buildStoreLlms({
       )
     ),
     ...section(
+      copy.collections,
+      collections.map((entry) =>
+        withAbout(
+          `- [${linkText(entry.name)}](${url(localizePath(entry.path, locale))})`,
+          entry.description
+        )
+      )
+    ),
+    ...section(
       copy.pages,
       pages.map(
         (entry) =>
@@ -86,14 +109,14 @@ export function buildStoreLlms({
     ),
     ...section(
       copy.promotions,
-      promotions.map((entry) => {
-        const link = `- [${linkText(entry.name)}](${url(
-          localizePath(promotionPath(entry.slug), locale)
-        )})`;
-        const about = oneLine(entry.description);
-
-        return about === "" ? link : `${link}: ${about}`;
-      })
+      promotions.map((entry) =>
+        withAbout(
+          `- [${linkText(entry.name)}](${url(
+            localizePath(promotionPath(entry.slug), locale)
+          )})`,
+          entry.description
+        )
+      )
     ),
     ...section(
       copy.articles,

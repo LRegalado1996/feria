@@ -3,13 +3,10 @@ import { and, asc, eq, ne, type SQL, sql } from "drizzle-orm";
 
 import type { Locale } from "@/lib/i18n/config";
 import { pickTranslation } from "@/lib/i18n/pick-translation";
-import {
-  type CreatePageValues,
-  isPageSlug,
-  type UpdatePageValues,
-} from "@/lib/schemas/page";
+import type { CreatePageValues, UpdatePageValues } from "@/lib/schemas/page";
 import type { DatabaseClient } from "@/server/db";
-import { category, page, pageTranslation, store } from "@/server/db/schema";
+import { page, pageTranslation, store } from "@/server/db/schema";
+import { assertAddressFree } from "@/server/services/address-space";
 import { lockStoreCategories } from "@/server/services/category";
 import { findHomePageId, lockStorePages } from "@/server/services/page";
 
@@ -92,51 +89,6 @@ export async function listPages(db: DatabaseClient, { storeId }: StoreScope) {
 export type StorePageRow = Awaited<ReturnType<typeof listPages>>[number];
 
 /**
- * Refuses an address the site already answers: one of the site's own
- * paths, a category's or a group's, or another page's (FER-060: pages,
- * groups and categories share `/<slug>`). Read under the categories' lock,
- * which a new category takes too, so neither side can take an address the
- * other is taking.
- */
-async function assertSlugFree(
-  tx: DatabaseClient,
-  {
-    excludeId,
-    slug,
-    storeId,
-  }: StoreScope & { excludeId: number | null; slug: string }
-) {
-  if (!isPageSlug(slug)) {
-    throw new ORPCError("BAD_REQUEST", {
-      message: "That address is one the site uses",
-    });
-  }
-
-  const [categoryTaken] = await tx
-    .select({ id: category.id })
-    .from(category)
-    .where(and(eq(category.storeId, storeId), eq(category.slug, slug)))
-    .limit(1);
-  const [pageTaken] = await tx
-    .select({ id: page.id })
-    .from(page)
-    .where(
-      and(
-        eq(page.storeId, storeId),
-        eq(page.slug, slug),
-        excludeId === null ? undefined : ne(page.id, excludeId)
-      )
-    )
-    .limit(1);
-
-  if (categoryTaken || pageTaken) {
-    throw new ORPCError("CONFLICT", {
-      message: "Another page or category already has that address",
-    });
-  }
-}
-
-/**
  * A page's words: Spanish always, English while it has a name (without one
  * its row goes, and the storefront shows the Spanish).
  */
@@ -201,7 +153,9 @@ async function writePageTexts(
 
 /**
  * Creates a page of the store (FER-060) with no blocks yet: its address is
- * checked free under the pages' and the categories' locks.
+ * checked free (`assertAddressFree`: the site's own paths, the categories,
+ * the other pages and the lists share `/<slug>`) under the pages' and the
+ * categories' locks.
  */
 export async function createPage(
   tx: DatabaseClient,
@@ -209,7 +163,7 @@ export async function createPage(
 ) {
   await lockStorePages(tx, storeId);
   await lockStoreCategories(tx, storeId);
-  await assertSlugFree(tx, { excludeId: null, slug: values.slug, storeId });
+  await assertAddressFree(tx, { owner: null, slug: values.slug, storeId });
   const [created] = await tx
     .insert(page)
     .values({
@@ -259,8 +213,8 @@ export async function updatePage(
   }
 
   if (values.slug !== found.slug) {
-    await assertSlugFree(tx, {
-      excludeId: found.id,
+    await assertAddressFree(tx, {
+      owner: { id: found.id, kind: "page" },
       slug: values.slug,
       storeId,
     });

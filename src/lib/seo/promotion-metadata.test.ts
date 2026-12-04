@@ -5,10 +5,8 @@ import { es } from "@/content/es";
 import type { Locale } from "@/lib/i18n/config";
 
 import {
-  PROMOTION_SHARE_PHOTOS,
   type PromotionWords,
   promotionSearchTexts,
-  promotionSharePhotos,
 } from "./promotion-metadata";
 
 /** The space a formatted price keeps between the currency and the amount. */
@@ -98,42 +96,4 @@ describe("promotionSearchTexts", () => {
       expect(texts(locale, { name: " " }).cardAlt).toBe(alt);
     }
   );
-});
-
-describe("promotionSharePhotos", () => {
-  function makeArticle(
-    url: string | null,
-    isAvailable = true
-  ): { cover: { url: string } | null; isAvailable: boolean } {
-    return { cover: url === null ? null : { url }, isAvailable };
-  }
-
-  test("takes the first photo of each article on sale, in their order, skipping the sold out and those without one", () => {
-    expect(
-      promotionSharePhotos([
-        makeArticle("/a.jpg"),
-        makeArticle("/agotado.jpg", false),
-        makeArticle(null),
-        makeArticle("/b.jpg"),
-      ])
-    ).toEqual(["/a.jpg", "/b.jpg"]);
-  });
-
-  test("takes at most four: a square of them", () => {
-    const articles = ["/1.jpg", "/2.jpg", "/3.jpg", "/4.jpg", "/5.jpg"].map(
-      (url) => makeArticle(url)
-    );
-
-    expect(PROMOTION_SHARE_PHOTOS).toBe(4);
-    expect(promotionSharePhotos(articles)).toEqual([
-      "/1.jpg",
-      "/2.jpg",
-      "/3.jpg",
-      "/4.jpg",
-    ]);
-  });
-
-  test("a promotion with none to show has no photos", () => {
-    expect(promotionSharePhotos([makeArticle(null)])).toEqual([]);
-  });
 });

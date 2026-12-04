@@ -170,6 +170,45 @@ describe("StorePageSections", () => {
     ).toEqual([["Ver todo: Aros", "/bijouterie/aros"]]);
   });
 
+  test.each([
+    ["es", "Ver todo: Ojo turco", "/ojo-turco"],
+    ["en", "See all: Ojo turco", "/en/ojo-turco"],
+  ] as const)(
+    "in %s, a list's row is named after it and leads to its page, like a category's (FER-097)",
+    (locale, viewAll, href) => {
+      const { sections } = setup({
+        locale,
+        sections: [
+          {
+            articles: [makeArticle()],
+            collection: {
+              id: 8,
+              lang: "es",
+              name: "Ojo turco",
+              path: "/ojo-turco",
+            },
+            key: "collection:8",
+            kind: "collection",
+          },
+        ],
+      });
+
+      expect(sections().map((section) => section.dataset.kind)).toEqual([
+        "collection",
+      ]);
+      const heading = screen.getByRole("heading", { level: 2 });
+      expect(heading).toHaveTextContent("Ojo turco");
+      expect(heading).toHaveAttribute("lang", "es");
+      expect(screen.getByRole("link", { name: viewAll })).toHaveAttribute(
+        "href",
+        href
+      );
+      expect(
+        screen.getByRole("link", { name: "Anillo sello" })
+      ).toBeInTheDocument();
+    }
+  );
+
   test("marks a category's name with its own language, which may not be the page's", () => {
     setup({ locale: "en" });
 

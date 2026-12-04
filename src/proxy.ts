@@ -108,9 +108,10 @@ async function decideLaunch(
 
 /**
  * What the store's addresses say of a page request, before its route
- * starts a response it could no longer change (FER-069): a page or a
- * category the address names goes on to its route; an address that names
- * nothing is the store's not-found page with a real 404; the home's own
+ * starts a response it could no longer change (FER-069): a page, a
+ * published list (FER-096) or a category the address names goes on to its
+ * route; an address that names nothing is the store's not-found page with
+ * a real 404; the home's own
  * address (FER-070) and a category asked for outside its group lead where
  * they are. Only a page let through is answered from the addresses the
  * proxy keeps: anything else asks a read that started after the request
@@ -199,8 +200,8 @@ function routeByLanguage(
  * Four jobs. `/api` requests are stamped for logging. Every page request
  * passes the coming-soon switch first (`decideLaunch`), the one access
  * decision made here, on a session the proxy validates itself. An address
- * of the store's own pages, groups and categories is then checked against
- * them (`answerByAddress`), since their routes stream and cannot change
+ * of the store's own pages, lists, groups and categories is then checked
+ * against them (`answerByAddress`), since their routes stream and cannot change
  * the status once they find out. Then it gets its language from the URL:
  * pages live under `app/[locale]`, Spanish is served without a prefix and
  * English under `/en`. So an unprefixed path is rewritten to its Spanish

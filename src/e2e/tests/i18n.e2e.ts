@@ -315,9 +315,9 @@ test.describe("Languages, signed in", () => {
     });
   }
 
-  for (const { path, signOut } of [
-    { path: "/admin", signOut: "Cerrar sesión" },
-    { path: "/en/admin", signOut: "Sign out" },
+  for (const { last, path, signOut } of [
+    { last: "Métricas", path: "/admin", signOut: "Cerrar sesión" },
+    { last: "Metrics", path: "/en/admin", signOut: "Sign out" },
   ]) {
     test(`the menu of ${path} fits a phone: nothing is cut off and the page does not scroll sideways`, async ({
       authenticatedPage: page,
@@ -330,6 +330,14 @@ test.describe("Languages, signed in", () => {
       await admin.expectNoHorizontalScroll();
       await admin.openMenu();
 
+      await expect(admin.getButton(signOut)).toBeInViewport({ ratio: 1 });
+      await expect(admin.localeToggle()).toBeInViewport({ ratio: 1 });
+
+      // The sections scroll between the logo and the foot (FER-095): the
+      // last one is reached and the foot stays whole in view meanwhile.
+      const lastSection = admin.menu().getByRole("link", { name: last });
+      await lastSection.scrollIntoViewIfNeeded();
+      await expect(lastSection).toBeInViewport({ ratio: 1 });
       await expect(admin.getButton(signOut)).toBeInViewport({ ratio: 1 });
       await expect(admin.localeToggle()).toBeInViewport({ ratio: 1 });
       await admin.expectNoHorizontalScroll();

@@ -345,6 +345,12 @@ test.describe("Home curation", () => {
       priceAmount: 79_000,
       title: `Anillo ${tag}`,
     });
+    // "Agregar bloque" offers the store's lists too (FER-097), this one or
+    // any other spec's.
+    await db.seed.createCollection({
+      nameEs: `Lista ${tag}`,
+      slug: `lista-${tag}`,
+    });
     // A home that already holds the block (a seeded database) starts
     // without it; the fixture saves the order back when the test ends.
     const before = await homeEdit.read();
@@ -361,12 +367,12 @@ test.describe("Home curation", () => {
     const rows = home.getByTestId("home-layout-rows");
     const store = new StorePage(page);
 
-    // The one block the home can be given: its rows are all there already.
     const picker = rows.getByRole("combobox", { name: "Bloque para agregar" });
-    await expect(picker.getByRole("option")).toHaveText([
-      "Elegí…",
-      "Cómo comprar",
-    ]);
+    const offered = picker.getByRole("option", {
+      exact: true,
+      name: "Cómo comprar",
+    });
+    await expect(offered).toHaveCount(1);
     await picker.selectOption({ label: "Cómo comprar" });
     await rows.getByRole("button", { name: "Agregar bloque" }).click();
 
@@ -375,9 +381,8 @@ test.describe("Home curation", () => {
     await expect(first).toContainText(
       "Los pasos para comprar, del catálogo al pago."
     );
-    await expect(
-      rows.getByText("No hay más bloques para agregar.")
-    ).toBeVisible();
+    // Once on the page, it is offered no more.
+    await expect(offered).toHaveCount(0);
     // Drawn in the preview before it is saved.
     await expect(
       home.preview().getByRole("region", { name: "Cómo comprar" })

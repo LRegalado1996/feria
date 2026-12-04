@@ -1,4 +1,6 @@
+import type { RuntimeCache } from "@vercel/functions";
 import { describe, expect, test, vi } from "vitest";
+import type { z } from "zod";
 
 import type { StoreAddresses } from "@/lib/catalog/store-address";
 import { db } from "@/server/db";
@@ -6,7 +8,7 @@ import { IDLE_TIMEOUT_MS } from "@/server/db/connect-retry";
 import { createMockDatabase, type MockDatabase } from "@/server/test/context";
 import { renderQuery } from "@/server/test/render-sql";
 
-import type { Answer } from "./region-copy";
+import type { Answer, createRegionCopy } from "./region-copy";
 import {
   ADDRESSES_STATEMENT_TIMEOUT_MS,
   ADDRESSES_TIMEOUT_MS,
@@ -26,7 +28,7 @@ vi.mock("@/lib/sentry", () => ({ captureExceptionWithScope }));
 
 // The region's copies are `region-copy.test.ts`'s: here, which one is asked
 // for and under what. Both go to the database, as they do off Vercel.
-const { copy } = vi.hoisted(() => {
+const { copy, kept } = vi.hoisted(() => {
   const ask = async (
     _key: string,
     read: () => Promise<unknown>
@@ -35,10 +37,19 @@ const { copy } = vi.hoisted(() => {
     value: await read(),
   });
 
-  return { copy: { read: vi.fn(ask), refresh: vi.fn(ask) } };
+  // What the module says a copy looks like, once, as it loads.
+  const kept: { schema: z.ZodType<StoreAddresses | null> }[] = [];
+
+  return { copy: { read: vi.fn(ask), refresh: vi.fn(ask) }, kept };
 });
 
-vi.mock("./region-copy", () => ({ regionCopyOf: () => copy }));
+vi.mock("./region-copy", () => ({
+  regionCopyOf: (options: { schema: z.ZodType<StoreAddresses | null> }) => {
+    kept.push(options);
+
+    return copy;
+  },
+}));
 
 const TTL = 5000;
 const TIMEOUT = 2000;
@@ -47,6 +58,7 @@ const TIMEOUT = 2000;
 function makeAddresses(slug: string): StoreAddresses {
   return {
     categories: [{ path: `/${slug}`, slug }],
+    collections: [],
     pages: [],
     promotions: [],
   };
@@ -352,6 +364,67 @@ describe("createStoreAddressBook: the region's copy", () => {
   });
 });
 
+describe("the region's copy of the addresses", () => {
+  /** A server's read while the region holds `stored`, as another wrote it. */
+  async function setupCopy(stored: Partial<StoreAddresses>) {
+    const [options] = kept;
+
+    if (!options) {
+      throw new Error("The addresses keep no copy in the region");
+    }
+
+    const actual = await vi.importActual<{
+      createRegionCopy: typeof createRegionCopy;
+    }>("./region-copy");
+    const region: RuntimeCache = {
+      delete: vi.fn<RuntimeCache["delete"]>(),
+      expireTag: vi.fn<RuntimeCache["expireTag"]>(),
+      get: async () =>
+        await Promise.resolve(
+          structuredClone({ askedAt: Date.now(), value: stored })
+        ),
+      set: vi.fn<RuntimeCache["set"]>(),
+    };
+    const database = vi.fn(async () => await Promise.resolve(FIRST));
+    const regionCopy = actual.createRegionCopy({
+      background: () => {},
+      cache: () => region,
+      now: () => Date.now(),
+      report: vi.fn<(error: unknown) => void>(),
+      schema: options.schema,
+      tag: "store-addresses",
+    });
+
+    return {
+      database,
+      read: async () => await regionCopy.read("2026-12-04", database),
+    };
+  }
+
+  test("written by the previous deployment, with no lists (FER-096), answers nothing: the database is asked", async () => {
+    const { collections: _none, ...previous } = SECOND;
+    const { database, read } = await setupCopy(previous);
+
+    // Read as it is, every published list would look like no page at all.
+    await expect(read()).resolves.toMatchObject({
+      isCopy: false,
+      value: FIRST,
+    });
+    expect(database).toHaveBeenCalledOnce();
+  });
+
+  test("keeps the published lists another server read, and the database is not asked", async () => {
+    const addresses = { ...SECOND, collections: ["ojo-turco", "verano"] };
+    const { database, read } = await setupCopy(addresses);
+
+    await expect(read()).resolves.toMatchObject({
+      isCopy: true,
+      value: addresses,
+    });
+    expect(database).not.toHaveBeenCalled();
+  });
+});
+
 describe("currentStoreAddresses and storeAddressesSince", () => {
   // One test: the book they read is the module's own, remembered across calls.
   test("read the store's addresses through the service, under a server-side limit, and trust them for the window", async () => {
@@ -366,7 +439,10 @@ describe("currentStoreAddresses and storeAddressesSince", () => {
     tx.query.store.findFirst
       .mockRejectedValueOnce(outage)
       .mockResolvedValueOnce({ categories: [], homePageId: null, id: 7 });
-    tx.$["select.where"].mockResolvedValue([{ slug: "combo" }]);
+    // The published lists, then the promotions of the day.
+    tx.$["select.where"]
+      .mockResolvedValueOnce([{ slug: "ojo-turco" }])
+      .mockResolvedValueOnce([{ slug: "combo" }]);
 
     await expect(currentStoreAddresses()).resolves.toBeNull();
     expect(captureExceptionWithScope).toHaveBeenCalledExactlyOnceWith(outage, {
@@ -375,6 +451,7 @@ describe("currentStoreAddresses and storeAddressesSince", () => {
 
     await expect(storeAddressesSince(Date.now() + 1)).resolves.toEqual({
       categories: [],
+      collections: ["ojo-turco"],
       pages: [],
       promotions: ["combo"],
     });
@@ -389,7 +466,7 @@ describe("currentStoreAddresses and storeAddressesSince", () => {
       expect.any(Function)
     );
     // The promotions that run on the store's day, not UTC's.
-    expect(renderQuery(tx.$["select.where"].mock.calls[0]?.[0]).params).toEqual(
+    expect(renderQuery(tx.$["select.where"].mock.calls[1]?.[0]).params).toEqual(
       [7, true, "2026-11-25", "2026-11-25"]
     );
     expect(database.$.transaction.mock.calls).toEqual([

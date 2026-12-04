@@ -2,11 +2,13 @@ import { connection } from "next/server";
 
 import { getDictionary } from "@/content";
 import { isLocale } from "@/lib/i18n/config";
+import { collectionLead } from "@/lib/seo/collection-metadata";
 import { buildStoreLlms } from "@/lib/seo/llms";
 import { siteOrigin } from "@/lib/seo/origin";
 import { promotionSearchTexts } from "@/lib/seo/promotion-metadata";
 import { businessDay } from "@/lib/utils/format";
 import { db } from "@/server/db";
+import { listIndexableCollections } from "@/server/services/collection-page";
 import { listIndexablePages } from "@/server/services/page-settings";
 import { listRunningPromotionPages } from "@/server/services/promotion-page";
 import {
@@ -28,9 +30,10 @@ function notFound() {
 
 /**
  * The store's `llms.txt` (FER-024), at `/llms.txt` and `/en/llms.txt`: its
- * name, tagline, categories and published articles as Markdown for AI
- * assistants. Read at request time, so a new article is listed at once and
- * the build needs no database. A language the site does not speak is a 404.
+ * name, tagline, categories, lists (FER-096), pages, promotions and
+ * published articles as Markdown for AI assistants. Read at request time, so
+ * a new article is listed at once and the build needs no database. A
+ * language the site does not speak is a 404.
  */
 export async function GET(_request: Request, { params }: LlmsContext) {
   const { locale } = await params;
@@ -47,22 +50,30 @@ export async function GET(_request: Request, { params }: LlmsContext) {
     return notFound();
   }
 
-  const [articles, categories, pages, promotions] = await Promise.all([
-    listIndexableArticles(db, { storeId: store.id }),
-    listIndexableCategories(db, { locale, storeId: store.id }),
-    listIndexablePages(db, { locale, storeId: store.id }),
-    // By the store's day, not UTC's (FER-093): a promotion's last day
-    // lasts until the store's midnight, as the cart applies it.
-    listRunningPromotionPages(db, {
-      locale,
-      storeId: store.id,
-      today: businessDay(new Date()),
-    }),
-  ]);
+  const [articles, categories, collections, pages, promotions] =
+    await Promise.all([
+      listIndexableArticles(db, { storeId: store.id }),
+      listIndexableCategories(db, { locale, storeId: store.id }),
+      listIndexableCollections(db, { locale, storeId: store.id }),
+      listIndexablePages(db, { locale, storeId: store.id }),
+      // By the store's day, not UTC's (FER-093): a promotion's last day
+      // lasts until the store's midnight, as the cart applies it.
+      listRunningPromotionPages(db, {
+        locale,
+        storeId: store.id,
+        today: businessDay(new Date()),
+      }),
+    ]);
   const dictionary = getDictionary(locale);
   const body = buildStoreLlms({
     articles,
     categories,
+    // Each with what it is, as its page says it.
+    collections: collections.map((entry) => ({
+      description: collectionLead(entry, locale),
+      name: entry.name,
+      path: entry.path,
+    })),
     copy: dictionary.seo.llms,
     currencyCode: store.currencyCode,
     locale,

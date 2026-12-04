@@ -2,7 +2,14 @@
 
 import { Menu, X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
-import { createContext, type ReactNode, use, useEffect, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  use,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { Button } from "@/app/_components/atoms/button";
 import { followedLink } from "@/lib/admin/followed-link";
@@ -27,12 +34,15 @@ export interface AdminMenuProps {
  * opened by `AdminMenuButton` in the page's top bar. A modal dialog: it
  * traps focus, closes on Escape, on the dimmed area, on its close button and
  * on choosing a link (a section, the language), and gives focus back to the
- * button that opened it. It never shows from `md` up, where the sidebar has
- * the same sections, and closes if the window widens past it while open.
+ * button that opened it. It opens with the page's own section in view,
+ * however far down the sections' scroll it is. It never shows from `md` up,
+ * where the sidebar has the same sections, and closes if the window widens
+ * past it while open.
  */
 function AdminMenu({ children, panel }: AdminMenuProps) {
   const { admin } = useDictionary();
   const [open, setOpen] = useState(false);
+  const content = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) {
@@ -83,6 +93,13 @@ function AdminMenu({ children, panel }: AdminMenuProps) {
                 setOpen(false);
               }
             }}
+            onOpenAutoFocus={() => {
+              // Focus still goes to the close button, which scrolls nothing.
+              content.current
+                ?.querySelector('[aria-current="page"]')
+                ?.scrollIntoView({ block: "nearest" });
+            }}
+            ref={content}
           >
             <DialogPrimitive.Title className="sr-only">
               {admin.shell.menu}

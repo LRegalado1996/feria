@@ -60,7 +60,7 @@ describe("useSavePageLayout", () => {
     });
   });
 
-  test("rejects a refused order with its code, leaving the home and the report to the screen", async () => {
+  test("rejects a refused order with its code and reads the pages again, for what it named may be gone; the report is the screen's", async () => {
     const { invalidateQueries, metas, result } = setup({ fails: true });
 
     await expect(result.current.mutateAsync(INPUT)).rejects.toMatchObject({
@@ -68,7 +68,19 @@ describe("useSavePageLayout", () => {
       message: "Article not found",
     });
 
-    expect(invalidateQueries).not.toHaveBeenCalled();
+    expect(invalidateQueries).toHaveBeenCalledExactlyOnceWith({
+      queryKey: pageCurationKey(),
+    });
     expect(metas()).toEqual([{ suppressGlobalErrorReport: true }]);
+  });
+
+  test("a refused order is refused at once, though the pages cannot be read again", async () => {
+    const { invalidateQueries, result } = setup({ fails: true });
+    // The server is down: the read is tried again and again.
+    invalidateQueries.mockReturnValue(new Promise<never>(() => {}));
+
+    await expect(result.current.mutateAsync(INPUT)).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
   });
 });

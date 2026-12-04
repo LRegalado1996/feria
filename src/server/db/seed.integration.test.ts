@@ -10,6 +10,7 @@ import {
   banner,
   bannerTranslation,
   category,
+  collection,
   comingSoon,
   featuredProduct,
   page,
@@ -25,6 +26,7 @@ import {
   storeTranslation,
   user,
 } from "@/server/db/schema";
+import { createCollection } from "@/server/services/collection";
 import { isComingSoonPublished } from "@/server/services/coming-soon";
 import { findHomePageId } from "@/server/services/page";
 import { theStoreId } from "@/server/test/one-store";
@@ -52,7 +54,8 @@ async function runSeed(tx: DatabaseClient) {
 
 /**
  * The store as a fresh database has it: no texts, no catalog, no home
- * curation (FER-020) and no coming-soon page (so closed, FER-034).
+ * curation (FER-020), no coming-soon page (so closed, FER-034) and no list
+ * (FER-095).
  * Articles first, since a category that still has one cannot be deleted;
  * they take the curated rows with them, and the banners their places in a
  * page's cover. The home page's sequence goes whole, its curated places
@@ -70,6 +73,8 @@ async function emptyStore(tx: DatabaseClient, storeId: number) {
     .where(eq(pageSection.pageId, own?.homePageId ?? 0));
   await tx.delete(banner).where(eq(banner.storeId, storeId));
   await tx.delete(comingSoon).where(eq(comingSoon.storeId, storeId));
+  // A list holds an address the seed may want (FER-095).
+  await tx.delete(collection).where(eq(collection.storeId, storeId));
   await tx.delete(product).where(eq(product.storeId, storeId));
   await tx.delete(attribute).where(eq(attribute.storeId, storeId));
   await tx.delete(category).where(eq(category.storeId, storeId));
@@ -657,6 +662,68 @@ test("adds the example page at /regalos: published, off the header, its cover, i
         { locale: "en", name: "Christmas gifts" },
       ],
     });
+
+    throw new Error(ROLLED_BACK);
+  });
+
+  await expect(run).rejects.toThrow(ROLLED_BACK);
+});
+
+test("leaves the example page out when a list holds /regalos, the list as it was (FER-095)", async () => {
+  const run = db.transaction(async (tx) => {
+    const storeId = await theStoreId(tx);
+    await emptyStore(tx, storeId);
+    const list = await createCollection(tx, {
+      storeId,
+      values: { nameEn: null, nameEs: "Regalos" },
+    });
+
+    const result = await runSeed(tx);
+
+    // The rest of the seed still runs; `createPage` would have refused the
+    // address and failed the whole run.
+    expect(list.slug).toBe("regalos");
+    expect(result.examplePage).toBe(false);
+    expect(result.createdArticles).toBe(49);
+    expect(
+      await tx.query.page.findFirst({
+        columns: { id: true },
+        where: and(eq(page.storeId, storeId), eq(page.slug, "regalos")),
+      })
+    ).toBeUndefined();
+    expect(
+      await tx
+        .select({ id: collection.id, slug: collection.slug })
+        .from(collection)
+        .where(eq(collection.storeId, storeId))
+    ).toEqual([{ id: list.id, slug: "regalos" }]);
+
+    throw new Error(ROLLED_BACK);
+  });
+
+  await expect(run).rejects.toThrow(ROLLED_BACK);
+});
+
+test("seeds no catalog when a list holds one of its categories' addresses (FER-095)", async () => {
+  const run = db.transaction(async (tx) => {
+    const storeId = await theStoreId(tx);
+    await emptyStore(tx, storeId);
+    await createCollection(tx, {
+      storeId,
+      values: { nameEn: null, nameEs: "Aros" },
+    });
+
+    const result = await runSeed(tx);
+
+    // Seeded whole or not at all: a category at the list's address would
+    // never be reached at its own.
+    expect(result.createdArticles).toBe(0);
+    expect(
+      await tx
+        .select({ slug: category.slug })
+        .from(category)
+        .where(eq(category.storeId, storeId))
+    ).toEqual([]);
 
     throw new Error(ROLLED_BACK);
   });

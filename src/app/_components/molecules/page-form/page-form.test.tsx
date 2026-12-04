@@ -337,7 +337,7 @@ describe("PageForm", () => {
     await waitFor(() => {
       expect(field("Address")).toHaveAccessibleDescription(
         expect.stringContaining(
-          "Another page or a category already has that address."
+          "Another page, list or category already has that address."
         )
       );
     });

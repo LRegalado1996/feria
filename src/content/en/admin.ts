@@ -533,6 +533,9 @@ export const admin: Dictionary["admin"] = {
       coverEmpty: "There are no banners in the cover.",
       coverHint: "The order the banners of the top carousel go through.",
       down: "Move down: {name}",
+      draftListNote:
+        "It's a draft: it doesn't show on the store until you publish it.",
+      draftListRow: "List (draft): {name}",
       errors: {
         featuredCount: "Choose none, or 2 to 16 featured articles.",
         save: "We couldn't save the order. Your changes are still here: try again.",
@@ -542,7 +545,8 @@ export const admin: Dictionary["admin"] = {
       featured: "Featured",
       featuredHint: "Choose 2 to 16 articles, or none.",
       full: "There are {max} already: remove one to add another.",
-      hint: "Under the cover, from top to bottom: the categories, the best sellers, the featured articles, the banners between rows, the spotlights and the “How to buy” block.",
+      hint: "Under the cover, from top to bottom: the categories, the lists, the best sellers, the featured articles, the banners between rows, the spotlights and the “How to buy” block.",
+      listRow: "List: {name}",
       none: "None yet.",
       pending: "Saving…",
       remove: "Remove: {name}",
@@ -663,7 +667,7 @@ export const admin: Dictionary["admin"] = {
         seoTitleTooLong: "Use up to 70 characters.",
         slugInvalid:
           "Use lowercase letters, numbers and hyphens, and an address the store does not use.",
-        slugTaken: "Another page or a category already has that address.",
+        slugTaken: "Another page, list or category already has that address.",
       },
       fields: {
         homeNoHeader:
@@ -809,6 +813,7 @@ export const admin: Dictionary["admin"] = {
   storeSections: {
     categories: "Categories",
     filters: "Filters",
+    lists: "Lists",
     metrics: "Metrics",
     orders: "Orders",
     pages: "Pages",

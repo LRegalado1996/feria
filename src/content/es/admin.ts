@@ -549,6 +549,11 @@ export const admin = {
       coverEmpty: "No hay banners en la portada.",
       coverHint: "El orden en que pasan los banners del carrusel de arriba.",
       down: "Bajar: {name}",
+      // A list's row (FER-097) in the order and among the blocks to add: a
+      // draft is marked, and says under its name why it does not show.
+      draftListNote:
+        "Es un borrador: no aparece en la tienda hasta que la publiques.",
+      draftListRow: "Lista (borrador): {name}",
       errors: {
         featuredCount: "Elegí ninguno, o de 2 a 16 artículos destacados.",
         save: "No pudimos guardar el orden. Tus cambios siguen acá: probá de nuevo.",
@@ -558,11 +563,12 @@ export const admin = {
       featured: "Destacados",
       featuredHint: "Elegí de 2 a 16 artículos, o ninguno.",
       full: "Ya hay {max}: quitá uno para agregar otro.",
-      hint: "Debajo de la portada, de arriba hacia abajo: las categorías, los más vendidos, los destacados, los banners entre filas, las vidrieras y el bloque «Cómo comprar».",
+      hint: "Debajo de la portada, de arriba hacia abajo: las categorías, las listas, los más vendidos, los destacados, los banners entre filas, las vidrieras y el bloque «Cómo comprar».",
       // The "how to buy" block in the order's list (FER-076), and what it
       // says under its name: its words are the same on every page.
       howToBuy: "Cómo comprar",
       howToBuyNote: "Los pasos para comprar, del catálogo al pago.",
+      listRow: "Lista: {name}",
       none: "Ninguno todavía.",
       pending: "Guardando…",
       remove: "Quitar: {name}",
@@ -682,7 +688,8 @@ export const admin = {
         seoTitleTooLong: "Usá hasta 70 caracteres.",
         slugInvalid:
           "Usá letras minúsculas, números y guiones, y una dirección que la tienda no use.",
-        slugTaken: "Ya hay una página o una categoría en esa dirección.",
+        slugTaken:
+          "Ya hay una página, una lista o una categoría en esa dirección.",
       },
       fields: {
         homeNoHeader: "La home no va en el encabezado: el logo ya lleva ahí.",
@@ -829,6 +836,7 @@ export const admin = {
   storeSections: {
     categories: "Categorías",
     filters: "Filtros",
+    lists: "Listas",
     metrics: "Métricas",
     orders: "Pedidos",
     pages: "Páginas",

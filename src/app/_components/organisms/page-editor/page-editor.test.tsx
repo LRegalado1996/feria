@@ -15,6 +15,7 @@ import {
   makeHomeArticle,
   makeHomeBanner,
   makeHomeCategory,
+  makeHomeCollection,
   makeHomeCuration,
   makeHomePage,
   makeHomeSpotlight,
@@ -183,7 +184,7 @@ function setup({
     write === "conflict"
       ? createOrpcErrorHandler("page.update", {
           code: "CONFLICT",
-          message: "Another page or category already has that address",
+          message: "Another page, list or category already has that address",
           status: 409,
         })
       : answer("page.update", spies.update, others)
@@ -1651,6 +1652,238 @@ describe("PageEditor", () => {
   });
 });
 
+describe("PageEditor, the rows of the store's lists (FER-097)", () => {
+  /** The store's lists: one with an article, one with none, and a draft. */
+  function makeLists() {
+    return [
+      makeHomeCollection(),
+      makeHomeCollection({
+        id: 9,
+        nameEn: null,
+        nameEs: "Iniciales",
+        path: "/iniciales",
+        // A draft article: nothing to show.
+        productIds: [22],
+      }),
+      makeHomeCollection({
+        id: 10,
+        isPublished: false,
+        nameEn: "Summer",
+        nameEs: "Verano",
+        path: "/verano",
+      }),
+    ];
+  }
+
+  /** The editor's blocks to add, and what adding one takes. */
+  function addBlock() {
+    const add = within(screen.getByTestId("page-add-block"));
+
+    return {
+      add: async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+        await user.selectOptions(
+          add.getByRole("combobox", { name: "Block to add" }),
+          add.getByRole("option", { name })
+        );
+        await user.click(add.getByRole("button", { name: "Add block" }));
+      },
+      names: () =>
+        add.getAllByRole("option").map((option) => option.textContent),
+    };
+  }
+
+  test("on the home too, every list is offered in the lists' order, a draft marked; added, its row is named after it, goes after the rest and shows in the preview", async () => {
+    const { loaded, spies, user } = setup({
+      data: makeData({ collections: makeLists() }),
+    });
+    await loaded();
+    const { add, names } = addBlock();
+
+    expect(names()).toEqual([
+      "Choose…",
+      "How to buy",
+      "List: Evil eye",
+      "List: Iniciales",
+      "List (draft): Summer",
+    ]);
+    const preview = within(screen.getByTestId("store-page-preview"));
+    expect(preview.queryByRole("heading", { name: "Evil eye" })).toBeNull();
+
+    await add(user, "List: Evil eye");
+
+    const rows = screen.getAllByTestId("home-layout-rows-item");
+    // Nothing to say under its name: it shows.
+    expect(rows.at(-1)).toHaveTextContent(/^\d+List: Evil eye$/u);
+    expect(
+      preview.getByRole("heading", { level: 3, name: "Evil eye" })
+    ).toBeInTheDocument();
+
+    await user.click(
+      within(screen.getByTestId("admin-primary-action")).getByRole("button", {
+        name: "Save order",
+      })
+    );
+    await waitFor(() => {
+      expect(spies.saveLayout).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          sections: expect.arrayContaining([
+            { collectionId: 8, kind: "collection" },
+          ]),
+        })
+      );
+    });
+  });
+
+  test.each([
+    [
+      "List (draft): Summer",
+      "It's a draft: it doesn't show on the store until you publish it.",
+    ],
+    // A published list whose articles are all drafts.
+    ["List: Iniciales", "No published articles: not shown"],
+  ])(
+    "says under %s why its row shows nothing on the store",
+    async (name, note) => {
+      const { loaded, user } = setup({
+        data: makeData({ collections: makeLists() }),
+      });
+      await loaded();
+      const { add } = addBlock();
+
+      await add(user, name);
+
+      expect(
+        screen.getAllByTestId("home-layout-rows-item").at(-1)
+      ).toHaveTextContent(`${name}${note}`);
+    }
+  );
+
+  test("a row given can be taken out again, and the list is offered once more", async () => {
+    const { loaded, user } = setup({
+      data: makeData({
+        collections: makeLists(),
+        page: makeHomePage({ isHome: false }),
+        sections: [{ collectionId: 8, kind: "collection" }],
+      }),
+    });
+    await loaded();
+    const { names } = addBlock();
+    expect(names()).not.toContain("List: Evil eye");
+
+    await user.click(
+      screen.getByRole("button", { name: "Remove: List: Evil eye" })
+    );
+
+    expect(screen.queryAllByTestId("home-layout-rows-item")).toEqual([]);
+    expect(names()).toContain("List: Evil eye");
+  });
+
+  test("in Spanish, a list is named in Spanish, its draft marked in Spanish", async () => {
+    const { loaded } = setup({
+      data: makeData({ collections: makeLists() }),
+      locale: "es",
+    });
+    await loaded();
+
+    expect(
+      within(screen.getByTestId("page-add-block"))
+        .getAllByRole("option")
+        .map((option) => option.textContent)
+    ).toEqual([
+      "Elegí…",
+      "Cómo comprar",
+      "Lista: Ojo turco",
+      "Lista: Iniciales",
+      "Lista (borrador): Verano",
+    ]);
+  });
+
+  test("an order refused because its list was deleted elsewhere loses its row, and the next save goes through", async () => {
+    const page = makeHomePage({ isHome: false });
+    const { loaded, spies, user } = setup({
+      data: makeData({
+        collections: makeLists(),
+        page,
+        sections: [
+          { collectionId: 8, kind: "collection" },
+          { kind: "featured" },
+        ],
+      }),
+    });
+    await loaded();
+    // Another tab deletes "Evil eye": its row goes with it, and the server
+    // refuses the order this tab still holds.
+    spies.get.mockReturnValue(
+      makeData({
+        collections: makeLists().slice(1),
+        page,
+        sections: [{ kind: "featured" }],
+      })
+    );
+    server.use(
+      createOrpcErrorHandler("page.saveLayout", {
+        code: "NOT_FOUND",
+        message: "List not found",
+        status: 404,
+      })
+    );
+    const save = within(screen.getByTestId("admin-primary-action")).getByRole(
+      "button",
+      { name: "Save order" }
+    );
+
+    await user.click(save);
+
+    expect(
+      await screen.findByText(
+        "We couldn't save the order. Your changes are still here: try again."
+      )
+    ).toBeVisible();
+    await waitFor(() => {
+      expect(listed("home-layout-rows-item")).toEqual(["Featured"]);
+    });
+
+    server.use(createOrpcHandler("page.saveLayout", spies.saveLayout));
+    await user.click(save);
+
+    await waitFor(() => {
+      expect(spies.saveLayout).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ sections: [{ kind: "featured" }] })
+      );
+    });
+  });
+
+  test("a row added and not saved goes once its list is gone", async () => {
+    const { loaded, refresh, user } = setup({
+      data: makeData({
+        collections: makeLists(),
+        page: makeHomePage({ isHome: false }),
+        sections: [{ kind: "featured" }],
+      }),
+    });
+    await loaded();
+    const { add } = addBlock();
+    await add(user, "List: Evil eye");
+    await add(user, "List: Iniciales");
+
+    // Evil eye deleted in another tab: kept, every save would be refused.
+    await refresh(
+      makeData({
+        collections: makeLists().slice(1),
+        page: makeHomePage({ isHome: false }),
+        sections: [{ kind: "featured" }],
+      })
+    );
+
+    await waitFor(() => {
+      expect(listed("home-layout-rows-item")).toEqual([
+        "Featured",
+        "List: Iniciales",
+      ]);
+    });
+  });
+});
+
 describe("PageEditor on a page that is not the home (FER-060)", () => {
   const GIFTS = makeHomePage({
     id: 2,
@@ -1798,7 +2031,7 @@ describe("PageEditor on a page that is not the home (FER-060)", () => {
 
     expect(
       await within(settings).findByText(
-        "Another page or a category already has that address."
+        "Another page, list or category already has that address."
       )
     ).toBeInTheDocument();
     expect(reportError).not.toHaveBeenCalled();

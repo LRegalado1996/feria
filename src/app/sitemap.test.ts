@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   findIndexableStore: vi.fn(),
   listIndexableArticles: vi.fn(),
   listIndexableCategories: vi.fn(),
+  listIndexableCollections: vi.fn(),
   listIndexablePages: vi.fn(),
   listRunningPromotionPages: vi.fn(),
   readComingSoon: vi.fn(),
@@ -21,6 +22,10 @@ vi.mock("next/server", () => ({ connection: mocks.connection }));
 
 vi.mock("@/server/cache/coming-soon", () => ({
   readComingSoon: mocks.readComingSoon,
+}));
+
+vi.mock("@/server/services/collection-page", () => ({
+  listIndexableCollections: mocks.listIndexableCollections,
 }));
 
 vi.mock("@/server/services/page-settings", () => ({
@@ -44,6 +49,7 @@ const CHAIN_UPDATED = new Date("2026-11-11T10:00:00.000Z");
 const RINGS_PAGE_UPDATED = new Date("2026-11-13T10:00:00.000Z");
 const GIFTS_UPDATED = new Date("2026-11-14T10:00:00.000Z");
 const COMBO_UPDATED = new Date("2026-11-15T10:00:00.000Z");
+const EVIL_EYE_UPDATED = new Date("2026-11-16T10:00:00.000Z");
 
 /** One page in both languages, as the sitemap lists it. */
 function pair(spanish: string, english: string, lastModified: Date) {
@@ -59,6 +65,11 @@ function setup({
   articles = [
     { slug: "anillo-sello", updatedAt: RING_UPDATED },
     { slug: "cadena", updatedAt: CHAIN_UPDATED },
+  ],
+  collections = [
+    { name: "Ojo turco", path: "/ojo-turco", updatedAt: EVIL_EYE_UPDATED },
+    // Changed before the catalog did: dated by the catalog.
+    { name: "Verano", path: "/verano", updatedAt: STORE_UPDATED },
   ],
   categories = [
     {
@@ -85,6 +96,7 @@ function setup({
   ],
   store = { id: 7, updatedAt: STORE_UPDATED },
 }: {
+  collections?: { name: string; path: string; updatedAt: Date }[];
   pages?: { name: string; path: string; updatedAt: Date }[];
   promotions?: { name: string; slug: string; updatedAt: Date }[];
   articles?: { slug: string; updatedAt: Date }[];
@@ -107,11 +119,12 @@ function setup({
   mocks.listIndexableArticles.mockResolvedValue(articles);
   mocks.listIndexableCategories.mockResolvedValue(categories);
   mocks.listIndexablePages.mockResolvedValue(pages);
+  mocks.listIndexableCollections.mockResolvedValue(collections);
   mocks.listRunningPromotionPages.mockResolvedValue(promotions);
 }
 
 describe("sitemap", () => {
-  test("lists the store's home, all articles, its group and category pages and its articles in both languages, at request time", async () => {
+  test("lists the store's home, all articles, its group and category pages, its pages, lists and promotions, and its articles in both languages, at request time", async () => {
     vi.setSystemTime(new Date("2026-12-06T01:00:00.000Z"));
     setup();
 
@@ -132,6 +145,9 @@ describe("sitemap", () => {
       // The published pages built from sections but the home (FER-060).
       ...pair("/regalos", "/en/regalos", GIFTS_UPDATED),
       ...pair("/viejo", "/en/viejo", RING_UPDATED),
+      // The published lists holding a published article (FER-096).
+      ...pair("/ojo-turco", "/en/ojo-turco", EVIL_EYE_UPDATED),
+      ...pair("/verano", "/en/verano", RING_UPDATED),
       // Every running promotion's page (FER-093), on the store's day.
       ...pair("/promos/combo", "/en/promos/combo", COMBO_UPDATED),
       ...pair(
@@ -154,6 +170,10 @@ describe("sitemap", () => {
       locale: "es",
       storeId: 7,
     });
+    expect(mocks.listIndexableCollections).toHaveBeenCalledExactlyOnceWith(db, {
+      locale: "es",
+      storeId: 7,
+    });
     // 01:00 UTC on Dec 6 is still Dec 5 in Montevideo: the store's day.
     expect(mocks.listRunningPromotionPages).toHaveBeenCalledExactlyOnceWith(
       db,
@@ -162,7 +182,13 @@ describe("sitemap", () => {
   });
 
   test("dates the catalog of a store with no articles by the store itself", async () => {
-    setup({ articles: [], categories: [], pages: [], promotions: [] });
+    setup({
+      articles: [],
+      categories: [],
+      collections: [],
+      pages: [],
+      promotions: [],
+    });
 
     await expect(sitemap()).resolves.toEqual([
       ...pair("/", "/en", STORE_UPDATED),

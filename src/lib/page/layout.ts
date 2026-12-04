@@ -4,10 +4,15 @@ import {
   pageSectionKey,
 } from "@/lib/schemas/page";
 
-/** What a page's sequence can hold: the store's categories, its banners. */
+/**
+ * What a page's sequence can hold: the store's categories and lists, its
+ * banners and spotlights.
+ */
 export interface PageLayoutTargets {
   /** The store's categories, in their own order. */
   categoryIds: readonly number[];
+  /** The store's lists (FER-097), drafts included. */
+  collectionIds: readonly number[];
   /** The banners between the page's rows. */
   rowBannerIds: readonly number[];
   /** The article spotlights between the page's rows (FER-059). */
@@ -25,6 +30,7 @@ export interface PageLayoutTargets {
 interface SectionTargets {
   banners: ReadonlySet<number>;
   categories: ReadonlySet<number>;
+  collections: ReadonlySet<number>;
   spotlights: ReadonlySet<number>;
 }
 
@@ -34,10 +40,14 @@ interface SectionTargets {
  */
 function sectionTargetExists(
   section: PageSection,
-  { banners, categories, spotlights }: SectionTargets
+  { banners, categories, collections, spotlights }: SectionTargets
 ): boolean {
   if (section.kind === "category") {
     return categories.has(section.categoryId);
+  }
+
+  if (section.kind === "collection") {
+    return collections.has(section.collectionId);
   }
 
   if (section.kind === "banner") {
@@ -51,23 +61,33 @@ function sectionTargetExists(
 
 /**
  * A page's sequence under its cover (FER-020, FER-058), whole: the places
- * that were saved, in their order, less any whose category, banner or
+ * that were saved, in their order, less any whose category, list, banner or
  * spotlight is gone, then a banner or a spotlight of the page with no place
  * yet (one added in another tab). On the home (`fillIn`), a page never
  * saved opens on "best sellers", then "featured", then its categories, and
  * a category added since the last save comes after the rest, in the
  * categories' own order; another page holds only what it was given.
- * "How to buy" (FER-076) is never filled in: it is on a page, the home
- * too, only once the admin adds it. The admin's screen, its preview and
- * the storefront all read the sequence through here, so the three agree.
+ * "How to buy" (FER-076) and a list's row (FER-097) are never filled in:
+ * each is on a page, the home too, only once the admin adds it. The admin's
+ * screen, its preview and the storefront all read the sequence through
+ * here, so the three agree.
  */
 export function resolvePageSections(
   saved: readonly PageSection[],
-  { categoryIds, fillIn = true, rowBannerIds, spotlightIds }: PageLayoutTargets
+  {
+    categoryIds,
+    collectionIds,
+    fillIn = true,
+    rowBannerIds,
+    spotlightIds,
+  }: PageLayoutTargets
 ): PageSection[] {
-  const categories = new Set(categoryIds);
-  const banners = new Set(rowBannerIds);
-  const spotlights = new Set(spotlightIds);
+  const targets: SectionTargets = {
+    banners: new Set(rowBannerIds),
+    categories: new Set(categoryIds),
+    collections: new Set(collectionIds),
+    spotlights: new Set(spotlightIds),
+  };
   const placed = new Set<string>();
   const sections: PageSection[] = [];
   const place = (section: PageSection) => {
@@ -80,7 +100,7 @@ export function resolvePageSections(
   };
 
   for (const section of saved) {
-    if (sectionTargetExists(section, { banners, categories, spotlights })) {
+    if (sectionTargetExists(section, targets)) {
       place(section);
     }
   }

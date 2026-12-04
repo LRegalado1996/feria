@@ -5,12 +5,12 @@ import {
   banner,
   bannerTranslation,
   category,
-  page,
   pageCoverBanner,
   pageSection,
   product,
   productTranslation,
 } from "@/server/db/schema";
+import { takenAddresses } from "@/server/services/address-space";
 import { lockStoreCategories } from "@/server/services/category";
 import { createSpotlight, lockStorePages } from "@/server/services/page";
 import { createPage } from "@/server/services/page-settings";
@@ -52,8 +52,8 @@ export const SEED_PAGE = {
 
 /**
  * The example page (`SEED_PAGE`), only on a store where nothing answers its
- * address yet, so a second run, or a page or a category the admin put
- * there, is left alone. Answers whether it added it.
+ * address yet, so a second run, or a page, a category or a list the admin
+ * put there, is left alone. Answers whether it added it.
  */
 export async function seedPages(
   tx: DatabaseClient,
@@ -64,21 +64,20 @@ export async function seedPages(
   // this read would otherwise make `createPage` refuse it and fail the run.
   await lockStorePages(tx, storeId);
   await lockStoreCategories(tx, storeId);
-  const existing = await tx.query.page.findFirst({
-    columns: { id: true },
-    where: and(eq(page.storeId, storeId), eq(page.slug, SEED_PAGE.slug)),
-  });
+
+  // Pages, categories and lists share `/<slug>` (FER-060, FER-095): any of
+  // them there would make `createPage` refuse the address and fail the
+  // whole seed run.
+  if (
+    (await takenAddresses(tx, { owner: null, storeId })).has(SEED_PAGE.slug)
+  ) {
+    return false;
+  }
 
   const rows = await tx
     .select({ id: category.id, slug: category.slug })
     .from(category)
     .where(eq(category.storeId, storeId));
-
-  // Pages and categories share `/<slug>`: a category there would make
-  // `createPage` refuse the address and fail the whole seed run.
-  if (existing || rows.some((row) => row.slug === SEED_PAGE.slug)) {
-    return false;
-  }
 
   const created = await createPage(tx, {
     storeId,

@@ -231,8 +231,62 @@ describe("pageSectionKey", () => {
     [{ kind: "featured" }, "featured"],
     [{ kind: "spotlight", spotlightId: 51 }, "spotlight:51"],
     [{ kind: "how_to_buy" }, "how_to_buy"],
+    [{ collectionId: 8, kind: "collection" }, "collection:8"],
   ] as const)("%o is %s", (section, key) => {
     expect(pageSectionKey(section)).toBe(key);
+  });
+});
+
+describe("a list's row (FER-097)", () => {
+  /** A page's order holding `sections`, nothing else. */
+  function layout(sections: unknown[]) {
+    return {
+      coverBannerIds: [],
+      featuredProductIds: [],
+      rankingProductIds: [],
+      sections,
+    };
+  }
+
+  test("is a kind that names its list, as many lists as the page shows", () => {
+    expect(PAGE_SECTION_KINDS).toContain("collection");
+    expect(UNTARGETED_SECTION_KINDS).not.toContain("collection");
+    expect(
+      savePageLayoutSchema.parse(
+        layout([
+          { collectionId: 8, kind: "collection" },
+          { categoryId: 4, kind: "category" },
+          { collectionId: 9, kind: "collection" },
+        ])
+      ).sections
+    ).toEqual([
+      { collectionId: 8, kind: "collection" },
+      { categoryId: 4, kind: "category" },
+      { collectionId: 9, kind: "collection" },
+    ]);
+  });
+
+  test("a page's order refuses the same list twice", () => {
+    const parsed = savePageLayoutSchema.safeParse(
+      layout([
+        { collectionId: 8, kind: "collection" },
+        { collectionId: 8, kind: "collection" },
+      ])
+    );
+
+    expect(parsed.error?.issues.map((issue) => issue.message)).toEqual([
+      "Give each row and banner once",
+    ]);
+  });
+
+  test.each([
+    ["no list", { kind: "collection" }],
+    ["a list id of zero", { collectionId: 0, kind: "collection" }],
+    ["a list id as text", { collectionId: "8", kind: "collection" }],
+  ])("refuses a row with %s", (_case, section) => {
+    expect(savePageLayoutSchema.safeParse(layout([section])).success).toBe(
+      false
+    );
   });
 });
 

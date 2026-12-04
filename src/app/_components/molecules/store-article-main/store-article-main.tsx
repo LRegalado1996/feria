@@ -12,6 +12,7 @@ import type { Locale } from "@/lib/i18n/config";
 import { localizePath } from "@/lib/i18n/paths";
 import { cn } from "@/lib/utils";
 import type { Currency } from "@/lib/utils/format";
+import { paragraphsOf } from "@/lib/utils/paragraphs";
 
 /** What the top of an article's page shows of it. */
 export interface StoreArticleMainData {
@@ -45,25 +46,6 @@ export interface StoreArticleMainProps {
    * running promotion it is in, leading to its page (FER-092).
    */
   priceNote?: ReactNode;
-}
-
-/**
- * A description's paragraphs: split on blank lines, each trimmed, none
- * empty, keyed by their words and how often those came before.
- */
-function paragraphsOf(description: string): { key: string; text: string }[] {
-  const seen = new Map<string, number>();
-
-  return description
-    .split(/\n\s*\n/u)
-    .map((paragraph) => paragraph.trim())
-    .filter((paragraph) => paragraph !== "")
-    .map((text) => {
-      const count = seen.get(text) ?? 0;
-      seen.set(text, count + 1);
-
-      return { key: `${count}:${text}`, text };
-    });
 }
 
 /**

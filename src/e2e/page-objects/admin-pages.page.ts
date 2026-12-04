@@ -73,6 +73,19 @@ export class AdminPagesPage extends AdminPage {
     await expect(this.page.getByText(`«${name}» es la home.`)).toBeVisible();
   }
 
+  /**
+   * Opens the editor of the page `id` and waits until React owns it: the
+   * order's save button is enabled only once the page hydrated.
+   */
+  async openEditor(id: number): Promise<void> {
+    await this.goto(`/admin/pages/${String(id)}`);
+    await expect(
+      this.getByTestId("admin-primary-action")
+        .filter({ visible: true })
+        .getByRole("button", { name: "Guardar orden" })
+    ).toBeEnabled();
+  }
+
   /** The settings card of a page's editor. */
   settings(): Locator {
     return this.getByTestId("page-settings");
@@ -89,6 +102,11 @@ export class AdminPagesPage extends AdminPage {
       { input }
     );
     await expect(this.page.getByText("Ajustes guardados.")).toBeVisible();
+  }
+
+  /** The names of the blocks "Agregar bloque" offers. */
+  offeredBlocks(): Locator {
+    return this.getByTestId("page-add-block").getByRole("option");
   }
 
   /** Adds the block named `name` at the end of the page's order. */

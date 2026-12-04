@@ -2,8 +2,12 @@ import { describe, expect, test } from "vitest";
 
 import type { PageCurationData } from "@/lib/hooks/page";
 import type { SaveAnnouncementValues } from "@/lib/schemas/page";
-import { makeHomePage } from "@/test/factories/home-curation";
+import {
+  makeHomeCollection,
+  makeHomePage,
+} from "@/test/factories/home-curation";
 
+import { PAGE_ROW_MAX } from "./content";
 import { type PagePreviewDrafts, previewPageContent } from "./preview";
 
 type Article = PageCurationData["articles"][number];
@@ -85,6 +89,7 @@ function makeData(overrides: Partial<PageCurationData> = {}): PageCurationData {
         path: "/bijouterie/anillos",
       },
     ],
+    collections: [],
     coverBannerIds: [],
     currencyCode: "UYU",
     featuredProductIds: [],
@@ -386,6 +391,69 @@ describe("previewPageContent", () => {
     expect(section).toMatchObject({
       spotlight: { label: null, phrase: null },
     });
+  });
+
+  test("a list's row holds its published articles in its own order, up to twelve, and a draft list's shows nothing (FER-097)", () => {
+    const listed = Array.from({ length: PAGE_ROW_MAX + 1 }, (_, index) =>
+      makeArticle({ id: 100 + index })
+    );
+    const data = makeData({
+      // Another page than the home: only the blocks it was given.
+      page: makeHomePage({ isHome: false }),
+      articles: [
+        ...listed,
+        makeArticle({ id: 30, status: "draft" }),
+        makeArticle({ id: 31, isAvailable: false }),
+      ],
+      collections: [
+        makeHomeCollection({
+          nameEn: null,
+          // 99 was deleted; 30 is a draft; 31 sold out, as in a category.
+          productIds: [31, 30, 99, 101, 100],
+        }),
+        makeHomeCollection({
+          id: 9,
+          path: "/verano",
+          productIds: listed.map((article) => article.id),
+        }),
+        // A draft, with an article that would show.
+        makeHomeCollection({ id: 10, isPublished: false, productIds: [101] }),
+      ],
+    });
+    const drafts = makeDrafts({
+      sections: [8, 10, 9].map((collectionId) => ({
+        collectionId,
+        kind: "collection",
+      })),
+    });
+
+    const { sections } = previewPageContent(data, drafts, "en");
+
+    expect(
+      sections.map((section) =>
+        section.kind === "collection"
+          ? {
+              articles: section.articles.map((article) => article.id),
+              ...section.collection,
+            }
+          : section.kind
+      )
+    ).toEqual([
+      {
+        articles: [31, 101, 100],
+        id: 8,
+        lang: "es",
+        name: "Ojo turco",
+        path: "/ojo-turco",
+      },
+      {
+        articles: listed.slice(0, PAGE_ROW_MAX).map((article) => article.id),
+        id: 9,
+        lang: "en",
+        name: "Evil eye",
+        path: "/verano",
+      },
+    ]);
   });
 
   test("names a category in English when it has an English name, and caps its row at twelve", () => {

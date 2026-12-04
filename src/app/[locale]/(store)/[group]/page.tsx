@@ -6,6 +6,11 @@ import {
   catalogMetadata,
 } from "../catalog-page";
 import {
+  CollectionPageView,
+  collectionPageMetadata,
+  resolveCollectionPage,
+} from "../collection-page-view";
+import {
   resolveStorePage,
   StorePageView,
   storePageMetadata,
@@ -24,25 +29,38 @@ type GroupPageProps = CatalogPageProps & {
 };
 
 /**
- * A page of the store's (FER-060), a group's or a category's: its title,
- * texts and share card. Pages, groups and categories share the address
- * space, each address being one of them at most.
+ * A page of the store's (FER-060), a list's (FER-096), a group's or a
+ * category's: its title, texts and share card. Pages, lists, groups and
+ * categories share the address space, each address being one of them at
+ * most; they are asked in that order, as the proxy does.
  */
 export async function generateMetadata(
   props: GroupPageProps
 ): Promise<Metadata> {
   const page = await resolveStorePage(props);
 
-  return page ? storePageMetadata(page) : await catalogMetadata(props);
+  if (page) {
+    return storePageMetadata(page);
+  }
+
+  const list = await resolveCollectionPage(props);
+
+  return list ? collectionPageMetadata(list) : await catalogMetadata(props);
 }
 
 /**
- * A page built from sections (FER-060), a group with every article of its
- * categories (`/bijouterie`), or a category in no group (`/burbujeros`)
- * (FER-043).
+ * A page built from sections (FER-060), a published list of articles
+ * (FER-096), a group with every article of its categories (`/bijouterie`),
+ * or a category in no group (`/burbujeros`) (FER-043).
  */
 export default async function GroupPage(props: GroupPageProps) {
   const page = await resolveStorePage(props);
 
-  return page ? await StorePageView(page) : await CatalogPageView(props);
+  if (page) {
+    return await StorePageView(page);
+  }
+
+  const list = await resolveCollectionPage(props);
+
+  return list ? await CollectionPageView(list) : await CatalogPageView(props);
 }

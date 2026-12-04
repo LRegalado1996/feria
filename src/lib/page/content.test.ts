@@ -1,12 +1,16 @@
 import { describe, expect, test } from "vitest";
 
+import { es } from "@/content/es";
+
 import {
   composePageSections,
   isOffer,
   type PageBanner,
   type PageContentSection,
+  type PageRow,
   type PageSectionSources,
   pageHref,
+  pageRowHeading,
 } from "./content";
 
 function makeBanner(overrides: Partial<PageBanner> = {}): PageBanner {
@@ -51,6 +55,26 @@ function makeSources(
           lang: "es" as const,
           name: "Relojes",
           path: "/relojes",
+        },
+      ],
+    ]),
+    collections: new Map([
+      [
+        8,
+        {
+          articles: ["ojo", "dije"],
+          lang: "es" as const,
+          name: "Ojo turco",
+          path: "/ojo-turco",
+        },
+      ],
+      [
+        9,
+        {
+          articles: [],
+          lang: "es" as const,
+          name: "Verano",
+          path: "/verano",
         },
       ],
     ]),
@@ -107,12 +131,39 @@ describe("composePageSections", () => {
     ]);
   });
 
-  test("leaves out a row with no article, an unknown category, a banner that does not show and a spotlight that cannot", () => {
+  test("a list's row holds its articles in its order, its name and its page (FER-097)", () => {
+    expect(
+      composePageSections(
+        [
+          { collectionId: 8, kind: "collection" },
+          { categoryId: 1, kind: "category" },
+        ],
+        makeSources()
+      )
+    ).toEqual([
+      {
+        articles: ["ojo", "dije"],
+        collection: {
+          id: 8,
+          lang: "es",
+          name: "Ojo turco",
+          path: "/ojo-turco",
+        },
+        key: "collection:8",
+        kind: "collection",
+      },
+      expect.objectContaining({ key: "category:1", kind: "category" }),
+    ]);
+  });
+
+  test("leaves out a row with no article, a category or a list not there, a banner that does not show and a spotlight that cannot", () => {
     expect(
       composePageSections(
         [
           { categoryId: 2, kind: "category" },
           { categoryId: 3, kind: "category" },
+          { collectionId: 9, kind: "collection" },
+          { collectionId: 10, kind: "collection" },
           { bannerId: 8, kind: "banner" },
           { kind: "spotlight", spotlightId: 6 },
           { kind: "best_sellers" },
@@ -163,10 +214,53 @@ describe("composePageSections", () => {
   });
 });
 
+describe("pageRowHeading", () => {
+  const copy = { home: es.storefront.home };
+  const target = { id: 8, lang: "en" as const, name: "Evil eye", path: "/x" };
+  const row = { articles: [], key: "row" };
+  const cases: [PageRow<unknown>, ReturnType<typeof pageRowHeading>][] = [
+    [
+      { ...row, kind: "best_sellers" },
+      { lang: null, path: null, text: "Más vendidos" },
+    ],
+    [
+      { ...row, kind: "featured" },
+      { lang: null, path: null, text: "Destacados" },
+    ],
+    [
+      { ...row, category: target, kind: "category" },
+      { lang: "en", path: "/x", text: "Evil eye" },
+    ],
+    // A list's row (FER-097), never "Destacados".
+    [
+      { ...row, collection: target, kind: "collection" },
+      { lang: "en", path: "/x", text: "Evil eye" },
+    ],
+  ];
+
+  test.each(cases)("%o is %o", (section, heading) => {
+    expect(pageRowHeading(section, copy)).toEqual(heading);
+  });
+});
+
 describe("isOffer (FER-076)", () => {
   const cases: [PageContentSection<string>, boolean][] = [
     [{ key: "how_to_buy", kind: "how_to_buy" }, false],
     [{ articles: ["sello"], key: "featured", kind: "featured" }, true],
+    [
+      {
+        articles: ["ojo"],
+        collection: {
+          id: 8,
+          lang: "es",
+          name: "Ojo turco",
+          path: "/ojo-turco",
+        },
+        key: "collection:8",
+        kind: "collection",
+      },
+      true,
+    ],
     [{ banner: makeBanner(), key: "banner:9", kind: "banner" }, true],
     [{ key: "spotlight:5", kind: "spotlight", spotlight: SPOTLIGHT }, true],
   ];

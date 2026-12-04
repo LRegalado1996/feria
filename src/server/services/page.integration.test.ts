@@ -14,6 +14,9 @@ import {
   banner,
   category,
   categoryTranslation,
+  collection,
+  collectionProduct,
+  collectionTranslation,
   featuredProduct,
   page,
   pageCoverBanner,
@@ -24,8 +27,14 @@ import {
   spotlight,
 } from "@/server/db/schema";
 import { theStoreId, uniqueTag } from "@/server/test/one-store";
-import { readyOrFailed } from "@/server/test/two-writers";
+import {
+  backendPid,
+  deferred,
+  readyOrFailed,
+  waitUntilBlockedBy,
+} from "@/server/test/two-writers";
 
+import { deleteCollection } from "./collection";
 import {
   createBanner,
   createSpotlight,
@@ -210,6 +219,51 @@ async function addArticle(
   });
 
   return row;
+}
+
+/**
+ * A list of the store holding `productIds` in that order, published unless
+ * told: named in Spanish, and in English when given.
+ */
+async function addList(
+  tx: DatabaseClient,
+  storeId: number,
+  {
+    isPublished = true,
+    nameEn,
+    productIds = [],
+  }: { isPublished?: boolean; nameEn?: string; productIds?: number[] } = {}
+) {
+  const tag = uniqueTag();
+  const [row] = await tx
+    .insert(collection)
+    .values({ isPublished, position: 10_000, slug: `lista-${tag}`, storeId })
+    .returning({ id: collection.id, slug: collection.slug });
+
+  if (!row) {
+    throw new Error("Inserting a list returned no row");
+  }
+
+  await tx
+    .insert(collectionTranslation)
+    .values([
+      { collectionId: row.id, locale: "es", name: `Lista ${tag}` },
+      ...(nameEn
+        ? [{ collectionId: row.id, locale: "en" as const, name: nameEn }]
+        : []),
+    ]);
+
+  if (productIds.length > 0) {
+    await tx.insert(collectionProduct).values(
+      productIds.map((productId, position) => ({
+        collectionId: row.id,
+        position,
+        productId,
+      }))
+    );
+  }
+
+  return { ...row, name: `Lista ${tag}` };
 }
 
 async function readContent(
@@ -1236,15 +1290,145 @@ describe("the article spotlights on a page", () => {
   });
 });
 
-/** A promise and the function that settles it, for ordering two writers. */
-function deferred() {
-  let settle: (value: undefined) => void = () => undefined;
-  const promise = new Promise<undefined>((resolve) => {
-    settle = resolve;
+describe("a list's row on a page (FER-097)", () => {
+  /** A page's order with `lists`' rows, the rest of it empty. */
+  function layoutOf(pageId: number, lists: readonly { id: number }[]) {
+    return {
+      coverBannerIds: [],
+      featuredProductIds: [],
+      pageId,
+      rankingProductIds: [],
+      sections: lists.map((list) => ({
+        collectionId: list.id,
+        kind: "collection" as const,
+      })),
+    };
+  }
+
+  test("shows a published list's first published articles in its order, named and led to in the page's language, and none of a draft's; deleting the list takes its row off the page", async () => {
+    await onEmptyHome(async (tx, storeId, pageId) => {
+      const shelf = await addCategory(tx, storeId);
+      const article = async (options = {}) =>
+        (await addArticle(tx, { categoryId: shelf.id, storeId, ...options }))
+          .id;
+      const plain = await article();
+      const soldOut = await article({ available: false });
+      const hidden = await article({ published: false });
+      const evilEye = await addList(tx, storeId, {
+        nameEn: "Evil eye",
+        productIds: [soldOut, hidden, plain],
+      });
+      const summer = await addList(tx, storeId, {
+        isPublished: false,
+        productIds: [plain],
+      });
+      await savePageLayout(tx, {
+        storeId,
+        values: layoutOf(pageId, [summer, evilEye]),
+      });
+      const rows = async (locale: "en" | "es" = "es") =>
+        (await readContent(tx, storeId, { locale })).sections.flatMap(
+          (section) =>
+            section.kind === "collection"
+              ? [
+                  {
+                    articleIds: section.articles.map((card) => card.id),
+                    ...section.collection,
+                  },
+                ]
+              : []
+        );
+
+      // The sold-out one stays, as in a category's row; the draft article
+      // is left out, and the draft list's row shows nothing.
+      expect(await rows()).toEqual([
+        {
+          articleIds: [soldOut, plain],
+          id: evilEye.id,
+          lang: "es",
+          name: evilEye.name,
+          path: `/${evilEye.slug}`,
+        },
+      ]);
+      expect(await rows("en")).toMatchObject([
+        { lang: "en", name: "Evil eye", path: `/${evilEye.slug}` },
+      ]);
+
+      // Published, it shows in the place it was given, the first.
+      await tx
+        .update(collection)
+        .set({ isPublished: true })
+        .where(eq(collection.id, summer.id));
+      expect((await rows()).map((row) => row.id)).toEqual([
+        summer.id,
+        evilEye.id,
+      ]);
+
+      // Deleting it takes its row off every page that shows it.
+      await deleteCollection(tx, { id: summer.id, storeId });
+      expect((await rows()).map((row) => row.id)).toEqual([evilEye.id]);
+      expect(
+        await tx
+          .select({ collectionId: pageSection.collectionId })
+          .from(pageSection)
+          .where(eq(pageSection.collectionId, summer.id))
+      ).toEqual([]);
+    });
   });
 
-  return { promise, resolve: settle };
-}
+  test("a page's table refuses a list's second row, and a row that names no list", async () => {
+    await onEmptyHome(async (tx, storeId, pageId) => {
+      const list = await addList(tx, storeId);
+      const place = (
+        position: number,
+        values: Partial<typeof pageSection.$inferInsert>
+      ) => ({
+        kind: "collection" as const,
+        pageId,
+        position,
+        storeId,
+        ...values,
+      });
+      const refusal = async (rows: ReturnType<typeof place>[]) => {
+        // In a savepoint: the refusal must not abort the test's transaction.
+        await tx.transaction(async (inner) => {
+          await inner.insert(pageSection).values(rows);
+        });
+      };
+
+      await expect(
+        refusal([
+          place(9000, { collectionId: list.id }),
+          place(9001, { collectionId: list.id }),
+        ])
+      ).rejects.toMatchObject({
+        cause: { constraint: "page_section_pageId_collectionId_unique" },
+      });
+      await expect(refusal([place(9000, {})])).rejects.toMatchObject({
+        cause: { constraint: "page_section_collection_target" },
+      });
+    });
+  });
+
+  test("an order that names a list the store does not have is refused whole", async () => {
+    await onEmptyHome(async (tx, storeId, pageId) => {
+      const list = await addList(tx, storeId);
+
+      await expect(
+        savePageLayout(tx, {
+          storeId,
+          values: layoutOf(pageId, [list, { id: 2_000_000_000 }]),
+        })
+      ).rejects.toMatchObject({ code: "NOT_FOUND", message: "List not found" });
+      expect(
+        await tx
+          .select({ id: pageSection.id })
+          .from(pageSection)
+          .where(eq(pageSection.pageId, pageId))
+      ).toEqual([]);
+    });
+  });
+});
 
 /** The id of the backend running `tx`, to tell its lock waits from others'. */
 async function backendOf(tx: DatabaseClient) {
@@ -1311,6 +1495,7 @@ async function waitUntilBlocked(
 // store's home is put back as it was.
 const committed = {
   categoryIds: [] as number[],
+  collectionIds: [] as number[],
   pageIds: [] as number[],
   productIds: [] as number[],
   restore: [] as (() => Promise<void>)[],
@@ -1323,6 +1508,9 @@ afterEach(async () => {
     .where(inArray(spotlight.id, committed.spotlightIds.splice(0)));
   // Its places go with it.
   await db.delete(page).where(inArray(page.id, committed.pageIds.splice(0)));
+  await db
+    .delete(collection)
+    .where(inArray(collection.id, committed.collectionIds.splice(0)));
   await db
     .delete(product)
     .where(inArray(product.id, committed.productIds.splice(0)));
@@ -1384,6 +1572,7 @@ async function setupTwoWriters() {
     .select({
       bannerId: pageSection.bannerId,
       categoryId: pageSection.categoryId,
+      collectionId: pageSection.collectionId,
       kind: pageSection.kind,
       pageId: pageSection.pageId,
       position: pageSection.position,
@@ -1613,5 +1802,88 @@ describe("article spotlights under two writers", () => {
         .orderBy(asc(pageSection.position))
     ).flatMap((row) => (row.spotlightId === null ? [] : [row.spotlightId]));
     expect(placed).toEqual([made[1], made[0]]);
+  });
+});
+
+describe("a list's row under two writers (FER-097)", () => {
+  /** A list and a page of the test's own, and an order with the list's row. */
+  async function setupRow() {
+    const storeId = await theStoreId(db);
+    const pageId = await commitPage(storeId);
+    const list = await addList(db, storeId);
+    committed.collectionIds.push(list.id);
+
+    return {
+      deleteList: async (tx: DatabaseClient) =>
+        await deleteCollection(tx, { id: list.id, storeId }),
+      placed: async () =>
+        await db
+          .select({ collectionId: pageSection.collectionId })
+          .from(pageSection)
+          .where(eq(pageSection.pageId, pageId)),
+      save: async (tx: DatabaseClient) =>
+        await savePageLayout(tx, {
+          storeId,
+          values: {
+            coverBannerIds: [],
+            featuredProductIds: [],
+            pageId,
+            rankingProductIds: [],
+            sections: [{ collectionId: list.id, kind: "collection" }],
+          },
+        }),
+    };
+  }
+
+  test("a list deleted while an order names it: the save waits, then answers NOT_FOUND, not a foreign key's failure", async () => {
+    const { deleteList, placed, save } = await setupRow();
+    const held = deferred();
+    const locked = deferred<number>();
+    const first = db.transaction(async (tx) => {
+      const deleted = await deleteList(tx);
+      locked.resolve(await backendPid(tx));
+      await held.promise;
+
+      return deleted;
+    });
+    const holder = await readyOrFailed(locked.promise, first);
+    const waiting = deferred<number>();
+    const second = db.transaction(async (tx) => {
+      waiting.resolve(await backendPid(tx));
+
+      return await save(tx);
+    });
+
+    // The order holds its lists before it writes: it waits for the deletion,
+    // then finds the list gone. Without that hold it would read the list as
+    // there and fail on the foreign key instead.
+    try {
+      await waitUntilBlockedBy(
+        db,
+        await readyOrFailed(waiting.promise, second),
+        holder
+      );
+    } finally {
+      held.resolve(undefined);
+    }
+
+    const [deleted, saved] = await Promise.allSettled([first, second]);
+
+    expect(deleted.status).toBe("fulfilled");
+    expect(saved).toMatchObject({
+      reason: { code: "NOT_FOUND", message: "List not found" },
+      status: "rejected",
+    });
+    expect(await placed()).toEqual([]);
+  });
+
+  test("control: a list deleted after the order committed takes its row off the page", async () => {
+    const { deleteList, placed, save } = await setupRow();
+
+    await db.transaction(async (tx) => await save(tx));
+    expect(await placed()).toHaveLength(1);
+
+    await db.transaction(async (tx) => await deleteList(tx));
+    expect(await placed()).toEqual([]);
   });
 });

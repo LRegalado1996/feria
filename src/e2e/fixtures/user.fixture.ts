@@ -43,6 +43,8 @@ export interface CreatedRows {
   /** Articles the wizard created from their first photo (FER-017). */
   articleIds: number[];
   categoryIds: number[];
+  /** Lists the lists screen created (FER-095). */
+  collectionIds: number[];
   filterIds: number[];
   filterValueIds: number[];
   /** An order's public token: what `order.create` answers, unique per order. */
@@ -181,6 +183,7 @@ const CREATING = {
   "/api/orpc/attribute/create": "filterIds",
   "/api/orpc/attribute/createValue": "filterValueIds",
   "/api/orpc/category/create": "categoryIds",
+  "/api/orpc/collection/create": "collectionIds",
   "/api/orpc/order/create": "orderTokens",
   "/api/orpc/product/create": "articleIds",
   "/api/orpc/promotion/create": "promotionIds",
@@ -239,7 +242,8 @@ async function recordCreated(
 /**
  * Records the rows any page of `context` creates through the UI (a category,
  * a filter or a value from the admin's forms, a login from the users screen,
- * a promotion from the promotions screen, an order from the checkout)
+ * a promotion from the promotions screen, a list from the lists screen, an
+ * order from the checkout)
  * from the responses that created them, so teardown deletes exactly those.
  * A request sent with `page.request` is not a page's and is not seen here:
  * the orders it places hold the test's own articles, which teardown follows.
@@ -304,6 +308,7 @@ export const test = base.extend<UserFixtures, WorkerFixtures>({
     await use({
       articleIds: [],
       categoryIds: [],
+      collectionIds: [],
       filterIds: [],
       filterValueIds: [],
       orderTokens: [],
