@@ -47,6 +47,13 @@ function build(overrides: Partial<StoreLlmsInput> = {}) {
   return buildStoreLlms({
     articles: [makeArticle()],
     categories: [{ name: "Anillos", path: "/bijouterie/anillos" }],
+    collections: [
+      {
+        description: "Dijes y collares contra la envidia.",
+        name: "Ojo turco",
+        path: "/ojo-turco",
+      },
+    ],
     copy: (locale === "es" ? es : en).seo.llms,
     currencyCode: "UYU",
     locale,
@@ -116,11 +123,21 @@ describe("buildStoreLlms", () => {
     );
   });
 
+  test("a list with nothing to say is its link alone (FER-096)", () => {
+    expect(
+      build({
+        collections: [
+          { description: "", name: "Ojo turco", path: "/ojo-turco" },
+        ],
+      })
+    ).toContain(`- [Ojo turco](${ORIGIN}/ojo-turco)\n`);
+  });
+
   test("with no running promotion, has no promotions' section", () => {
     expect(build()).not.toContain("## Promociones");
   });
 
-  test("writes the store in Spanish: H1, summary, description, categories, articles and the optional links", () => {
+  test("writes the store in Spanish: H1, summary, description, categories, lists, pages, articles and the optional links", () => {
     expect(build()).toBe(
       [
         "# LR Market",
@@ -132,6 +149,11 @@ describe("buildStoreLlms", () => {
         "## Categorías",
         "",
         `- [Anillos](${ORIGIN}/bijouterie/anillos)`,
+        "",
+        "## Listas",
+        "",
+        // Followed by what it is, as a promotion (FER-099).
+        `- [Ojo turco](${ORIGIN}/ojo-turco): Dijes y collares contra la envidia.`,
         "",
         "## Páginas",
         "",
@@ -163,6 +185,10 @@ describe("buildStoreLlms", () => {
         "## Categories",
         "",
         `- [Anillos](${ORIGIN}/en/bijouterie/anillos)`,
+        "",
+        "## Lists",
+        "",
+        `- [Ojo turco](${ORIGIN}/en/ojo-turco): Dijes y collares contra la envidia.`,
         "",
         "## Pages",
         "",
@@ -204,6 +230,7 @@ describe("buildStoreLlms", () => {
         }),
       ],
       categories: [],
+      collections: [],
       locale: "en",
       pages: [],
       store: makeStore({
@@ -238,6 +265,7 @@ describe("buildStoreLlms", () => {
       build({
         articles: [],
         categories: [],
+        collections: [],
         pages: [],
         store: makeStore({ translations: [] }),
       })

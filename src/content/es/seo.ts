@@ -3,6 +3,7 @@ export const seo = {
   llms: {
     articles: "Artículos",
     categories: "Categorías",
+    collections: "Listas",
     catalog: "Catálogo completo",
     contact: "Contacto",
     otherLanguage: "English version",

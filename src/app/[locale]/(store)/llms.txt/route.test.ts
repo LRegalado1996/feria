@@ -12,11 +12,16 @@ const services = vi.hoisted(() => ({
   findIndexableStore: vi.fn(),
   listIndexableArticles: vi.fn(),
   listIndexableCategories: vi.fn(),
+  listIndexableCollections: vi.fn(),
   listIndexablePages: vi.fn(),
   listRunningPromotionPages: vi.fn(),
 }));
 
 vi.mock("next/server", () => ({ connection: services.connection }));
+
+vi.mock("@/server/services/collection-page", () => ({
+  listIndexableCollections: services.listIndexableCollections,
+}));
 
 vi.mock("@/server/services/page-settings", () => ({
   listIndexablePages: services.listIndexablePages,
@@ -61,6 +66,17 @@ function setup({
   ]);
   services.listIndexableCategories.mockResolvedValue([
     { name: "Anillos", path: "/bijouterie/anillos", slug: "anillos" },
+  ]);
+  // A list with no English name: all its words are in Spanish (FER-096).
+  services.listIndexableCollections.mockResolvedValue([
+    {
+      description: { lang: "es", text: "Una lista de dijes." },
+      lang: "es",
+      name: "Ojo turco",
+      path: "/ojo-turco",
+      seoDescription: "Dijes contra la envidia.",
+      updatedAt: new Date(),
+    },
   ]);
   services.listIndexablePages.mockResolvedValue([
     { name: "Regalos", path: "/regalos", updatedAt: new Date() },
@@ -126,6 +142,18 @@ describe("GET /[locale]/llms.txt", () => {
         { storeId: 7 }
       );
       expect(services.listIndexableCategories).toHaveBeenCalledExactlyOnceWith(
+        db,
+        { locale, storeId: 7 }
+      );
+      // The store's published lists (FER-096), each with what it is in the
+      // file's language, as its page tells search engines (FER-099): none of
+      // its Spanish words are told in English.
+      expect(body).toContain(
+        locale === "en"
+          ? `- [Ojo turco](${ORIGIN}/en/ojo-turco)\n`
+          : `- [Ojo turco](${ORIGIN}/ojo-turco): Dijes contra la envidia.\n`
+      );
+      expect(services.listIndexableCollections).toHaveBeenCalledExactlyOnceWith(
         db,
         { locale, storeId: 7 }
       );

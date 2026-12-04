@@ -279,6 +279,17 @@ export const storefront = {
     title: "Pedido {code}",
     total: "Total",
   },
+  // A list's page (FER-096), at `/<slug>`.
+  collection: {
+    // The way on from a list with nothing to show yet.
+    browse: "Ver el catálogo",
+    // Its description for search engines when the admin wrote none and it
+    // has no intro text in the page's language.
+    description: "{name} en {store}. Mirá los precios y hacé tu pedido online.",
+    empty: "Esta lista todavía no tiene artículos a la venta.",
+    // The other lists, at the end of its page (Lucas, 2026-11-30).
+    keepExploring: "Seguí recorriendo",
+  },
   // A promotion's page (FER-093), at `/promos/<slug>`.
   promotion: {
     articles: "Artículos de la promo",

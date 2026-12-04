@@ -2,7 +2,7 @@ import { cacheLife, cacheTag } from "next/cache";
 
 import type { Locale } from "@/lib/i18n/config";
 import { catalogSlugSchema } from "@/lib/schemas/catalog";
-import { promotionSharePhotos } from "@/lib/seo/promotion-metadata";
+import { sharePhotos } from "@/lib/seo/page-images";
 import { businessDay, type Currency } from "@/lib/utils/format";
 import { catalogTag } from "@/server/cache/catalog";
 import { dayLife } from "@/server/cache/day-life";
@@ -65,7 +65,7 @@ async function readCachedPromotionPage(
  * What the share card of the store's promotion at `slug` draws in `locale`
  * (FER-099), or `null` while it does not run: its name, lead, rule and
  * colors, and the photos of its first articles on sale
- * (`promotionSharePhotos`), not every card of the page. The card is static
+ * (`sharePhotos`), not every card of the page. The card is static
  * output with no request to read the day from, so the day is read inside
  * the cache, as an article's is (`readPublishedArticle`): refreshed by the
  * store's midnight, when one share right after it may still draw the day
@@ -107,7 +107,7 @@ async function readCachedPromotionCard(
       markColor: page.markColor,
       markTextColor: page.markTextColor,
       name: page.name,
-      photos: promotionSharePhotos(page.articles),
+      photos: sharePhotos(page.articles),
     }
   );
 }

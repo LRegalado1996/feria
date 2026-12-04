@@ -46,7 +46,7 @@ Built as:
 
 - `src/app/[locale]/(store)/promos/[slug]/opengraph-image.tsx`, drawing `promotionCardElement` (`src/lib/seo/promotion-card.tsx`) inside a cached function, as an article's card does; the JPEG step is shared with it (`encodeShareCard`, `src/lib/seo/share-card-response.ts`).
 - `readPromotionCard` (`src/server/cache/promotion.ts`: the running promotion's rule, words, colors and its first photos on sale, on the store's day, under the catalog's tag) and `readCardPhoto` (`src/server/cache/share-photo.ts`, with `cardPhoto` in `src/lib/seo/card-jpeg.ts`).
-- `promotionSearchTexts` and `promotionSharePhotos` (`src/lib/seo/promotion-metadata.ts`), read by the page, its card and `llms.txt`.
+- `promotionSearchTexts` (`src/lib/seo/promotion-metadata.ts`), read by the page, its card and `llms.txt`, and the photos that show it without a cover (`sharePhotos` in `src/lib/seo/page-images.ts`, which a list's page shares since FER-096).
 - `collectionPage` (`src/lib/seo/structured-data.ts`) takes `images` and `isPartOf`.
 - `listRunningPromotionPages` (`src/server/services/promotion-page.ts`) answers each promotion's rule and lead, and leaves out a kind that has no page; `buildStoreLlms` writes `- [name](address): what it is`.
 - Copy: `storefront.promotion.cardAlt` and `cardAltUnnamed` in `src/content/{es,en}/storefront.ts`.
