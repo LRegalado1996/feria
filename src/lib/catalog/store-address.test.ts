@@ -231,7 +231,7 @@ describe("answerAddress", () => {
 
   test("a page comes before a list, and a list before a category, at the same address, as the route reads them", () => {
     // The address space keeps them apart; the order is the route's anyway,
-    // for the seconds an address moves from one to another.
+    // for the while an address takes to move from one to another.
     expect(
       answerAddress(
         makeAddresses({

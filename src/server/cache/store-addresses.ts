@@ -155,6 +155,9 @@ const addressesCopy = regionCopyOf<StoreAddresses | null>({
   schema: z
     .object({
       categories: z.array(z.object({ path: z.string(), slug: z.string() })),
+      // Required, never defaulted (FER-096): a copy the previous deployment
+      // wrote has none, and is no copy rather than one with no list.
+      collections: z.array(z.string()),
       pages: z.array(
         z.object({
           isHome: z.boolean(),
