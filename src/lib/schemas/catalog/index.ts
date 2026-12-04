@@ -497,9 +497,10 @@ export const COVER_ALT_MAX_LENGTH = 200;
  * is never a path the site already answers, nor a language prefix: a
  * category named "Cart" gets `/cart-2`. Every slug is made on the server
  * from the Spanish name, never taken from a request, so the service holds
- * this rule. A path added here comes with a migration that renames the
- * categories already holding it, as `0015` does; FER-048 has the database
- * refuse one too.
+ * this rule; a page (FER-060) and a list (FER-095) share the space and the
+ * rule (`takenAddresses`). A path added here comes with a migration that
+ * renames the categories, pages and lists already holding it, as `0015`
+ * and `0035` do; FER-048 has the database refuse one too.
  */
 export const RESERVED_CATEGORY_SLUGS = [
   "admin",

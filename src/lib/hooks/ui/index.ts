@@ -9,3 +9,4 @@ export { useSessionFlag } from "./use-session-flag";
 export { SEARCH_DEBOUNCE_MS, useSearchField } from "./use-search-field";
 export { useAboveKeyboard } from "./use-above-keyboard";
 export { usePageIdle } from "./use-page-idle";
+export { useFocusAfterChange } from "./use-focus-after-change";

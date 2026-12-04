@@ -11,6 +11,8 @@ export const ADMIN_SECTIONS = [
   "orders",
   "products",
   "categories",
+  // The lists of articles made by hand (FER-095), beside the categories.
+  "lists",
   "filters",
   "promotions",
   "pages",

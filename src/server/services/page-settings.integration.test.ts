@@ -116,7 +116,7 @@ describe("one address space: pages, groups and categories (FER-060)", () => {
         createPage(tx, { storeId, values: pageValues(ring.slug) })
       ).rejects.toMatchObject({
         code: "CONFLICT",
-        message: "Another page or category already has that address",
+        message: "Another page, list or category already has that address",
       });
       await expect(
         createPage(tx, { storeId, values: pageValues(`regalos-${tag}`) })

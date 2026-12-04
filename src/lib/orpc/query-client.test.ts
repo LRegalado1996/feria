@@ -94,4 +94,16 @@ describe("error sinks", () => {
 
     expect(reportError).not.toHaveBeenCalled();
   });
+
+  test.each([
+    ["leaves out a failure its function expects", true, 0],
+    ["reports one its function does not", false, 1],
+  ])("%s", async (_case, expected, reports) => {
+    const suppressGlobalErrorReport = vi.fn((_error: Error) => expected);
+
+    await failQuery({ suppressGlobalErrorReport });
+
+    expect(suppressGlobalErrorReport).toHaveBeenCalledExactlyOnceWith(failure);
+    expect(reportError).toHaveBeenCalledTimes(reports);
+  });
 });

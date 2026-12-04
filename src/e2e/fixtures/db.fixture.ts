@@ -14,6 +14,9 @@ import {
   bannerTranslation,
   category,
   categoryTranslation,
+  collection,
+  collectionProduct,
+  collectionTranslation,
   customerOrder,
   orderItem,
   pageCoverBanner,
@@ -85,6 +88,17 @@ interface PromotionOptions {
   termsEs?: string;
 }
 
+/**
+ * A list of the store's (FER-095), last in the lists' order, named in
+ * Spanish, holding `productIds` in that order: a draft unless published.
+ */
+interface CollectionOptions {
+  isPublished?: boolean;
+  nameEs: string;
+  productIds?: number[];
+  slug: string;
+}
+
 interface FilterOptions {
   nameEs: string;
   slug: string;
@@ -141,6 +155,11 @@ export interface DbFixture {
         parentId?: number;
         slug: string;
       }) => Promise<{ id: number; slug: string }>;
+      /** A list of the store (`CollectionOptions`), last in its order. */
+      createCollection: (options: CollectionOptions) => Promise<{
+        id: number;
+        slug: string;
+      }>;
       /**
        * A promotion of the store (FER-090), "`bundleQuantity` articles for
        * `bundlePriceAmount`" (3 for $ 600 unless given), named in Spanish,
@@ -194,6 +213,7 @@ export const test = userTest.extend<DbFixture>({
         articleIds: number[];
         bannerIds: number[];
         categoryIds: number[];
+        collectionIds: number[];
         filterIds: number[];
         promotionIds: number[];
         userIds: string[];
@@ -201,6 +221,7 @@ export const test = userTest.extend<DbFixture>({
         articleIds: [],
         bannerIds: [],
         categoryIds: [],
+        collectionIds: [],
         filterIds: [],
         promotionIds: [],
         userIds: [],
@@ -253,6 +274,47 @@ export const test = userTest.extend<DbFixture>({
                   ]
                 : []),
             ]);
+
+            return created;
+          },
+
+          createCollection: async ({
+            isPublished = false,
+            nameEs,
+            productIds = [],
+            slug,
+          }) => {
+            const [created] = await db
+              .insert(collection)
+              .values({
+                isPublished,
+                // After every list of the store, as the admin adds one.
+                position: sql`(select coalesce(max(${collection.position}), -1) + 1 from ${collection} where ${collection.storeId} = ${storeId})`,
+                slug,
+                storeId,
+              })
+              .returning({ id: collection.id, slug: collection.slug });
+
+            if (!created) {
+              throw new Error("Inserting a list returned no row");
+            }
+
+            seeded.collectionIds.push(created.id);
+            await db.insert(collectionTranslation).values({
+              collectionId: created.id,
+              locale: "es",
+              name: nameEs,
+            });
+
+            if (productIds.length > 0) {
+              await db.insert(collectionProduct).values(
+                productIds.map((productId, position) => ({
+                  collectionId: created.id,
+                  position,
+                  productId,
+                }))
+              );
+            }
 
             return created;
           },
@@ -528,6 +590,10 @@ export const test = userTest.extend<DbFixture>({
             ...seeded,
             articleIds: [...seeded.articleIds, ...createdRows.articleIds],
             categoryIds: [...seeded.categoryIds, ...createdRows.categoryIds],
+            collectionIds: [
+              ...seeded.collectionIds,
+              ...createdRows.collectionIds,
+            ],
             filterIds: [...seeded.filterIds, ...createdRows.filterIds],
             filterValueIds: createdRows.filterValueIds,
             orderTokens: createdRows.orderTokens,
@@ -554,7 +620,8 @@ export const test = userTest.extend<DbFixture>({
  * Deletes a test's rows, in the order their references allow. The orders
  * first: an order line's article is set to null when the article goes, and
  * nothing would lead to the order after that. Then the promotions (with
- * their texts and lists of articles), the home's banners (with
+ * their texts and lists of articles), the lists (with their texts and their
+ * articles' places), the home's banners (with
  * their texts and places), then the articles, which hold
  * their category (`product_store_category_fk` refuses a category with
  * articles), the filters with their values, the categories, and the logins
@@ -567,6 +634,7 @@ async function deleteCreated(
     articleIds: number[];
     bannerIds: number[];
     categoryIds: number[];
+    collectionIds: number[];
     filterIds: number[];
     filterValueIds: number[];
     orderTokens: string[];
@@ -593,6 +661,8 @@ async function deleteCreated(
   );
   // A promotion's texts and its list of articles go with it (FER-090).
   await db.delete(promotion).where(inArray(promotion.id, rows.promotionIds));
+  // A list's texts and its articles' places go with it (FER-095).
+  await db.delete(collection).where(inArray(collection.id, rows.collectionIds));
   // Before their articles and categories, which a banner may lead to.
   await db.delete(banner).where(inArray(banner.id, rows.bannerIds));
   await db.delete(product).where(inArray(product.id, rows.articleIds));

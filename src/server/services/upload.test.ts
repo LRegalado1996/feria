@@ -9,6 +9,7 @@ import * as schema from "@/server/db/schema";
 import {
   banner,
   category,
+  collection,
   productImage,
   promotion,
   store,
@@ -249,6 +250,8 @@ describe("cleanUpOrphanBlobs", () => {
       [banner],
       [promotion],
       [promotion],
+      [collection],
+      [collection],
     ]);
     expect(
       db.$["select.where"].mock.calls.map(([where]) => renderQuery(where))
@@ -263,6 +266,8 @@ describe("cleanUpOrphanBlobs", () => {
         '"banner"."imagePhoneUrl"',
         '"promotion"."coverUrl"',
         '"promotion"."coverPhoneUrl"',
+        '"collection"."coverUrl"',
+        '"collection"."coverPhoneUrl"',
       ].map((column) => ({
         params: ["https://%/qa/%"],
         // Whatever the case of its scheme or host: a row saved as
@@ -270,7 +275,7 @@ describe("cleanUpOrphanBlobs", () => {
         sql: `${column} ilike $1`,
       }))
     );
-    // All nine in one snapshot, so a cover moved from one column to another
+    // All eleven in one snapshot, so a cover moved from one column to another
     // between two reads is seen in one of them.
     expect(db.$.transaction).toHaveBeenCalledExactlyOnceWith(
       expect.any(Function),
@@ -350,13 +355,16 @@ describe("IMAGE_URL_COLUMNS", () => {
       );
 
     // The scan finds the article photos, both catalog covers (FER-043),
-    // the home's banners (FER-020) and the promotions' covers (FER-090).
+    // the home's banners (FER-020), the promotions' covers (FER-090) and
+    // the lists' (FER-095).
     expect(new Set(imageColumns)).toEqual(
       new Set([
         "banner.imagePhoneUrl",
         "banner.imageUrl",
         "category.coverPhoneUrl",
         "category.coverUrl",
+        "collection.coverPhoneUrl",
+        "collection.coverUrl",
         "product_image.url",
         "promotion.coverPhoneUrl",
         "promotion.coverUrl",

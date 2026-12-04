@@ -184,6 +184,7 @@ test.describe("Admin on a phone", () => {
 
     for (const [path, heading] of [
       ["/admin/categories", "Categorías"],
+      ["/admin/lists", "Listas"],
       ["/admin/filters", "Filtros"],
       ["/admin/promotions", "Promociones"],
       ["/admin/settings", "Ajustes"],
@@ -277,18 +278,40 @@ test.describe("Admin on a phone", () => {
     });
   });
 
+  test.describe("on a short phone", () => {
+    test.use({ viewport: { height: 640, width: 375 } });
+
+    test("the menu opens with the section on screen in view, the last one included", async ({
+      page,
+    }) => {
+      const admin = new AdminPage(page);
+      await admin.goto("/admin/metrics");
+      await admin.openMenu();
+
+      // Nobody scrolled the sections: the menu did, the first ones making
+      // room for the last.
+      await expect(admin.sectionLink("Métricas")).toBeInViewport({ ratio: 1 });
+      await expect(admin.sectionLink("Pedidos")).not.toBeInViewport();
+    });
+  });
+
   test.describe("on a short screen, such as a phone turned sideways", () => {
     test.use({ viewport: { height: 280, width: 667 } });
 
-    test("the menu still reaches the last section and sign-out, each whole: the panel scrolls as one, never the sections alone", async ({
+    test("the menu still reaches the last section and sign-out, each whole: the sections keep two rows, and below that the panel scrolls too", async ({
       page,
     }) => {
       const admin = new AdminPage(page);
       await admin.goto("/admin/orders");
       await admin.openMenu();
 
-      // Whole on screen, not a sliver: sections squeezed into a scroll box
-      // of their own show a strip of the list and nothing more.
+      // The sections scroll between the logo and the foot (FER-095), but
+      // their box keeps two whole rows, never a sliver of one.
+      for (const section of ["Pedidos", "Artículos"]) {
+        await expect(admin.sectionLink(section)).toBeInViewport({ ratio: 1 });
+      }
+
+      // Whole on screen, not a sliver.
       for (const target of [
         admin.sectionLink("Métricas"),
         admin.menu().getByRole("button", { name: "Cerrar sesión" }),
@@ -296,6 +319,38 @@ test.describe("Admin on a phone", () => {
         await target.scrollIntoViewIfNeeded();
         await expect(target).toBeInViewport({ ratio: 1 });
       }
+    });
+
+    test("a swipe over the menu's sections carries on past their end, down to sign-out", async ({
+      page,
+    }) => {
+      const admin = new AdminPage(page);
+      const signOut = admin
+        .menu()
+        .getByRole("button", { name: "Cerrar sesión" });
+      await admin.goto("/admin/orders");
+      await admin.openMenu();
+      const section = admin.sectionLink("Pedidos");
+      // Whole on screen: the panel has slid in.
+      await expect(section).toBeInViewport({ ratio: 1 });
+      const box = await section.boundingBox();
+
+      if (!box) {
+        throw new Error("The first section has no box to swipe over");
+      }
+
+      // By its place, never `hover()`: that scrolls the panel on its way to
+      // the sections, which brings sign-out up with no swipe at all.
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await expect(signOut).not.toBeInViewport({ ratio: 1 });
+
+      // The wheel scrolls the way a thumb does: the sections first, then the
+      // panel around them. A turn at a time, since the browser holds one
+      // unbroken scroll to the box it began in.
+      await expect(async () => {
+        await page.mouse.wheel(0, 300);
+        await expect(signOut).toBeInViewport({ ratio: 1, timeout: 500 });
+      }).toPass({ timeout: 15_000 });
     });
   });
 });

@@ -82,6 +82,7 @@ One markdown file per ticket, key `FER`. Read [the project overview](../project/
 | [FER-068](FER-068-stale-order-save.md)                 | Saving a page's order from an old screen asks first          | P2       | todo   |
 | [FER-071](FER-071-settings-form-follows-newer-read.md) | The store settings form follows a newer read                 | P2       | todo   |
 | [FER-090](FER-090-promotions-in-the-admin.md)          | Promotions in the admin                                      | P0       | done   |
+| [FER-095](FER-095-lists-in-the-admin.md)               | Lists in the admin                                           | P1       | done   |
 
 ### M4 Storefront and orders
 
@@ -124,6 +125,9 @@ One markdown file per ticket, key `FER`. Read [the project overview](../project/
 | [FER-092](FER-092-promotion-mark-on-articles.md)              | A promotion's mark on its articles                                | P0       | done       |
 | [FER-093](FER-093-promotion-page.md)                          | A promotion's page                                                | P0       | done       |
 | [FER-094](FER-094-cart-suggestions-for-a-promotion.md)        | Suggestions to complete a promotion in the cart                   | P0       | done       |
+| [FER-096](FER-096-list-page.md)                               | A list's page                                                     | P1       | todo       |
+| [FER-097](FER-097-list-row-on-a-page.md)                      | A list as a row on any page                                       | P1       | todo       |
+| [FER-098](FER-098-featured-and-best-sellers-become-lists.md)  | Destacados and Más vendidos become lists                          | P2       | todo       |
 | [FER-099](FER-099-promotion-share-card-and-search.md)         | A promotion's page for chats, search engines and assistants       | P1       | done       |
 
 ### M5 Metrics

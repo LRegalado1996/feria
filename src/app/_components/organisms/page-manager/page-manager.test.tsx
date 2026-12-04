@@ -84,7 +84,7 @@ function answer(
           }
         : {
             code: "CONFLICT",
-            message: "Another page or category already has that address",
+            message: "Another page, list or category already has that address",
             status: 409,
           }
     );
@@ -338,7 +338,7 @@ describe("PageManager", () => {
 
     expect(
       await within(sheet).findByText(
-        "Another page or a category already has that address."
+        "Another page, list or category already has that address."
       )
     ).toBeInTheDocument();
     expect(push).not.toHaveBeenCalled();

@@ -121,6 +121,25 @@ describe("AdminShell", () => {
     expect(banner()).toHaveClass("hidden", "md:block", "sticky", "h-dvh");
   });
 
+  test("in the phone's menu the sections scroll between the logo and the foot, which stay put; from md up the column scrolls as one", async () => {
+    const { openMenu } = setup();
+    const panel = await openMenu();
+
+    const nav = within(panel).getByRole("navigation");
+    // On a phone it shrinks to two whole rows (two of 44 px, their gap and
+    // its padding: 114 px) and scrolls on its own, so sign-out and the
+    // language never leave a short screen (FER-095).
+    expect(nav).toHaveClass("min-h-28.5", "flex-1", "overflow-y-auto");
+    // At its end a swipe carries on into the column, where the foot is.
+    expect(nav).not.toHaveClass("overscroll-contain");
+    // From md up it never shrinks below its links.
+    expect(nav).toHaveClass("md:min-h-auto", "md:overflow-visible");
+    const column = nav.parentElement;
+    expect(column).toHaveClass("flex", "flex-col", "overflow-y-auto");
+    expect(nav.previousElementSibling).toHaveClass("shrink-0");
+    expect(within(panel).getByTestId("admin-account")).toHaveClass("shrink-0");
+  });
+
   test("tops the sidebar with the full logo: the tag, LR and MARKET", () => {
     const { banner } = setup();
 
@@ -139,6 +158,7 @@ describe("AdminShell", () => {
         ["Orders", "/en/admin/orders", null],
         ["Articles", "/en/admin/products", null],
         ["Categories", "/en/admin/categories", "page"],
+        ["Lists", "/en/admin/lists", null],
         ["Filters", "/en/admin/filters", null],
         ["Promotions", "/en/admin/promotions", null],
         ["Pages", "/en/admin/pages", null],
@@ -154,6 +174,7 @@ describe("AdminShell", () => {
         ["Pedidos", "/admin/orders", null],
         ["Artículos", "/admin/products", null],
         ["Categorías", "/admin/categories", "page"],
+        ["Listas", "/admin/lists", null],
         ["Filtros", "/admin/filters", null],
         ["Promociones", "/admin/promotions", null],
         ["Páginas", "/admin/pages", null],
@@ -163,7 +184,7 @@ describe("AdminShell", () => {
       ],
     ],
   ] as const)(
-    "in %s, lists the nine sections, the orders first, the one on screen current",
+    "in %s, lists the ten sections, the orders first, the one on screen current",
     (locale, name, expected) => {
       const { banner, links } = setup({ locale, section: "categories" });
 
@@ -178,7 +199,7 @@ describe("AdminShell", () => {
       .getAllByRole("link")
       .map((link) => link.querySelector("svg"));
     expect(icons.map((icon) => icon?.getAttribute("aria-hidden"))).toEqual(
-      Array.from({ length: 9 }, () => "true")
+      Array.from({ length: 10 }, () => "true")
     );
     // One drawing per section, none shared.
     const drawings = icons.map((icon) =>
@@ -186,7 +207,7 @@ describe("AdminShell", () => {
         (name) => name.startsWith("lucide-") && name !== "lucide-icon"
       )
     );
-    expect(new Set(drawings).size).toBe(9);
+    expect(new Set(drawings).size).toBe(10);
     expect(drawings).not.toContain(undefined);
   });
 

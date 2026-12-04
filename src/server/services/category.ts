@@ -3,19 +3,14 @@ import { and, asc, count, eq, inArray, ne, sql } from "drizzle-orm";
 
 import { isOwnBlobUrl } from "@/lib/blob/paths";
 import { imageOf } from "@/lib/catalog/cover";
-import {
-  type CreateCategoryValues,
-  RESERVED_CATEGORY_SLUGS,
-  type UpdateCategoryPageValues,
+import type {
+  CreateCategoryValues,
+  UpdateCategoryPageValues,
 } from "@/lib/schemas/catalog";
 import { firstFreeSlug, slugify } from "@/lib/utils/slugify";
 import type { DatabaseClient } from "@/server/db";
-import {
-  category,
-  categoryTranslation,
-  page,
-  product,
-} from "@/server/db/schema";
+import { category, categoryTranslation, product } from "@/server/db/schema";
+import { takenAddresses } from "@/server/services/address-space";
 import type { BlobStore } from "@/server/services/upload";
 
 /** What names a category whose Spanish name has nothing readable in it. */
@@ -126,8 +121,9 @@ export type StoreCategory = Awaited<
  * Every write to a store's categories takes this lock first, held to the end
  * of its transaction: the duplicate-name check, the slug, the next position
  * and the groups are then decided by one writer at a time. The seed takes it
- * too (`seedCatalogPages`), and so does a page that sets its address
- * (FER-060), which shares the categories' address space.
+ * too (`seedCatalogPages`), and so does a page (FER-060) or a list (FER-095)
+ * that sets its address, since they share the categories' address space
+ * (`takenAddresses`). A list's write takes the lists' own lock before it.
  */
 export async function lockStoreCategories(tx: DatabaseClient, storeId: number) {
   await tx.execute(
@@ -191,23 +187,15 @@ export async function createCategory(
   await assertNameFree(tx, { excludeId: null, nameEs: values.nameEs, storeId });
 
   const existing = await tx
-    .select({ position: category.position, slug: category.slug })
+    .select({ position: category.position })
     .from(category)
     .where(eq(category.storeId, storeId));
-  // The store's pages share the address space (FER-060); they set theirs
-  // under this same lock.
-  const pages = await tx
-    .select({ slug: page.slug })
-    .from(page)
-    .where(eq(page.storeId, storeId));
-  // A slug is a page's address (FER-043): never one the site already has.
+  // A slug is a page's address (FER-043): never one the site, another
+  // category, a page (FER-060) or a list (FER-095) already has. The pages
+  // and the lists set theirs under this same lock.
   const slug = firstFreeSlug(
     slugify(values.nameEs, CATEGORY_SLUG_FALLBACK),
-    new Set([
-      ...RESERVED_CATEGORY_SLUGS,
-      ...existing.map((row) => row.slug),
-      ...pages.map((row) => row.slug),
-    ])
+    await takenAddresses(tx, { owner: null, storeId })
   );
   // Under the lock, so two creations never take the same place.
   const position = Math.max(-1, ...existing.map((row) => row.position)) + 1;

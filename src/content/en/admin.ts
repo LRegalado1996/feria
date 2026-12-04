@@ -663,7 +663,7 @@ export const admin: Dictionary["admin"] = {
         seoTitleTooLong: "Use up to 70 characters.",
         slugInvalid:
           "Use lowercase letters, numbers and hyphens, and an address the store does not use.",
-        slugTaken: "Another page or a category already has that address.",
+        slugTaken: "Another page, list or category already has that address.",
       },
       fields: {
         homeNoHeader:
@@ -809,6 +809,7 @@ export const admin: Dictionary["admin"] = {
   storeSections: {
     categories: "Categories",
     filters: "Filters",
+    lists: "Lists",
     metrics: "Metrics",
     orders: "Orders",
     pages: "Pages",

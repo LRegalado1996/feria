@@ -17,6 +17,7 @@ import type { DatabaseClient } from "@/server/db";
 import {
   banner,
   category,
+  collection,
   productImage,
   promotion,
   store,
@@ -49,6 +50,8 @@ export const IMAGE_URL_COLUMNS = [
   banner.imagePhoneUrl,
   promotion.coverUrl,
   promotion.coverPhoneUrl,
+  collection.coverUrl,
+  collection.coverPhoneUrl,
 ] as const;
 
 /**

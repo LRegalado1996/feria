@@ -183,7 +183,7 @@ function setup({
     write === "conflict"
       ? createOrpcErrorHandler("page.update", {
           code: "CONFLICT",
-          message: "Another page or category already has that address",
+          message: "Another page, list or category already has that address",
           status: 409,
         })
       : answer("page.update", spies.update, others)
@@ -1798,7 +1798,7 @@ describe("PageEditor on a page that is not the home (FER-060)", () => {
 
     expect(
       await within(settings).findByText(
-        "Another page or a category already has that address."
+        "Another page, list or category already has that address."
       )
     ).toBeInTheDocument();
     expect(reportError).not.toHaveBeenCalled();

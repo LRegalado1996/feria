@@ -7,6 +7,11 @@ export {
   verification,
 } from "./auth";
 export {
+  collection,
+  collectionProduct,
+  collectionTranslation,
+} from "./collection";
+export {
   comingSoon,
   comingSoonRelations,
   comingSoonTranslation,
@@ -49,6 +54,9 @@ export {
   bannerTranslationRelations,
   categoryRelations,
   categoryTranslationRelations,
+  collectionProductRelations,
+  collectionRelations,
+  collectionTranslationRelations,
   customerOrderRelations,
   featuredProductRelations,
   orderItemRelations,
