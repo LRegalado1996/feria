@@ -71,7 +71,7 @@
     "@vercel/blob": "2.9.0",
     "@vercel/functions": "3.11.3",
     "@vercel/speed-insights": "2.1.0",
-    "better-auth": "1.7.27",
+    "better-auth": "1.7.29",
     "botid": "1.5.13",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
