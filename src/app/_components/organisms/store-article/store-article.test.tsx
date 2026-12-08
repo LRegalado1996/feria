@@ -280,7 +280,10 @@ describe("StoreArticle", () => {
       // Right after the magnifier; only the quiet way to the policy pages
       // comes after it (FER-103).
       expect(
-        [...(corner?.children ?? [])].map((child) => child.dataset.slot)
+        [
+          ...(corner?.querySelectorAll<HTMLElement>(":scope > [data-slot]") ??
+            []),
+        ].map((child) => child.dataset.slot)
       ).toEqual([
         "store-button",
         "store-share-button",
