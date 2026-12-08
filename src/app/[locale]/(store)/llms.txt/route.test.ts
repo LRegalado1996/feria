@@ -181,6 +181,28 @@ describe("GET /[locale]/llms.txt", () => {
         storeId: 7,
         today: "2026-12-05",
       });
+      // The shipping, exchanges and terms pages (FER-103), each with what
+      // its page tells search engines: the store's name and the policy's
+      // figures filled in, in the file's language.
+      expect(body).toContain(
+        locale === "en"
+          ? [
+              "## Help",
+              "",
+              `- [Shipping and delivery](${ORIGIN}/en/politicas/envios): How your LR Market order reaches you: pickup at stall 86 of Feria del Prado, courier or PedidosYa delivery in Montevideo, and free delivery on orders over $ 1,000.`,
+              `- [Exchanges and returns](${ORIGIN}/en/politicas/cambios): You have 30 days to exchange your LR Market purchase. Also how to withdraw from an online purchase and what we do if an item arrives faulty.`,
+              `- [Terms and conditions](${ORIGIN}/en/politicas/terminos): The conditions for buying at LR Market: orders, prices, payment methods, shipping, exchanges, personal data and governing law.`,
+              "",
+            ].join("\n")
+          : [
+              "## Ayuda",
+              "",
+              `- [Envíos y entregas](${ORIGIN}/politicas/envios): Cómo te llega tu pedido de LR Market: retiro en el puesto 86 de la Feria del Prado, envío por cadete o PedidosYa en Montevideo, y entrega sin costo en compras de más de $ 1.000.`,
+              `- [Cambios y devoluciones](${ORIGIN}/politicas/cambios): Tenés 30 días para cambiar tu compra en LR Market. También cómo arrepentirte de una compra por internet y qué hacemos si un artículo llega fallado.`,
+              `- [Términos y condiciones](${ORIGIN}/politicas/terminos): Las condiciones para comprar en LR Market: pedidos, precios, medios de pago, envíos, cambios, datos personales y ley aplicable.`,
+              "",
+            ].join("\n")
+      );
     }
   );
 

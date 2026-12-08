@@ -134,6 +134,10 @@ describe("sitemap", () => {
       ...pair("/productos", "/en/productos", RING_UPDATED),
       // The contact page says the store's details: dated by the store.
       ...pair("/contacto", "/en/contacto", STORE_UPDATED),
+      // The shipping, exchanges and terms pages (FER-103), dated the same.
+      ...pair("/politicas/envios", "/en/politicas/envios", STORE_UPDATED),
+      ...pair("/politicas/cambios", "/en/politicas/cambios", STORE_UPDATED),
+      ...pair("/politicas/terminos", "/en/politicas/terminos", STORE_UPDATED),
       // A page's address is the same in both languages (FER-043). It
       // changed with the catalog, or later with its own texts.
       ...pair("/bijouterie", "/en/bijouterie", RING_UPDATED),
@@ -194,6 +198,9 @@ describe("sitemap", () => {
       ...pair("/", "/en", STORE_UPDATED),
       ...pair("/productos", "/en/productos", STORE_UPDATED),
       ...pair("/contacto", "/en/contacto", STORE_UPDATED),
+      ...pair("/politicas/envios", "/en/politicas/envios", STORE_UPDATED),
+      ...pair("/politicas/cambios", "/en/politicas/cambios", STORE_UPDATED),
+      ...pair("/politicas/terminos", "/en/politicas/terminos", STORE_UPDATED),
     ]);
   });
 

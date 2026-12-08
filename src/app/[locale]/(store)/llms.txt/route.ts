@@ -1,7 +1,11 @@
 import { connection } from "next/server";
 
 import { getDictionary } from "@/content";
+import { getPolicies } from "@/content/policies";
+import { POLICY_PATHS } from "@/lib/catalog/paths";
 import { isLocale } from "@/lib/i18n/config";
+import { interpolate } from "@/lib/i18n/interpolate";
+import { policyValues } from "@/lib/policy/policy";
 import { collectionLead } from "@/lib/seo/collection-metadata";
 import { buildStoreLlms } from "@/lib/seo/llms";
 import { siteOrigin } from "@/lib/seo/origin";
@@ -17,6 +21,9 @@ import {
   listIndexableCategories,
 } from "@/server/services/seo";
 
+/** The policy pages (FER-103), in the footer's order. */
+const POLICIES = ["shipping", "exchanges", "terms"] as const;
+
 interface LlmsContext {
   params: Promise<{ locale: string }>;
 }
@@ -30,8 +37,9 @@ function notFound() {
 
 /**
  * The store's `llms.txt` (FER-024), at `/llms.txt` and `/en/llms.txt`: its
- * name, tagline, categories, lists (FER-096), pages, promotions and
- * published articles as Markdown for AI assistants. Read at request time, so
+ * name, tagline, categories, lists (FER-096), pages, promotions,
+ * published articles and policy pages (FER-103) as Markdown for AI
+ * assistants. Read at request time, so
  * a new article is listed at once and the build needs no database. A
  * language the site does not speak is a 404.
  */
@@ -65,6 +73,7 @@ export async function GET(_request: Request, { params }: LlmsContext) {
       }),
     ]);
   const dictionary = getDictionary(locale);
+  const policies = getPolicies(locale);
   const body = buildStoreLlms({
     articles,
     categories,
@@ -79,6 +88,15 @@ export async function GET(_request: Request, { params }: LlmsContext) {
     locale,
     origin: siteOrigin(),
     pages,
+    // Each with what it says, the words its page gives search engines.
+    policies: POLICIES.map((policy) => ({
+      description: interpolate(policies.pages[policy].description, {
+        ...policyValues(locale),
+        store: store.name,
+      }),
+      name: dictionary.storefront.shell.policies[policy],
+      path: POLICY_PATHS[policy],
+    })),
     // Each with what it is, the words its page gives search engines.
     promotions: promotions.map((entry) => ({
       description: promotionSearchTexts(entry, store, {

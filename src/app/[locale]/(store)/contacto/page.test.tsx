@@ -136,11 +136,11 @@ function structuredData(): unknown {
 
 describe("ContactPage", () => {
   test.each([
-    ["es", "/productos"],
-    ["en", "/en/productos"],
+    ["es", "/productos", ""],
+    ["en", "/en/productos", "/en"],
   ] as const)(
-    "in %s, hands the view the store, where it is, the page's words and the catalog in that language",
-    async (locale, browseHref) => {
+    "in %s, hands the view the store, where it is, the page's words, the catalog and the policy pages in that language",
+    async (locale, browseHref, prefix) => {
       const { main } = await setup({ locale });
 
       expect(main.tagName).toBe("MAIN");
@@ -149,6 +149,11 @@ describe("ContactPage", () => {
         copy: DICTIONARIES[locale].storefront,
         // Read for this store, in the page's language.
         location: { lang: "es", text: `Sample Store ${locale}` },
+        policyHrefs: {
+          exchanges: `${prefix}/politicas/cambios`,
+          shipping: `${prefix}/politicas/envios`,
+          terms: `${prefix}/politicas/terminos`,
+        },
         store: makeStore(),
       });
       expect(storeLocation).toHaveBeenCalledExactlyOnceWith(

@@ -12,6 +12,12 @@ const INSTAGRAM = "https://instagram.com/lrmarket";
 const TIKTOK = "https://tiktok.com/@lrmarket";
 const FAIR = { lang: "es", text: "Feria del Parque · Puesto 12" };
 
+const POLICY_HREFS = {
+  exchanges: "/en/politicas/cambios",
+  shipping: "/en/politicas/envios",
+  terms: "/en/politicas/terminos",
+};
+
 function makeStore(overrides: Partial<Store> = {}): Store {
   return {
     instagramUrl: null,
@@ -44,6 +50,7 @@ function setup({
     <StoreContact
       browseHref="/en/productos"
       className="custom"
+      policyHrefs={POLICY_HREFS}
       copy={DICTIONARIES[locale].storefront}
       location={location}
       store={store}
@@ -266,6 +273,41 @@ describe("StoreContact", () => {
       "/en/productos"
     );
   });
+
+  test.each([
+    [
+      "en",
+      [
+        "Shipping and delivery",
+        "Exchanges and returns",
+        "Terms and conditions",
+      ],
+    ],
+    [
+      "es",
+      ["Envíos y entregas", "Cambios y devoluciones", "Términos y condiciones"],
+    ],
+  ] as const)(
+    "in %s, the how-to-buy tile leads to the shipping, exchanges and terms pages it was handed, whatever the store has loaded (FER-103)",
+    (locale, names) => {
+      setup({ locale });
+
+      expect(
+        within(screen.getByTestId("store-contact-policies"))
+          .getAllByRole("link")
+          .map((link) => [link.textContent, link.getAttribute("href")])
+      ).toEqual([
+        [names[0], "/en/politicas/envios"],
+        [names[1], "/en/politicas/cambios"],
+        [names[2], "/en/politicas/terminos"],
+      ]);
+      expect(
+        screen
+          .getByTestId("store-contact-policies")
+          .closest('[data-slot="store-contact-how"]')
+      ).toBeInstanceOf(HTMLElement);
+    }
+  );
 
   test("is one column on a phone and two from lg up, the moss tile beside both grey ones when the store says where it is", () => {
     const { page } = setup({ location: FAIR, store: makeFullStore() });
