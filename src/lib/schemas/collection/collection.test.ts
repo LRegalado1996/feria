@@ -100,6 +100,7 @@ describe("isCollectionSlug", () => {
     // The site's own paths, which no list may shadow.
     ["productos", false],
     ["promos", false],
+    ["politicas", false],
     ["admin", false],
     ["en", false],
   ])("%j can be a list's address: %s", (slug, accepted) => {

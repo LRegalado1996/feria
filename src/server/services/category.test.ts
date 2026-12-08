@@ -400,6 +400,8 @@ describe("createCategory", () => {
     ["Productos", "productos-2"],
     // The contact page's address (FER-080).
     ["Contacto", "contacto-2"],
+    // The policy pages' address (FER-103).
+    ["Políticas", "politicas-2"],
     ["EN", "en-2"],
     ["Admin", "admin-2"],
     ["Cartera", "cartera"],

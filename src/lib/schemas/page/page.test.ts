@@ -1062,6 +1062,7 @@ describe("pages (FER-060)", () => {
     // Paths the site answers itself.
     ["productos", false],
     ["contacto", false],
+    ["politicas", false],
     ["admin", false],
     ["en", false],
     ["cart", false],

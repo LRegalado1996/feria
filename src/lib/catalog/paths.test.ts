@@ -7,6 +7,8 @@ import {
   articlePath,
   CONTACT_PATH,
   categoryPath,
+  POLICIES_PATH,
+  POLICY_PATHS,
   PROMOTIONS_PATH,
   promotionPath,
 } from "./paths";
@@ -19,6 +21,15 @@ test("the contact page is /contacto, an address no category or page can take (FE
 test("a promotion's page is under /promos, an address no category or page can take (FER-093)", () => {
   expect(promotionPath("combo")).toBe("/promos/combo");
   expect(RESERVED_CATEGORY_SLUGS).toContain(PROMOTIONS_PATH.slice(1));
+});
+
+test("the policy pages are under /politicas, an address no category, page or list can take (FER-103)", () => {
+  expect(POLICY_PATHS).toEqual({
+    exchanges: "/politicas/cambios",
+    shipping: "/politicas/envios",
+    terms: "/politicas/terminos",
+  });
+  expect(RESERVED_CATEGORY_SLUGS).toContain(POLICIES_PATH.slice(1));
 });
 
 test("the page of all articles is /productos, in either language", () => {

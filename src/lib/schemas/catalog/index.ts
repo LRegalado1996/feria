@@ -499,8 +499,8 @@ export const COVER_ALT_MAX_LENGTH = 200;
  * from the Spanish name, never taken from a request, so the service holds
  * this rule; a page (FER-060) and a list (FER-095) share the space and the
  * rule (`takenAddresses`). A path added here comes with a migration that
- * renames the categories, pages and lists already holding it, as `0015`
- * and `0035` do; FER-048 has the database refuse one too.
+ * renames the categories, pages and lists already holding it, as `0015`,
+ * `0035` and `0040` do; FER-048 has the database refuse one too.
  */
 export const RESERVED_CATEGORY_SLUGS = [
   "admin",
@@ -518,6 +518,7 @@ export const RESERVED_CATEGORY_SLUGS = [
   "monitoring",
   "opengraph-image",
   "orders",
+  "politicas",
   "productos",
   "promos",
   "robots",
