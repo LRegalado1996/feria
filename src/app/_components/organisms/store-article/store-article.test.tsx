@@ -333,6 +333,8 @@ describe("StoreArticle", () => {
         "data-slot",
         "store-gallery-actions"
       );
+      // The share button's note opens over them, never under.
+      expect(policies.previousElementSibling).toHaveClass("z-10");
       // Plain small words: never a button's look, never the display face.
       for (const link of within(policies).getAllByRole("link")) {
         expect(link).toHaveClass("text-xs", "text-store-muted");

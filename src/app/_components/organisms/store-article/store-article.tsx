@@ -154,7 +154,13 @@ function StoreArticle({
         copy={copy}
         galleryActions={
           <>
-            <StoreShareButton title={article.title} url={shareUrl} />
+            <StoreShareButton
+              // Its note ("Enlace copiado") opens under it, where the
+              // second link sits once they wrap: the note goes over it.
+              className="z-10"
+              title={article.title}
+              url={shareUrl}
+            />
             {/* Clear of the photos' right edge when they wrap on a phone. */}
             <ul
               className="mr-2.5 flex min-w-0 flex-wrap gap-2 md:mr-4.5"
