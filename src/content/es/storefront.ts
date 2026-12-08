@@ -17,6 +17,11 @@ export const storefront = {
     // Like the header's first link (FER-044).
     catalog: "Catálogo",
     decrease: "Una unidad menos",
+    // Under the buy action, beside the way to the shipping page (FER-103):
+    // the way to the exchanges page. `{days}` is `EXCHANGE_WINDOW_DAYS`
+    // (`src/lib/policy/policy.ts`), which the page and the structured data
+    // state too.
+    exchanges: "Cambios hasta {days} días",
     gallery: "Fotos de {title}",
     galleryNext: "Foto siguiente",
     galleryPosition: "Foto {current} de {total}",
@@ -358,6 +363,13 @@ export const storefront = {
     menuLogo: "{brand}, home",
     navigation: "Secciones de la tienda",
     newTab: "(se abre en otra pestaña)",
+    // The policy pages (FER-103): each one's title, and its link's words
+    // in the footer's "Ayuda", on an article and on the contact page.
+    policies: {
+      exchanges: "Cambios y devoluciones",
+      shipping: "Envíos y entregas",
+      terms: "Términos y condiciones",
+    },
     // An address the site does not answer: what happened, then the way on
     // to the catalog (FER-069).
     notFound: {

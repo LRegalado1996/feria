@@ -91,6 +91,7 @@ describe("OWN_ROUTES", () => {
 
   test("covers every route of one or two segments of the app but the store's catalog and pages", () => {
     expect(routes).toContain("/contacto");
+    expect(routes).toContain("/politicas/envios");
     expect(
       routes.filter((route) => !OWN_ROUTES.some((own) => covers(own, route)))
     ).toEqual([]);
@@ -129,6 +130,14 @@ describe("decidesAddress", () => {
     ["/productos/anillo-sello", false],
     ["/orders/abc", false],
     ["/contacto", false],
+    // The policy pages (FER-103) are routes of their own, each one; any
+    // other address under their folder, and the folder itself, is the
+    // catalog's to answer: nothing can be named `politicas`, so a 404.
+    ["/politicas/envios", false],
+    ["/politicas/cambios", false],
+    ["/politicas/terminos", false],
+    ["/politicas", true],
+    ["/politicas/otra", true],
     ["/cart", false],
     ["/coming-soon", false],
     ["/design", false],
