@@ -4,6 +4,7 @@ import {
   breadcrumbList,
   collectionPage,
   itemList,
+  merchantReturnPolicy,
   productWithOffer,
   STORE_LOGO_PATH,
   storeOrganization,
@@ -25,6 +26,34 @@ function makeStore(
 
 type ArticleFields = Parameters<typeof productWithOffer>[0];
 
+const EXCHANGES_URL = "https://feria.example/politicas/cambios";
+
+/** The exchange policy as every offer and the home's store state it. */
+const RETURN_POLICY = {
+  "@type": "MerchantReturnPolicy",
+  applicableCountry: "UY",
+  merchantReturnDays: 30,
+  merchantReturnLink: EXCHANGES_URL,
+  refundType: [
+    "https://schema.org/ExchangeRefund",
+    "https://schema.org/StoreCreditRefund",
+  ],
+  returnFees: "https://schema.org/FreeReturn",
+  returnMethod: "https://schema.org/ReturnInStore",
+  returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
+};
+
+/** Delivery at no cost within Montevideo, as an offer states it. */
+const FREE_SHIPPING = {
+  "@type": "OfferShippingDetails",
+  shippingDestination: {
+    "@type": "DefinedRegion",
+    addressCountry: "UY",
+    addressRegion: "MO",
+  },
+  shippingRate: { "@type": "MonetaryAmount", currency: "UYU", value: 0 },
+};
+
 function makeArticle(overrides: Partial<ArticleFields> = {}): ArticleFields {
   return {
     category: "Collares",
@@ -37,6 +66,7 @@ function makeArticle(overrides: Partial<ArticleFields> = {}): ArticleFields {
     isAvailable: true,
     name: "Cadena",
     priceAmount: 120_000,
+    returnPolicyUrl: EXCHANGES_URL,
     sku: "CAD-001",
     storeName: "LR Market",
     url: "https://feria.example/lr-market/products/cadena",
@@ -253,7 +283,7 @@ describe("collectionPage", () => {
 });
 
 describe("productWithOffer", () => {
-  test("describes the article and its offer, the price in major units with two decimals", () => {
+  test("describes the article and its offer, the price in major units with two decimals, the exchange policy and, at $ 1.200, the delivery at no cost", () => {
     expect(productWithOffer(makeArticle())).toEqual({
       "@context": "https://schema.org",
       "@type": "Product",
@@ -270,7 +300,9 @@ describe("productWithOffer", () => {
         availability: "https://schema.org/InStock",
         price: "1200.00",
         priceCurrency: "UYU",
+        hasMerchantReturnPolicy: RETURN_POLICY,
         seller: { "@type": "Organization", name: "LR Market" },
+        shippingDetails: FREE_SHIPPING,
         url: "https://feria.example/lr-market/products/cadena",
       },
       sku: "CAD-001",
@@ -312,11 +344,101 @@ describe("productWithOffer", () => {
         availability: "https://schema.org/InStock",
         price: "1200.00",
         priceCurrency: "UYU",
+        hasMerchantReturnPolicy: RETURN_POLICY,
         seller: { "@type": "Organization", name: "LR Market" },
+        shippingDetails: FREE_SHIPPING,
         url: "https://feria.example/lr-market/products/cadena",
       },
       sku: "CAD-001",
       url: "https://feria.example/lr-market/products/cadena",
+    });
+  });
+});
+
+describe("productWithOffer: shipping and exchanges (FER-103)", () => {
+  test.each([
+    // One cent under $ 1.000: the cost depends on the area, nothing said.
+    [99_999, "UYU", "999.99", false],
+    [100_000, "UYU", "1000.00", true],
+    [100_001, "UYU", "1000.01", true],
+    [0, "UYU", "0.00", false],
+    // Nothing was promised for a price in dollars.
+    [500_000, "USD", "5000.00", false],
+  ] as const)(
+    "an article at %i %s (%s) states free delivery to Montevideo: %s",
+    (priceAmount, currency, price, stated) => {
+      const { offers } = productWithOffer(
+        makeArticle({ currency, priceAmount })
+      );
+
+      expect(offers).toEqual({
+        "@type": "Offer",
+        availability: "https://schema.org/InStock",
+        hasMerchantReturnPolicy: RETURN_POLICY,
+        price,
+        priceCurrency: currency,
+        seller: { "@type": "Organization", name: "LR Market" },
+        ...(stated ? { shippingDetails: FREE_SHIPPING } : {}),
+        url: "https://feria.example/lr-market/products/cadena",
+      });
+    }
+  );
+
+  test("the exchange policy leads to the exchanges page it was given, in that page's language", () => {
+    const link = "https://feria.example/en/politicas/cambios";
+
+    expect(
+      productWithOffer(makeArticle({ returnPolicyUrl: link })).offers
+        .hasMerchantReturnPolicy
+    ).toEqual({ ...RETURN_POLICY, merchantReturnLink: link });
+  });
+
+  test("an article that cannot be bought now still states the exchange policy, and no review or rating", () => {
+    const product = productWithOffer(makeArticle({ isAvailable: false }));
+
+    expect(product.offers.hasMerchantReturnPolicy).toEqual(RETURN_POLICY);
+    expect(new Set(Object.keys(product))).toEqual(
+      new Set([
+        "@context",
+        "@type",
+        "brand",
+        "category",
+        "description",
+        "image",
+        "name",
+        "offers",
+        "sku",
+        "url",
+      ])
+    );
+  });
+});
+
+describe("merchantReturnPolicy", () => {
+  test("30 days in Uruguay, returned at the stall at no cost, for another article or store credit", () => {
+    expect(merchantReturnPolicy(EXCHANGES_URL)).toEqual(RETURN_POLICY);
+  });
+});
+
+describe("storeOrganization: its exchange policy (FER-103)", () => {
+  test("given its exchanges page, states the policy every offer states", () => {
+    expect(
+      storeOrganization(makeStore({ returnPolicyUrl: EXCHANGES_URL }))
+    ).toEqual({
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      hasMerchantReturnPolicy: RETURN_POLICY,
+      name: "LR Market",
+      url: "https://feria.example/lr-market",
+    });
+  });
+
+  test("without it, says nothing of exchanges", () => {
+    expect(storeOrganization(makeStore())).toEqual({
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      name: "LR Market",
+      url: "https://feria.example/lr-market",
     });
   });
 });

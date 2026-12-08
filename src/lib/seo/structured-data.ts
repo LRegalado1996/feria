@@ -1,4 +1,11 @@
 import type { BRAND_LOGO_FILES } from "@/lib/brand/logo-svg";
+import {
+  DELIVERY_REGION,
+  deliversFree,
+  EXCHANGE_WINDOW_DAYS,
+  FREE_DELIVERY_CURRENCY,
+  POLICY_COUNTRY,
+} from "@/lib/policy/policy";
 import type { Currency } from "@/lib/utils/format";
 
 const LOGO_FILE = "lr-market-logo.svg" satisfies keyof typeof BRAND_LOGO_FILES;
@@ -16,15 +23,44 @@ export interface Crumb {
 }
 
 /**
+ * The store's exchange policy as schema.org's `MerchantReturnPolicy`
+ * (FER-103), saying only what the exchanges page says: in Uruguay, a
+ * window of `EXCHANGE_WINDOW_DAYS` days, the article brought back to the
+ * stall at no cost, and exchanged for another article or for a voucher to
+ * use in the store. `link` is the exchanges page, in the language of the
+ * page that states it. The property names are Google's merchant listing
+ * ones (`applicableCountry`, `returnPolicyCategory`, `merchantReturnDays`,
+ * `returnMethod`, `returnFees`, `refundType`, `merchantReturnLink`).
+ */
+export function merchantReturnPolicy(link: string) {
+  return {
+    "@type": "MerchantReturnPolicy",
+    applicableCountry: POLICY_COUNTRY,
+    merchantReturnDays: EXCHANGE_WINDOW_DAYS,
+    merchantReturnLink: link,
+    refundType: [
+      "https://schema.org/ExchangeRefund",
+      "https://schema.org/StoreCreditRefund",
+    ],
+    returnFees: "https://schema.org/FreeReturn",
+    returnMethod: "https://schema.org/ReturnInStore",
+    returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
+  };
+}
+
+/**
  * The store as schema.org knows a seller: its name, home and profiles.
  * Given its number (the contact page, FER-080), also how to reach it: a
  * `ContactPoint` with the number in international format, which the store
- * answers on WhatsApp.
+ * answers on WhatsApp. Given its exchanges page (the home, FER-103), also
+ * its exchange policy, the one every article's offer states.
  */
 export function storeOrganization(store: {
   instagramUrl: string | null;
   logoUrl: string | null;
   name: string;
+  /** The exchanges page's absolute address, in the page's language. */
+  returnPolicyUrl?: string;
   tiktokUrl: string | null;
   url: string;
   whatsappNumber?: string | null;
@@ -48,6 +84,9 @@ export function storeOrganization(store: {
             telephone: store.whatsappNumber,
           },
         }
+      : {}),
+    ...(store.returnPolicyUrl
+      ? { hasMerchantReturnPolicy: merchantReturnPolicy(store.returnPolicyUrl) }
       : {}),
   };
 }
@@ -153,7 +192,14 @@ export function collectionPage(page: {
 /**
  * An article as a schema.org `Product` with its `Offer` (FER-024): only
  * what the page shows, its price in major units with two decimals, as
- * schema.org expects, and whether it can be bought now.
+ * schema.org expects, and whether it can be bought now. Its offer states
+ * what the policy pages say (FER-103), and nothing they do not: the
+ * exchange policy, on every article; and the delivery at no cost within
+ * Montevideo, only on an article whose price alone reaches the amount the
+ * store delivers free from (`deliversFree`). Under it the cost depends on
+ * the area and is agreed over WhatsApp, so no rate is stated. No delivery
+ * time either: the store agrees the day with each shopper. And never a
+ * review or a rating: the store has none.
  */
 export function productWithOffer(article: {
   category: string | null;
@@ -163,6 +209,8 @@ export function productWithOffer(article: {
   isAvailable: boolean;
   name: string;
   priceAmount: number;
+  /** The exchanges page's absolute address, in the page's language. */
+  returnPolicyUrl: string;
   sku: string;
   storeName: string;
   url: string;
@@ -186,6 +234,27 @@ export function productWithOffer(article: {
       priceCurrency: article.currency,
       seller: { "@type": "Organization", name: article.storeName },
       url: article.url,
+      hasMerchantReturnPolicy: merchantReturnPolicy(article.returnPolicyUrl),
+      ...(deliversFree({
+        amount: article.priceAmount,
+        currency: article.currency,
+      })
+        ? {
+            shippingDetails: {
+              "@type": "OfferShippingDetails",
+              shippingDestination: {
+                "@type": "DefinedRegion",
+                addressCountry: POLICY_COUNTRY,
+                addressRegion: DELIVERY_REGION,
+              },
+              shippingRate: {
+                "@type": "MonetaryAmount",
+                currency: FREE_DELIVERY_CURRENCY,
+                value: 0,
+              },
+            },
+          }
+        : {}),
     },
   };
 }

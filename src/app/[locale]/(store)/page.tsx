@@ -6,7 +6,7 @@ import { JsonLd } from "@/app/_components/atoms/json-ld";
 import { StoreFrame } from "@/app/_components/organisms/store-frame";
 import { StoreHome } from "@/app/_components/organisms/store-home";
 import { getDictionary } from "@/content";
-import { ALL_ARTICLES_PATH } from "@/lib/catalog/paths";
+import { ALL_ARTICLES_PATH, POLICY_PATHS } from "@/lib/catalog/paths";
 import type { Locale } from "@/lib/i18n/config";
 import { buildAlternates } from "@/lib/i18n/metadata";
 import { localizePath } from "@/lib/i18n/paths";
@@ -104,6 +104,10 @@ function homeStructuredData(
       instagramUrl: store.instagramUrl,
       logoUrl: absoluteUrl(STORE_LOGO_PATH),
       name: store.name,
+      // The exchange policy every article's offer states (FER-103).
+      returnPolicyUrl: absoluteUrl(
+        localizePath(POLICY_PATHS.exchanges, locale)
+      ),
       tiktokUrl: store.tiktokUrl,
       url: home,
     }),

@@ -316,6 +316,22 @@ describe("StoreHomePage", () => {
         {
           "@context": "https://schema.org",
           "@type": "Organization",
+          // The exchange policy every article's offer states (FER-103),
+          // leading to the exchanges page in the home's language.
+          hasMerchantReturnPolicy: {
+            "@type": "MerchantReturnPolicy",
+            applicableCountry: "UY",
+            merchantReturnDays: 30,
+            merchantReturnLink: `${home.replace(/\/$/u, "")}/politicas/cambios`,
+            refundType: [
+              "https://schema.org/ExchangeRefund",
+              "https://schema.org/StoreCreditRefund",
+            ],
+            returnFees: "https://schema.org/FreeReturn",
+            returnMethod: "https://schema.org/ReturnInStore",
+            returnPolicyCategory:
+              "https://schema.org/MerchantReturnFiniteReturnWindow",
+          },
           logo: "http://localhost:3000/brand/lr-market-logo.svg",
           name: "Sample Store",
           sameAs: ["https://instagram.com/sample"],

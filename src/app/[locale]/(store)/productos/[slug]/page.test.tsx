@@ -127,6 +127,23 @@ function makeStore(overrides: Partial<PublicStore> = {}): PublicStore {
   };
 }
 
+/** The store's exchange policy as an offer states it, leading to `link`. */
+function returnPolicy(link: string) {
+  return {
+    "@type": "MerchantReturnPolicy",
+    applicableCountry: "UY",
+    merchantReturnDays: 30,
+    merchantReturnLink: link,
+    refundType: [
+      "https://schema.org/ExchangeRefund",
+      "https://schema.org/StoreCreditRefund",
+    ],
+    returnFees: "https://schema.org/FreeReturn",
+    returnMethod: "https://schema.org/ReturnInStore",
+    returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
+  };
+}
+
 function makeArticle(
   overrides: Partial<PublishedProduct> = {}
 ): PublishedProduct {
@@ -456,6 +473,7 @@ describe("ArticlePage", () => {
         offers: {
           "@type": "Offer",
           availability: "https://schema.org/OutOfStock",
+          hasMerchantReturnPolicy: returnPolicy(`${ORIGIN}/politicas/cambios`),
           price: "1250.50",
           priceCurrency: "USD",
           seller: { "@type": "Organization", name: "Sample Store" },
@@ -511,6 +529,57 @@ describe("ArticlePage", () => {
     ]);
   });
 
+  test.each([
+    // One cent under $ 1.000: the delivery's cost depends on the area.
+    [99_999, "999.99", false],
+    [100_000, "1000.00", true],
+  ])(
+    "an article in pesos at %i minor units states free delivery to Montevideo in its offer: %s (FER-103)",
+    async (priceAmount, price, stated) => {
+      const { show } = setup({
+        article: makeArticle({ currencyCode: "UYU", priceAmount }),
+      });
+
+      const { jsonLd } = await show();
+      const url = `${ORIGIN}/productos/anillo-de-plata`;
+
+      expect(jsonLd()).toEqual([
+        expect.objectContaining({
+          offers: {
+            "@type": "Offer",
+            availability: "https://schema.org/InStock",
+            hasMerchantReturnPolicy: returnPolicy(
+              `${ORIGIN}/politicas/cambios`
+            ),
+            price,
+            priceCurrency: "UYU",
+            seller: { "@type": "Organization", name: "Sample Store" },
+            ...(stated
+              ? {
+                  shippingDetails: {
+                    "@type": "OfferShippingDetails",
+                    shippingDestination: {
+                      "@type": "DefinedRegion",
+                      addressCountry: "UY",
+                      addressRegion: "MO",
+                    },
+                    shippingRate: {
+                      "@type": "MonetaryAmount",
+                      currency: "UYU",
+                      value: 0,
+                    },
+                  },
+                }
+              : {}),
+            url,
+          },
+        }),
+        expect.objectContaining({ "@type": "BreadcrumbList" }),
+        expect.objectContaining({ "@type": "Organization" }),
+      ]);
+    }
+  );
+
   test("in English, trails an article with no category from the store through the catalog, in English addresses", async () => {
     const { show } = setup({ locale: "en" });
 
@@ -528,6 +597,10 @@ describe("ArticlePage", () => {
         offers: {
           "@type": "Offer",
           availability: "https://schema.org/InStock",
+          // The exchanges page in the article page's language.
+          hasMerchantReturnPolicy: returnPolicy(
+            `${ORIGIN}/en/politicas/cambios`
+          ),
           price: "1250.50",
           priceCurrency: "USD",
           seller: { "@type": "Organization", name: "Sample Store" },
