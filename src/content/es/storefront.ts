@@ -17,8 +17,8 @@ export const storefront = {
     // Like the header's first link (FER-044).
     catalog: "Catálogo",
     decrease: "Una unidad menos",
-    // Under the buy action, beside the way to the shipping page (FER-103):
-    // the way to the exchanges page. `{days}` is `EXCHANGE_WINDOW_DAYS`
+    // Beside "Compartir" on the photos, after the way to the shipping page
+    // (FER-103): the way to the exchanges page. `{days}` is `EXCHANGE_WINDOW_DAYS`
     // (`src/lib/policy/policy.ts`), which the page and the structured data
     // state too.
     exchanges: "Cambios hasta {days} días",

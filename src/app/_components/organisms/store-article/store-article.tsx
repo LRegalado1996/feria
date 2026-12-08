@@ -17,10 +17,13 @@ import type { Dictionary } from "@/content";
 import {
   ALL_ARTICLES_PATH,
   articlePath,
+  POLICY_PATHS,
   promotionPath,
 } from "@/lib/catalog/paths";
 import type { Locale } from "@/lib/i18n/config";
+import { interpolate } from "@/lib/i18n/interpolate";
 import { localizePath } from "@/lib/i18n/paths";
+import { EXCHANGE_WINDOW_DAYS } from "@/lib/policy/policy";
 import { bundleLabel } from "@/lib/promotion/labels";
 import { markProps } from "@/lib/promotion/mark-color";
 import type { Currency } from "@/lib/utils/format";
@@ -83,12 +86,22 @@ export interface StoreArticleProps {
   whatsappHref: string | null;
 }
 
+// A quiet way to a policy page, beside "Compartir" on the photos (FER-103):
+// small plain words, muted, on the page's white so they read over any
+// photo, with no border of their own, so the round controls beside them
+// stay the louder ones. As tall as those circles, and a thumb's 44 px
+// target through a box of its own, as theirs.
+const POLICY_LINK_CLASS =
+  "relative inline-flex h-9 items-center rounded-full bg-store-background px-3 text-xs whitespace-nowrap text-store-muted underline-offset-4 before:absolute before:-inset-y-1 before:inset-x-0 before:content-[''] hover:text-store-foreground hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-store-foreground";
+
 /**
  * An article's page (FER-024, FER-039). On a computer its name, price,
  * description, quantity and "Agregar al carrito" sit in a column on the
  * left while its photos scroll sideways on the right; on a phone the photos
  * come first; "Compartir" (FER-019) is a small circle on the photos, beside
- * the magnifier. Under the price, the running promotion it is in, as the
+ * the magnifier, and beside it, quietly, the way to the shipping and the
+ * exchanges pages (FER-103: Lucas wanted them there, not by the buy
+ * action, and never louder than it). Under the price, the running promotion it is in, as the
  * accent pill "3 x $ 600 · Ver la promo" that leads to its page (FER-092).
  * Then a question by WhatsApp, a festive moss band, and the articles beside
  * it in a row. All of it is in the server's HTML, so a search engine or an
@@ -140,7 +153,34 @@ function StoreArticle({
         article={article}
         copy={copy}
         galleryActions={
-          <StoreShareButton title={article.title} url={shareUrl} />
+          <>
+            <StoreShareButton title={article.title} url={shareUrl} />
+            {/* Clear of the photos' right edge when they wrap on a phone. */}
+            <ul
+              className="mr-2.5 flex min-w-0 flex-wrap gap-2 md:mr-4.5"
+              data-slot="store-article-policies"
+              data-testid="store-article-policies"
+            >
+              <li>
+                <Link
+                  className={POLICY_LINK_CLASS}
+                  href={localizePath(POLICY_PATHS.shipping, locale)}
+                >
+                  {copy.shell.policies.shipping}
+                </Link>
+              </li>
+              <li>
+                <Link
+                  className={POLICY_LINK_CLASS}
+                  href={localizePath(POLICY_PATHS.exchanges, locale)}
+                >
+                  {interpolate(copy.article.exchanges, {
+                    days: EXCHANGE_WINDOW_DAYS,
+                  })}
+                </Link>
+              </li>
+            </ul>
+          </>
         }
         locale={locale}
         priceNote={

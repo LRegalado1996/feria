@@ -23,6 +23,8 @@ What is true, as he decided it:
 - The seller is "LR Market, de Lucas Regalado".
 - The store has no reviews: no review or rating markup, here or anywhere.
 
+2026-12-08, Lucas, on where an article leads to them: "No lo pongas al lado del botón de compras. Ponelo al lado del botón de compartir, pero sin darle mucha relevancia al botón." So an article's page links to shipping and to exchanges from the photos' corner, right after the share button, and nowhere near "Agregar al carrito": two small links in plain muted words ("Envíos y entregas", "Cambios hasta 30 días"), never louder than the round controls beside them or than the buy action.
+
 The words of the three pages, in Spanish and English, were written and approved by him and are placed as they are (`src/content/{es,en}/policies.ts`). They are code, not settings: a change of policy is a change of what the structured data states, and the two must move together.
 
 Taken while building, for Lucas to confirm:
@@ -34,6 +36,7 @@ Taken while building, for Lucas to confirm:
 - An article priced at exactly $ 1.000 states free delivery in its structured data ("at or over"), while the page says "supera los $ 1.000". Lucas confirms which side the exact amount falls on.
 - Structured data says only what the pages say. Every article's `Offer` carries the return policy (`hasMerchantReturnPolicy`: Uruguay, 30 days, returned at the stall at no cost, exchanged for another article or for store credit, with the exchanges page as its link). Only an article at or over $ 1.000 in pesos carries `shippingDetails`: a rate of 0 to Montevideo. Under that amount the cost depends on the area, so nothing is stated. No delivery time is stated: the store agrees the day with each shopper.
 - The home's `Organization` carries the same return policy.
+- The two links on an article sit on the page's white, as tall as the share button and without a border: words laid straight on a photo cannot be read on every photo, and the white is what keeps them readable without making them a button. On a 360 px phone the second one moves under the first.
 
 ## Scope
 
@@ -42,7 +45,7 @@ Taken while building, for Lucas to confirm:
 - `src/content/{es,en}/policies.ts`, read on the server only (`getPolicies`), so the three pages' words do not travel with every other page.
 - `src/app/[locale]/(store)/politicas/{envios,cambios,terminos}/page.tsx` over one shared view (`politicas/policy-page.tsx`): read per request before anything is sent, behind no boundary, with their metadata (title, description, canonical, `hreflang`) and their `BreadcrumbList`.
 - `organisms/store-policy`: the page's look.
-- Links: `organisms/store-footer` ("Ayuda"), `organisms/store-article` (a line under the buy action), `organisms/store-contact`.
+- Links: `organisms/store-footer` ("Ayuda"), `organisms/store-article` (beside the share button, on the photos), `organisms/store-contact`.
 - Search engines: `src/app/sitemap.ts`, `src/lib/seo/llms.ts`, `productWithOffer` and `storeOrganization` (`src/lib/seo/structured-data.ts`).
 - `design.md`, `docs/agents/nextjs.md`, `docs/agents/i18n.md`.
 
@@ -66,7 +69,7 @@ Then run Google's Rich Results Test on one article under $ 1.000 and one at or o
 
 - `/politicas/envios`, `/politicas/cambios` and `/politicas/terminos` answer 200 in Spanish, and under `/en` in English, each with one `h1`, its own title and description, its canonical address and its twin.
 - A crawler that runs no script reads each page's whole text in the first response.
-- Each page links to the other two and to the contact page; the footer's "Ayuda" links the three in both languages; an article's page links to shipping and to exchanges beside its buy action.
+- Each page links to the other two and to the contact page; the footer's "Ayuda" links the three in both languages; an article's page links to shipping and to exchanges beside its share button, quietly, and not by its buy action.
 - The text column keeps a readable line length on a computer, and on a 360 px phone the page never scrolls sideways.
 - The sitemap and `llms.txt` list the three pages.
 - Every article's structured data carries the 30-day return policy; only an article at or over $ 1.000 carries free shipping to Montevideo. No page carries review or rating markup.

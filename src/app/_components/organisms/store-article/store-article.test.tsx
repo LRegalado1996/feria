@@ -277,9 +277,15 @@ describe("StoreArticle", () => {
       expect(corner?.closest('[data-slot="store-gallery"]')).toBeInstanceOf(
         HTMLElement
       );
-      expect(corner?.lastElementChild).toBe(
-        share.closest('[data-slot="store-share-button"]')
-      );
+      // Right after the magnifier; only the quiet way to the policy pages
+      // comes after it (FER-103).
+      expect(
+        [...(corner?.children ?? [])].map((child) => child.dataset.slot)
+      ).toEqual([
+        "store-button",
+        "store-share-button",
+        "store-article-policies",
+      ]);
       // Not among the actions under the purchase any more.
       expect(
         within(page)
@@ -288,6 +294,66 @@ describe("StoreArticle", () => {
       ).toEqual([]);
     }
   );
+
+  test.each([
+    [
+      "es",
+      [
+        ["Envíos y entregas", "/politicas/envios"],
+        ["Cambios hasta 30 días", "/politicas/cambios"],
+      ],
+    ],
+    [
+      "en",
+      [
+        ["Shipping and delivery", "/en/politicas/envios"],
+        ["Exchanges within 30 days", "/en/politicas/cambios"],
+      ],
+    ],
+  ] as const)(
+    "in %s, leads to the shipping and the exchanges pages from beside the share button, quietly, and from nowhere near the buy action (FER-103)",
+    (locale, links) => {
+      const { page } = setup({ locale });
+      const policies = within(page).getByTestId("store-article-policies");
+
+      expect(
+        within(policies)
+          .getAllByRole("link")
+          .map((link) => [link.textContent, link.getAttribute("href")])
+      ).toEqual(links);
+      // On the photos' corner, right after the share button.
+      expect(policies.previousElementSibling).toHaveAttribute(
+        "data-slot",
+        "store-share-button"
+      );
+      expect(policies.parentElement).toHaveAttribute(
+        "data-slot",
+        "store-gallery-actions"
+      );
+      // Plain small words: never a button's look, never the display face.
+      for (const link of within(policies).getAllByRole("link")) {
+        expect(link).toHaveClass("text-xs", "text-store-muted");
+        expect(link).not.toHaveClass("font-display");
+        expect(link).not.toHaveAttribute("data-slot", "store-button");
+      }
+      // The only links to them on the article: none by the purchase.
+      expect(
+        within(page)
+          .getAllByRole("link")
+          .filter((link) => link.getAttribute("href")?.includes("/politicas/"))
+      ).toEqual(within(policies).getAllByRole("link"));
+    }
+  );
+
+  test("an article that cannot be bought now still leads to the shipping and the exchanges pages", () => {
+    const { page } = setup({ article: makeArticle({ isAvailable: false }) });
+
+    expect(
+      within(within(page).getByTestId("store-article-policies"))
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href"))
+    ).toEqual(["/politicas/envios", "/politicas/cambios"]);
+  });
 
   test("adding opens the cart's panel on the article, named as the page names it", async () => {
     const { openPanel, page, user } = setup();
