@@ -5,7 +5,7 @@
 - **Status:** superseded by [FER-103](FER-103-policy-pages.md)
 - **Depends on:** FER-032
 
-FER-103 absorbs this ticket: Lucas decided what is true on 2026-12-04, the three policy pages say it, and every article's `Offer` states the return policy and, at or over $ 1.000, the free delivery. The Rich Results Test below is run once FER-103 is deployed (its Deploy section).
+FER-103 absorbs this ticket: Lucas decided what is true on 2026-12-04, the three policy pages say it, and every article's `Offer` states the return policy. No shipping rate is stated, on purpose: delivery is free only within Montevideo and over $ 1.000, which no markup can say truthfully for every shopper (FER-103's decisions). The Rich Results Test below is run once FER-103 is deployed (its Deploy section).
 
 ## Goal
 

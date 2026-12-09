@@ -32,21 +32,21 @@ Taken while building, for Lucas to confirm:
 - Their addresses are `/politicas/envios`, `/politicas/cambios` and `/politicas/terminos` (`/en/politicas/...` in English), pages of the site like `/contacto`.
 - `politicas` becomes a word of the site: no category, group, page or list made in the admin can take it (one named "Políticas" gets `politicas-2`). Migration `0040_reserve_policies_address` renames a row that already holds it. Production held none on 2026-12-04; the migration covers every environment either way.
 - The store's name and WhatsApp come from `/admin/settings`, as on the contact page; the number is shown as people here write it and opens the chat. A store with no WhatsApp set keeps every sentence, without the number ("Escribinos por WhatsApp.").
-- The 30 days and the $ 1.000 are one constant each (`src/lib/policy/policy.ts`): the pages' words, the line on an article and the structured data all read them, so they cannot drift apart.
-- An article priced at exactly $ 1.000 states free delivery in its structured data ("at or over"), while the page says "supera los $ 1.000". Lucas confirms which side the exact amount falls on.
-- Structured data says only what the pages say. Every article's `Offer` carries the return policy (`hasMerchantReturnPolicy`: Uruguay, 30 days, returned at the stall at no cost, exchanged for another article or for store credit, with the exchanges page as its link). Only an article at or over $ 1.000 in pesos carries `shippingDetails`: a rate of 0 to Montevideo. Under that amount the cost depends on the area, so nothing is stated. No delivery time is stated: the store agrees the day with each shopper.
+- The 30 days and the $ 1.000 are one constant each (`src/lib/policy/policy.ts`): the pages' words, the links on an article and the structured data read them, so they cannot drift apart. The amount is written by the site's price formatter, as every price: "$ 1.000" in Spanish and "UYU 1,000" in English (Lucas's English text said "$ 1,000"; a bare `$` does not tell a visitor from abroad pesos from dollars).
+- Structured data says only what holds for every shopper (review of 2026-12-09). Every article's `Offer` carries the return policy (`hasMerchantReturnPolicy`: Uruguay, a 30-day window, exchanged for another article or for store credit, with the exchanges page as its link). It says nothing of how the article comes back or what that costs (`returnMethod`, `returnFees`): the stall is there only until 5 January, and a courier is at the buyer's cost.
+- No article states a shipping rate (`shippingDetails`). Delivery is free only within Montevideo and for an order over $ 1.000 ("supera los $ 1.000"); search engines document no way to state a region of Uruguay, and under the amount the cost depends on the area. Saying nothing is the only statement that is always true, so FER-084's "missing optional field" for shipping stays out on purpose.
 - The home's `Organization` carries the same return policy.
 - The two links on an article sit on the page's white, as tall as the share button and without a border: words laid straight on a photo cannot be read on every photo, and the white is what keeps them readable without making them a button. On a 360 px phone the second one moves under the first.
 
 ## Scope
 
 - `POLICY_PATHS` (`src/lib/catalog/paths.ts`), `OWN_ROUTES` (`src/lib/catalog/store-address.ts`), `RESERVED_CATEGORY_SLUGS`, migration `0040` with its replay test.
-- `src/lib/policy/policy.ts`: the exchange window, the free-delivery amount, where the store delivers.
+- `src/lib/policy/policy.ts`: the exchange window, the free-delivery amount, the country, the day the terms last changed.
 - `src/content/{es,en}/policies.ts`, read on the server only (`getPolicies`), so the three pages' words do not travel with every other page.
 - `src/app/[locale]/(store)/politicas/{envios,cambios,terminos}/page.tsx` over one shared view (`politicas/policy-page.tsx`): read per request before anything is sent, behind no boundary, with their metadata (title, description, canonical, `hreflang`) and their `BreadcrumbList`.
 - `organisms/store-policy`: the page's look.
 - Links: `organisms/store-footer` ("Ayuda"), `organisms/store-article` (beside the share button, on the photos), `organisms/store-contact`.
-- Search engines: `src/app/sitemap.ts`, `src/lib/seo/llms.ts`, `productWithOffer` and `storeOrganization` (`src/lib/seo/structured-data.ts`).
+- Search engines: `src/app/sitemap.ts` (the terms dated by the later of the store's settings and their own day), `src/lib/seo/llms.ts`, `productWithOffer` and `storeOrganization` (`src/lib/seo/structured-data.ts`).
 - `design.md`, `docs/agents/nextjs.md`, `docs/agents/i18n.md`.
 
 ## Deploy
@@ -63,7 +63,7 @@ UNION ALL
 SELECT 'collection', id FROM collection WHERE slug = 'politicas';
 ```
 
-Then run Google's Rich Results Test on one article under $ 1.000 and one at or over it (FER-084's criterion), and ask Search Console to index the three pages.
+Then run Google's Rich Results Test on one article (FER-084's criterion: the return policy shows, and shipping stays out, as decided above), and ask Search Console to index the three pages.
 
 ## Acceptance criteria
 
@@ -72,7 +72,7 @@ Then run Google's Rich Results Test on one article under $ 1.000 and one at or o
 - Each page links to the other two and to the contact page; the footer's "Ayuda" links the three in both languages; an article's page links to shipping and to exchanges beside its share button, quietly, and not by its buy action.
 - The text column keeps a readable line length on a computer, and on a 360 px phone the page never scrolls sideways.
 - The sitemap and `llms.txt` list the three pages.
-- Every article's structured data carries the 30-day return policy; only an article at or over $ 1.000 carries free shipping to Montevideo. No page carries review or rating markup.
+- Every article's structured data carries the 30-day return policy, and none a shipping rate. No page carries review or rating markup.
 - A category, a page or a list cannot take the address `politicas`.
 
 ## Reporting

@@ -32,12 +32,12 @@ const STORE = STORE_SETTINGS.name;
 const PAGES = [
   {
     en: {
-      description: `How your ${STORE} order reaches you: pickup at stall 86 of Feria del Prado, courier or PedidosYa delivery in Montevideo, and free delivery on orders over $ 1,000.`,
+      description: `How your ${STORE} order reaches you: pickup at stall 86 of Feria del Prado, courier or PedidosYa delivery in Montevideo, and free delivery on orders over UYU\u00A01,000.`,
       last: "Check that everything you ordered is there.",
       title: "Shipping and delivery",
     },
     es: {
-      description: `Cómo te llega tu pedido de ${STORE}: retiro en el puesto 86 de la Feria del Prado, envío por cadete o PedidosYa en Montevideo, y entrega sin costo en compras de más de $ 1.000.`,
+      description: `Cómo te llega tu pedido de ${STORE}: retiro en el puesto 86 de la Feria del Prado, envío por cadete o PedidosYa en Montevideo, y entrega sin costo en compras de más de $\u00A01.000.`,
       last: "Revisá que esté todo lo que pediste.",
       title: "Envíos y entregas",
     },
@@ -82,8 +82,6 @@ function returnPolicy(link: string) {
       "https://schema.org/ExchangeRefund",
       "https://schema.org/StoreCreditRefund",
     ],
-    returnFees: "https://schema.org/FreeReturn",
-    returnMethod: "https://schema.org/ReturnInStore",
     returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
   };
 }
@@ -178,9 +176,9 @@ test.describe("The policy pages", () => {
       "Cuando lo recibís",
       "Ayuda",
     ]);
-    // The amount is the policy's, written as Spanish writes it.
+    // The amount is the policy's, written as the site writes a price.
     await expect(policy.getByTestId("store-policy-text")).toContainText(
-      "Si estás cerca del puesto o tu compra supera los $ 1.000, te lo llevamos nosotros sin costo, dentro de Montevideo."
+      "Si estás cerca del puesto o tu compra supera los $\u00A01.000, te lo llevamos nosotros sin costo, dentro de Montevideo."
     );
     const closing = policy.getByTestId("store-policy-closing");
     await expect(closing).toHaveText(
@@ -544,7 +542,8 @@ test.describe("The ways to the policy pages", () => {
       ).toEqual(
         PAGES.map(
           (entry) =>
-            `- [${entry[locale].title}](${prefix}${entry.path}): ${entry[locale].description}`
+            // One line of plain spaces: the amount's own space included.
+            `- [${entry[locale].title}](${prefix}${entry.path}): ${entry[locale].description.replaceAll("\u00A0", " ")}`
         )
       );
     });
@@ -552,12 +551,13 @@ test.describe("The ways to the policy pages", () => {
 });
 
 test.describe("An article's structured data", () => {
-  for (const [priceAmount, price, free] of [
-    // One peso under $ 1.000: the delivery's cost depends on the area.
-    [99_900, "999.00", false],
-    [100_000, "1000.00", true],
+  for (const [priceAmount, price] of [
+    // Under the amount the store delivers free over, and over it: no
+    // shipping rate is true for every shopper, so none is stated.
+    [99_900, "999.00"],
+    [120_000, "1200.00"],
   ] as const) {
-    test(`an article at $ ${price} states the 30-day exchange policy${free ? " and free delivery to Montevideo" : ", and nothing of shipping"}, never a review`, async ({
+    test(`an article at $ ${price} states the 30-day exchange policy, and nothing of shipping or of reviews`, async ({
       db,
       page,
     }) => {
@@ -576,23 +576,6 @@ test.describe("An article's structured data", () => {
         price,
         priceCurrency: "UYU",
         seller: { "@type": "Organization", name: STORE },
-        ...(free
-          ? {
-              shippingDetails: {
-                "@type": "OfferShippingDetails",
-                shippingDestination: {
-                  "@type": "DefinedRegion",
-                  addressCountry: "UY",
-                  addressRegion: "MO",
-                },
-                shippingRate: {
-                  "@type": "MonetaryAmount",
-                  currency: "UYU",
-                  value: 0,
-                },
-              },
-            }
-          : {}),
         url: new URL(`/productos/${article.slug}`, page.url()).href,
       });
       // The store has no reviews: nothing says it has.

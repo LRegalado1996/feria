@@ -95,8 +95,8 @@ function fill(template: string, values: Record<string, ReactNode>) {
  * sentence names the number it is a link to the chat, written as people
  * here write it; a store with no number keeps the sentence without it.
  * The figures (the exchange window, the free delivery's amount) come from
- * `policyValues`, which the structured data shares. Nothing here needs a
- * script: a crawler reads every word in the HTML.
+ * `policyValues`, the amount written as every price on the site. Nothing
+ * here needs a script: a crawler reads every word in the HTML.
  */
 function StorePolicy({
   className,
