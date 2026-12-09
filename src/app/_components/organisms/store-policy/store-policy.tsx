@@ -12,7 +12,11 @@ import {
 } from "@/lib/catalog/paths";
 import type { Locale } from "@/lib/i18n/config";
 import { localizePath } from "@/lib/i18n/paths";
-import { policyValues, TERMS_UPDATED_ON } from "@/lib/policy/policy";
+import {
+  policyValues,
+  TERMS_UPDATED_AT,
+  TERMS_UPDATED_ON,
+} from "@/lib/policy/policy";
 import { cn } from "@/lib/utils";
 import { formatDate } from "@/lib/utils/format";
 import { formatLocalPhone } from "@/lib/utils/phone";
@@ -56,18 +60,25 @@ const TEXT_LINK_CLASS =
 function fill(template: string, values: Record<string, ReactNode>) {
   let offset = 0;
 
-  return template.split(TOKEN).map((part) => {
-    // Where the part starts in the sentence: no two parts share it.
-    const key = offset;
-    offset += part.length;
-    const name = TOKEN.test(part) ? part.slice(1, -1) : null;
+  return (
+    template
+      .split(TOKEN)
+      // A sentence that starts or ends with a value splits into an empty
+      // part beside it, which would share the value's place, and its key.
+      .filter((part) => part !== "")
+      .map((part) => {
+        // Where the part starts in the sentence: no two parts share it.
+        const key = offset;
+        offset += part.length;
+        const name = TOKEN.test(part) ? part.slice(1, -1) : null;
 
-    return (
-      <Fragment key={key}>
-        {name !== null && Object.hasOwn(values, name) ? values[name] : part}
-      </Fragment>
-    );
-  });
+        return (
+          <Fragment key={key}>
+            {name !== null && Object.hasOwn(values, name) ? values[name] : part}
+          </Fragment>
+        );
+      })
+  );
 }
 
 /**
@@ -107,10 +118,9 @@ function StorePolicy({
   );
   const textValues = {
     ...policyValues(locale),
-    // Noon in UTC is the same calendar day in the store's time zone.
     date: (
       <time dateTime={TERMS_UPDATED_ON}>
-        {formatDate(new Date(`${TERMS_UPDATED_ON}T12:00:00Z`), locale)}
+        {formatDate(TERMS_UPDATED_AT, locale)}
       </time>
     ),
     store: store.name,

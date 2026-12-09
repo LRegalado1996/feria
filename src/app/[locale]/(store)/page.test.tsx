@@ -327,8 +327,6 @@ describe("StoreHomePage", () => {
               "https://schema.org/ExchangeRefund",
               "https://schema.org/StoreCreditRefund",
             ],
-            returnFees: "https://schema.org/FreeReturn",
-            returnMethod: "https://schema.org/ReturnInStore",
             returnPolicyCategory:
               "https://schema.org/MerchantReturnFiniteReturnWindow",
           },

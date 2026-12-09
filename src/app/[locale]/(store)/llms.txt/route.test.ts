@@ -183,13 +183,14 @@ describe("GET /[locale]/llms.txt", () => {
       });
       // The shipping, exchanges and terms pages (FER-103), each with what
       // its page tells search engines: the store's name and the policy's
-      // figures filled in, in the file's language.
+      // figures filled in, in the file's language, the amount as a price
+      // of the site, on one line of plain spaces.
       expect(body).toContain(
         locale === "en"
           ? [
               "## Help",
               "",
-              `- [Shipping and delivery](${ORIGIN}/en/politicas/envios): How your LR Market order reaches you: pickup at stall 86 of Feria del Prado, courier or PedidosYa delivery in Montevideo, and free delivery on orders over $ 1,000.`,
+              `- [Shipping and delivery](${ORIGIN}/en/politicas/envios): How your LR Market order reaches you: pickup at stall 86 of Feria del Prado, courier or PedidosYa delivery in Montevideo, and free delivery on orders over UYU 1,000.`,
               `- [Exchanges and returns](${ORIGIN}/en/politicas/cambios): You have 30 days to exchange your LR Market purchase. Also how to withdraw from an online purchase and what we do if an item arrives faulty.`,
               `- [Terms and conditions](${ORIGIN}/en/politicas/terminos): The conditions for buying at LR Market: orders, prices, payment methods, shipping, exchanges, personal data and governing law.`,
               "",

@@ -1,5 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
 import { policies as en } from "@/content/en/policies";
 import { policies as es } from "@/content/es/policies";
@@ -103,14 +103,14 @@ describe("StorePolicy", () => {
   test.each([
     [
       "es",
-      "Si estás cerca del puesto o tu compra supera los $ 1.000, te lo llevamos nosotros sin costo, dentro de Montevideo.",
+      "Si estás cerca del puesto o tu compra supera los $\u00A01.000, te lo llevamos nosotros sin costo, dentro de Montevideo.",
     ],
     [
       "en",
-      "If you are near the stall or your order is over $ 1,000, we bring it to you ourselves at no cost, within Montevideo.",
+      "If you are near the stall or your order is over UYU\u00A01,000, we bring it to you ourselves at no cost, within Montevideo.",
     ],
   ] as const)(
-    "in %s, writes the free delivery's amount as the language writes it",
+    "in %s, writes the free delivery's amount as the site writes a price in that language",
     (locale, sentence) => {
       const { section } = setup({ locale });
       const heading = COPY[locale].pages.shipping.sections[2]?.title ?? "";
@@ -351,6 +351,29 @@ describe("StorePolicy: every page, in both languages", () => {
       expect(page.querySelectorAll("section > h2")).toHaveLength(
         COPY[locale].pages[policy].sections.length
       );
+    }
+  );
+
+  test.each([
+    ["es", "terms"],
+    ["en", "terms"],
+    ["es", "shipping"],
+    ["es", "exchanges"],
+  ] as const)(
+    "in %s, the %s page renders without a React error: a sentence that starts with a value gives no two parts the same key",
+    (locale, policy) => {
+      const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+      const { section } = setup({ locale, policy });
+
+      expect(errors).not.toHaveBeenCalled();
+      // The terms' first sentence starts with the store's name.
+      expect(
+        policy === "terms"
+          ? within(section(COPY[locale].pages.terms.sections[0]?.title ?? ""))
+              .getByRole("paragraph")
+              .textContent?.startsWith("LR Market ")
+          : true
+      ).toBe(true);
     }
   );
 

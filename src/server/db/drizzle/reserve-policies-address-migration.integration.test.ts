@@ -36,9 +36,9 @@ const MIGRATION = readFileSync(
 const ROLLED_BACK = "Rolled back on purpose: this test keeps nothing";
 
 // The two-writer test commits its rows: deleted by id after it.
-const created = {
-  categoryIds: [] as number[],
-  collectionIds: [] as number[],
+const created: { categoryIds: number[]; collectionIds: number[] } = {
+  categoryIds: [],
+  collectionIds: [],
 };
 
 afterEach(async () => {

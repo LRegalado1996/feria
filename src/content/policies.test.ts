@@ -118,11 +118,11 @@ describe("the policy pages' words", () => {
     ["es", es],
     ["en", en],
   ] as const)(
-    "no %s sentence types the exchange window or the free delivery's amount: they come from the policy's constants, which the structured data states too",
+    "no %s sentence types the exchange window, the free delivery's amount or its currency's sign: they come from the policy's constants and the site's price formatter",
     (_locale, copy) => {
       expect(
         strings(copy)
-          .filter(([, text]) => /\b30\b|\b1[.,]?000\b/u.test(text))
+          .filter(([, text]) => /\b30\b|\b1[.,]?000\b|\$|UYU/u.test(text))
           .map(([where]) => where)
       ).toEqual([]);
     }

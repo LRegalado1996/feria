@@ -49,14 +49,17 @@ export interface PoliciesCopy {
 
 /**
  * Written and approved by Lucas on 2026-12-04, and placed as he wrote
- * them: not reworded here. What a sentence takes:
+ * them: not reworded here. The one difference is the English amount, which
+ * he wrote "$ 1,000" and the site writes "UYU 1,000", as its prices. What a sentence takes:
  *
  * - `{store}` and `{atWhatsapp}`: the store's name and its WhatsApp, from
  *   its settings, like the contact page.
  * - `{days}` and `{amount}`: the exchange window and the free delivery's
- *   amount, `EXCHANGE_WINDOW_DAYS` and `FREE_DELIVERY_FROM_AMOUNT`
- *   (`src/lib/policy/policy.ts`), which the structured data states too. A
- *   change of either is made there, never typed here.
+ *   amount, `EXCHANGE_WINDOW_DAYS` and `FREE_DELIVERY_OVER_AMOUNT`
+ *   (`src/lib/policy/policy.ts`); the window is what the structured data
+ *   states too. A change of either is made there, never typed here. The
+ *   amount comes written as every price on the site, with its currency
+ *   (`$ 1.000`, `UYU 1,000`): no sign is typed before it.
  * - `{exchangesPage}`, `{shippingPage}`, `{contactPage}`: a link to that
  *   page, its words under `links`.
  * - `{date}`: the day the terms last changed, `TERMS_UPDATED_ON`.
@@ -125,7 +128,7 @@ export const policies: PoliciesCopy = {
     shipping: {
       closing: "¿Dudas con tu envío? Escribinos por WhatsApp{atWhatsapp}.",
       description:
-        "Cómo te llega tu pedido de {store}: retiro en el puesto 86 de la Feria del Prado, envío por cadete o PedidosYa en Montevideo, y entrega sin costo en compras de más de $ {amount}.",
+        "Cómo te llega tu pedido de {store}: retiro en el puesto 86 de la Feria del Prado, envío por cadete o PedidosYa en Montevideo, y entrega sin costo en compras de más de {amount}.",
       lead: "Apenas confirmamos tu pedido, coordinamos la entrega con vos por WhatsApp. Podés elegir cualquiera de estas tres formas.",
       sections: [
         {
@@ -144,7 +147,7 @@ export const policies: PoliciesCopy = {
         },
         {
           body: [
-            "Si estás cerca del puesto o tu compra supera los $ {amount}, te lo llevamos nosotros sin costo, dentro de Montevideo.",
+            "Si estás cerca del puesto o tu compra supera los {amount}, te lo llevamos nosotros sin costo, dentro de Montevideo.",
           ],
           id: "entrega-sin-costo",
           title: "Te lo llevamos nosotros, sin costo",

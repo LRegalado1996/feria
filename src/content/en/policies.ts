@@ -66,7 +66,7 @@ export const policies: PoliciesCopy = {
       closing:
         "Questions about your delivery? Message us on WhatsApp{atWhatsapp}.",
       description:
-        "How your {store} order reaches you: pickup at stall 86 of Feria del Prado, courier or PedidosYa delivery in Montevideo, and free delivery on orders over $ {amount}.",
+        "How your {store} order reaches you: pickup at stall 86 of Feria del Prado, courier or PedidosYa delivery in Montevideo, and free delivery on orders over {amount}.",
       lead: "As soon as we confirm your order, we arrange delivery with you over WhatsApp. You can choose any of these three options.",
       sections: [
         {
@@ -85,7 +85,7 @@ export const policies: PoliciesCopy = {
         },
         {
           body: [
-            "If you are near the stall or your order is over $ {amount}, we bring it to you ourselves at no cost, within Montevideo.",
+            "If you are near the stall or your order is over {amount}, we bring it to you ourselves at no cost, within Montevideo.",
           ],
           id: "entrega-sin-costo",
           title: "We bring it to you, free",

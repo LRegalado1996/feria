@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import type { ReactElement, ReactNode } from "react";
+import { isValidElement, type ReactNode } from "react";
 import { describe, expect, test, vi } from "vitest";
 
 import { policies as en } from "@/content/en/policies";
@@ -156,13 +156,14 @@ describe("PolicyPageView", () => {
 
   test("puts the page and its footer behind no boundary, so a crawler that runs no script reads them in the HTML", async () => {
     const { page } = await setup();
-    const { children } = (page as ReactElement<{ children: ReactElement[] }>)
-      .props;
+    const children = isValidElement<{ children?: ReactNode }>(page)
+      ? page.props.children
+      : null;
+    const parts: unknown[] = Array.isArray(children) ? children : [children];
 
-    expect(children.map((part) => part.type)).toEqual([
-      "main",
-      StorePageFooter,
-    ]);
+    expect(
+      parts.map((part) => (isValidElement(part) ? part.type : null))
+    ).toEqual(["main", StorePageFooter]);
   });
 
   test("reads the store only once a request is there: the build has no database", async () => {
@@ -229,14 +230,14 @@ describe("policyMetadata", () => {
       "es",
       "shipping",
       "Envíos y entregas",
-      "Cómo te llega tu pedido de Sample Store: retiro en el puesto 86 de la Feria del Prado, envío por cadete o PedidosYa en Montevideo, y entrega sin costo en compras de más de $ 1.000.",
+      "Cómo te llega tu pedido de Sample Store: retiro en el puesto 86 de la Feria del Prado, envío por cadete o PedidosYa en Montevideo, y entrega sin costo en compras de más de $\u00A01.000.",
       "/politicas/envios",
     ],
     [
       "en",
       "shipping",
       "Shipping and delivery",
-      "How your Sample Store order reaches you: pickup at stall 86 of Feria del Prado, courier or PedidosYa delivery in Montevideo, and free delivery on orders over $ 1,000.",
+      "How your Sample Store order reaches you: pickup at stall 86 of Feria del Prado, courier or PedidosYa delivery in Montevideo, and free delivery on orders over UYU\u00A01,000.",
       "/politicas/envios",
     ],
     [

@@ -138,8 +138,6 @@ function returnPolicy(link: string) {
       "https://schema.org/ExchangeRefund",
       "https://schema.org/StoreCreditRefund",
     ],
-    returnFees: "https://schema.org/FreeReturn",
-    returnMethod: "https://schema.org/ReturnInStore",
     returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
   };
 }
@@ -530,12 +528,12 @@ describe("ArticlePage", () => {
   });
 
   test.each([
-    // One cent under $ 1.000: the delivery's cost depends on the area.
-    [99_999, "999.99", false],
-    [100_000, "1000.00", true],
+    // Under the amount the store delivers free over, and over it.
+    [99_999, "999.99"],
+    [250_000, "2500.00"],
   ])(
-    "an article in pesos at %i minor units states free delivery to Montevideo in its offer: %s (FER-103)",
-    async (priceAmount, price, stated) => {
+    "an article in pesos at %i minor units states the exchange policy in its offer, and nothing of shipping (FER-103)",
+    async (priceAmount, price) => {
       const { show } = setup({
         article: makeArticle({ currencyCode: "UYU", priceAmount }),
       });
@@ -554,23 +552,6 @@ describe("ArticlePage", () => {
             price,
             priceCurrency: "UYU",
             seller: { "@type": "Organization", name: "Sample Store" },
-            ...(stated
-              ? {
-                  shippingDetails: {
-                    "@type": "OfferShippingDetails",
-                    shippingDestination: {
-                      "@type": "DefinedRegion",
-                      addressCountry: "UY",
-                      addressRegion: "MO",
-                    },
-                    shippingRate: {
-                      "@type": "MonetaryAmount",
-                      currency: "UYU",
-                      value: 0,
-                    },
-                  },
-                }
-              : {}),
             url,
           },
         }),
