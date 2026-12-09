@@ -5,10 +5,12 @@ import {
   ALL_ARTICLES_PATH,
   articlePath,
   CONTACT_PATH,
+  POLICY_PATHS,
   promotionPath,
 } from "@/lib/catalog/paths";
 import { DEFAULT_LOCALE, LOCALES, type Locale } from "@/lib/i18n/config";
 import { localizePath } from "@/lib/i18n/paths";
+import { TERMS_UPDATED_AT } from "@/lib/policy/policy";
 import { absoluteUrl, siteOrigin } from "@/lib/seo/origin";
 import { businessDay } from "@/lib/utils/format";
 import { readComingSoon } from "@/server/cache/coming-soon";
@@ -47,7 +49,8 @@ function latest(dates: Date[]) {
 
 /**
  * `sitemap.xml` (FER-024): the store's home, the page of all its articles,
- * its contact page (FER-080),
+ * its contact page (FER-080), its shipping, exchanges and terms pages
+ * (FER-103),
  * each group and category page that lists one (FER-043), every published
  * page built from sections but the home (FER-060), every published list
  * that holds a published article (FER-096), every running
@@ -107,6 +110,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // The contact page (FER-080) says the store's own details: it changes
     // with the store's settings.
     ...entries(origin, CONTACT_PATH, store.updatedAt),
+    // The policy pages (FER-103) name the store and its WhatsApp: dated by
+    // the store's settings, like the contact page. The terms say the day
+    // their words last changed: dated by the later of the two.
+    ...entries(origin, POLICY_PATHS.shipping, store.updatedAt),
+    ...entries(origin, POLICY_PATHS.exchanges, store.updatedAt),
+    ...entries(
+      origin,
+      POLICY_PATHS.terms,
+      latest([store.updatedAt, TERMS_UPDATED_AT])
+    ),
     // Every group and category page with a published article (FER-043),
     // changed with the catalog or with its own texts.
     ...categories.flatMap((category) =>

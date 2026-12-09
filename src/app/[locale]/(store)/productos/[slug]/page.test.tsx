@@ -127,6 +127,21 @@ function makeStore(overrides: Partial<PublicStore> = {}): PublicStore {
   };
 }
 
+/** The store's exchange policy as an offer states it, leading to `link`. */
+function returnPolicy(link: string) {
+  return {
+    "@type": "MerchantReturnPolicy",
+    applicableCountry: "UY",
+    merchantReturnDays: 30,
+    merchantReturnLink: link,
+    refundType: [
+      "https://schema.org/ExchangeRefund",
+      "https://schema.org/StoreCreditRefund",
+    ],
+    returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
+  };
+}
+
 function makeArticle(
   overrides: Partial<PublishedProduct> = {}
 ): PublishedProduct {
@@ -456,6 +471,7 @@ describe("ArticlePage", () => {
         offers: {
           "@type": "Offer",
           availability: "https://schema.org/OutOfStock",
+          hasMerchantReturnPolicy: returnPolicy(`${ORIGIN}/politicas/cambios`),
           price: "1250.50",
           priceCurrency: "USD",
           seller: { "@type": "Organization", name: "Sample Store" },
@@ -511,6 +527,40 @@ describe("ArticlePage", () => {
     ]);
   });
 
+  test.each([
+    // Under the amount the store delivers free over, and over it.
+    [99_999, "999.99"],
+    [250_000, "2500.00"],
+  ])(
+    "an article in pesos at %i minor units states the exchange policy in its offer, and nothing of shipping (FER-103)",
+    async (priceAmount, price) => {
+      const { show } = setup({
+        article: makeArticle({ currencyCode: "UYU", priceAmount }),
+      });
+
+      const { jsonLd } = await show();
+      const url = `${ORIGIN}/productos/anillo-de-plata`;
+
+      expect(jsonLd()).toEqual([
+        expect.objectContaining({
+          offers: {
+            "@type": "Offer",
+            availability: "https://schema.org/InStock",
+            hasMerchantReturnPolicy: returnPolicy(
+              `${ORIGIN}/politicas/cambios`
+            ),
+            price,
+            priceCurrency: "UYU",
+            seller: { "@type": "Organization", name: "Sample Store" },
+            url,
+          },
+        }),
+        expect.objectContaining({ "@type": "BreadcrumbList" }),
+        expect.objectContaining({ "@type": "Organization" }),
+      ]);
+    }
+  );
+
   test("in English, trails an article with no category from the store through the catalog, in English addresses", async () => {
     const { show } = setup({ locale: "en" });
 
@@ -528,6 +578,10 @@ describe("ArticlePage", () => {
         offers: {
           "@type": "Offer",
           availability: "https://schema.org/InStock",
+          // The exchanges page in the article page's language.
+          hasMerchantReturnPolicy: returnPolicy(
+            `${ORIGIN}/en/politicas/cambios`
+          ),
           price: "1250.50",
           priceCurrency: "USD",
           seller: { "@type": "Organization", name: "Sample Store" },

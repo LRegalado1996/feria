@@ -6,7 +6,11 @@ import { JsonLd } from "@/app/_components/atoms/json-ld";
 import { StoreContact } from "@/app/_components/organisms/store-contact";
 import { StoreFrame } from "@/app/_components/organisms/store-frame";
 import { getDictionary } from "@/content";
-import { ALL_ARTICLES_PATH, CONTACT_PATH } from "@/lib/catalog/paths";
+import {
+  ALL_ARTICLES_PATH,
+  CONTACT_PATH,
+  POLICY_PATHS,
+} from "@/lib/catalog/paths";
 import { interpolate } from "@/lib/i18n/interpolate";
 import { buildAlternates } from "@/lib/i18n/metadata";
 import { localizePath } from "@/lib/i18n/paths";
@@ -120,6 +124,11 @@ export default async function ContactPage({ params }: ContactPageProps) {
           browseHref={localizePath(ALL_ARTICLES_PATH, locale)}
           copy={storefront}
           location={storeLocation(store, locale)}
+          policyHrefs={{
+            exchanges: localizePath(POLICY_PATHS.exchanges, locale),
+            shipping: localizePath(POLICY_PATHS.shipping, locale),
+            terms: localizePath(POLICY_PATHS.terms, locale),
+          }}
           store={store}
         />
       </main>

@@ -23,6 +23,11 @@ export interface StoreLlmsInput {
   /** The published pages built from sections but the home (FER-060). */
   pages: { name: string; path: string }[];
   /**
+   * The store's policy pages (FER-103: shipping, exchanges, terms), each
+   * with what it says, in the file's language: its page's description.
+   */
+  policies: { description: string; name: string; path: string }[];
+  /**
    * The promotions running now, each with its page (FER-093) and what it
    * is, in the file's language (FER-099: `promotionSearchTexts`).
    */
@@ -57,9 +62,10 @@ function section(title: string, lines: string[]) {
  * links to its categories' and groups' pages (FER-043), to its published
  * lists (FER-096), to its published pages built from sections (FER-060), to
  * its running promotions' pages (FER-093) and to every published article
- * with its price. A list or a promotion is followed by what it is, on one
- * line (FER-099: "Llevá 3 artículos por $ 600"). Generated from the same
- * rows as the pages, so it never drifts from them.
+ * with its price, then to its shipping, exchanges and terms pages
+ * (FER-103). A list, a promotion or a policy page is followed by what it
+ * is, on one line (FER-099: "Llevá 3 artículos por $ 600"). Generated from
+ * the same rows and words as the pages, so it never drifts from them.
  */
 export function buildStoreLlms({
   articles,
@@ -70,6 +76,7 @@ export function buildStoreLlms({
   locale,
   origin,
   pages,
+  policies,
   promotions,
   store,
 }: StoreLlmsInput): string {
@@ -130,6 +137,15 @@ export function buildStoreLlms({
           ? link
           : `${link}: ${formatPrice(article.priceAmount, currencyCode, locale)}`;
       })
+    ),
+    ...section(
+      copy.help,
+      policies.map((entry) =>
+        withAbout(
+          `- [${linkText(entry.name)}](${url(localizePath(entry.path, locale))})`,
+          entry.description
+        )
+      )
     ),
     ...section("Optional", [
       `- [${copy.catalog}](${url(catalogHref(locale, EMPTY_CATALOG_QUERY))})`,

@@ -44,6 +44,8 @@ vi.mock("@/server/services/seo", () => ({
 
 const ORIGIN = "https://lrmarket.example";
 const STORE_UPDATED = new Date("2026-11-10T10:00:00.000Z");
+// The day the terms' words last changed (`TERMS_UPDATED_ON`), at noon UTC.
+const TERMS_UPDATED = new Date("2026-12-04T12:00:00.000Z");
 const RING_UPDATED = new Date("2026-11-12T10:00:00.000Z");
 const CHAIN_UPDATED = new Date("2026-11-11T10:00:00.000Z");
 const RINGS_PAGE_UPDATED = new Date("2026-11-13T10:00:00.000Z");
@@ -134,6 +136,12 @@ describe("sitemap", () => {
       ...pair("/productos", "/en/productos", RING_UPDATED),
       // The contact page says the store's details: dated by the store.
       ...pair("/contacto", "/en/contacto", STORE_UPDATED),
+      // The shipping, exchanges and terms pages (FER-103), dated the same.
+      ...pair("/politicas/envios", "/en/politicas/envios", STORE_UPDATED),
+      ...pair("/politicas/cambios", "/en/politicas/cambios", STORE_UPDATED),
+      // The terms say when their words last changed, after this store's
+      // settings did: dated by that day.
+      ...pair("/politicas/terminos", "/en/politicas/terminos", TERMS_UPDATED),
       // A page's address is the same in both languages (FER-043). It
       // changed with the catalog, or later with its own texts.
       ...pair("/bijouterie", "/en/bijouterie", RING_UPDATED),
@@ -194,6 +202,30 @@ describe("sitemap", () => {
       ...pair("/", "/en", STORE_UPDATED),
       ...pair("/productos", "/en/productos", STORE_UPDATED),
       ...pair("/contacto", "/en/contacto", STORE_UPDATED),
+      ...pair("/politicas/envios", "/en/politicas/envios", STORE_UPDATED),
+      ...pair("/politicas/cambios", "/en/politicas/cambios", STORE_UPDATED),
+      ...pair("/politicas/terminos", "/en/politicas/terminos", TERMS_UPDATED),
+    ]);
+  });
+
+  test("dates the terms page by the store once its settings changed after the terms' words did", async () => {
+    const later = new Date("2026-12-20T09:00:00.000Z");
+    setup({
+      articles: [],
+      categories: [],
+      collections: [],
+      pages: [],
+      promotions: [],
+      store: { id: 7, updatedAt: later },
+    });
+
+    await expect(sitemap()).resolves.toEqual([
+      ...pair("/", "/en", later),
+      ...pair("/productos", "/en/productos", later),
+      ...pair("/contacto", "/en/contacto", later),
+      ...pair("/politicas/envios", "/en/politicas/envios", later),
+      ...pair("/politicas/cambios", "/en/politicas/cambios", later),
+      ...pair("/politicas/terminos", "/en/politicas/terminos", later),
     ]);
   });
 

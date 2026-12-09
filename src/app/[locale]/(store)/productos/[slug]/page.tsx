@@ -6,7 +6,11 @@ import { JsonLd } from "@/app/_components/atoms/json-ld";
 import { StoreArticle } from "@/app/_components/organisms/store-article";
 import { StoreFrame } from "@/app/_components/organisms/store-frame";
 import { getDictionary } from "@/content";
-import { ALL_ARTICLES_PATH, articlePath } from "@/lib/catalog/paths";
+import {
+  ALL_ARTICLES_PATH,
+  articlePath,
+  POLICY_PATHS,
+} from "@/lib/catalog/paths";
 import { interpolate } from "@/lib/i18n/interpolate";
 import { buildAlternates } from "@/lib/i18n/metadata";
 import { localizePath } from "@/lib/i18n/paths";
@@ -144,6 +148,10 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
               isAvailable: article.isAvailable,
               name: article.title,
               priceAmount: article.priceAmount,
+              // What the exchanges page says (FER-103), in this language.
+              returnPolicyUrl: absoluteUrl(
+                localizePath(POLICY_PATHS.exchanges, locale)
+              ),
               sku: article.slug,
               storeName: store.name,
               url,

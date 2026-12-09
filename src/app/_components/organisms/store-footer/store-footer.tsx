@@ -8,7 +8,11 @@ import {
   catalogNavigation,
   type NavigationCategory,
 } from "@/lib/catalog/navigation";
-import { ALL_ARTICLES_PATH, CONTACT_PATH } from "@/lib/catalog/paths";
+import {
+  ALL_ARTICLES_PATH,
+  CONTACT_PATH,
+  POLICY_PATHS,
+} from "@/lib/catalog/paths";
 import type { Locale } from "@/lib/i18n/config";
 import { interpolate } from "@/lib/i18n/interpolate";
 import { localizePath } from "@/lib/i18n/paths";
@@ -69,6 +73,9 @@ const LIST_CLASS = "flex flex-wrap gap-x-6 lg:block";
 /** The ways to pay, in the order the "how to buy" block lists them. */
 const PAYMENTS = ["cash", "cards", "mercadoPago", "transfer"] as const;
 
+/** The policy pages (FER-103), in the order a shopper asks for them. */
+const POLICIES = ["shipping", "exchanges", "terms"] as const;
+
 /**
  * Every page of the store ends here (FER-021, FER-039): dark, with the
  * accent for its headings. What a small shop's footer answers (FER-078):
@@ -76,7 +83,8 @@ const PAYMENTS = ["cash", "cards", "mercadoPago", "transfer"] as const;
  * stall, signed, FER-044); what they sell (the catalog, then each group
  * and each category in none that has something published, in the header's
  * order); how to buy and how to pay (one line, then the ways to pay, then
- * the way to the contact page, FER-080); and
+ * the way to the shipping, exchanges and terms pages, FER-103, and to the
+ * contact page, FER-080); and
  * how to reach them: where the store is (its own line, from its
  * settings), its WhatsApp as a chat link that shows the number as people
  * here write it, and Instagram and TikTok, each only when the store has
@@ -229,15 +237,32 @@ function StoreFooter({
               </li>
             ))}
           </ul>
-          {/* Always there, whatever the store has loaded: the contact
-              page says so itself (FER-080). */}
-          <Link
-            className={cn(LINK_CLASS, "mt-2")}
-            data-testid="store-footer-contact-page"
-            href={localizePath(CONTACT_PATH, locale)}
-          >
-            {copy.contactPage}
-          </Link>
+          {/* How an order arrives, how to exchange it and the terms
+              (FER-103), then the contact page: always there, whatever the
+              store has loaded, since the contact page says so itself
+              (FER-080). */}
+          <ul className={cn(LIST_CLASS, "mt-2")}>
+            {POLICIES.map((policy) => (
+              <li key={policy}>
+                <Link
+                  className={LINK_CLASS}
+                  data-testid={`store-footer-policy-${policy}`}
+                  href={localizePath(POLICY_PATHS[policy], locale)}
+                >
+                  {copy.policies[policy]}
+                </Link>
+              </li>
+            ))}
+            <li>
+              <Link
+                className={LINK_CLASS}
+                data-testid="store-footer-contact-page"
+                href={localizePath(CONTACT_PATH, locale)}
+              >
+                {copy.contactPage}
+              </Link>
+            </li>
+          </ul>
         </section>
         {hasContact ? (
           <section

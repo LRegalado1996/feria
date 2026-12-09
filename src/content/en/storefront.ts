@@ -18,6 +18,7 @@ export const storefront: Dictionary["storefront"] = {
     breadcrumb: "Breadcrumb",
     catalog: "Catalog",
     decrease: "One unit less",
+    exchanges: "Exchanges within {days} days",
     gallery: "Photos of {title}",
     galleryNext: "Next photo",
     galleryPosition: "Photo {current} of {total}",
@@ -318,6 +319,11 @@ export const storefront: Dictionary["storefront"] = {
     menuLogo: "{brand}, home",
     navigation: "Store sections",
     newTab: "(opens in a new tab)",
+    policies: {
+      exchanges: "Exchanges and returns",
+      shipping: "Shipping and delivery",
+      terms: "Terms and conditions",
+    },
     notFound: {
       back: "Back to the store's home",
       body: "The link may be old, or that article may no longer be for sale. Everything we have is still in the catalog.",

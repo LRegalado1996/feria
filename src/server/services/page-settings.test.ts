@@ -282,6 +282,7 @@ describe("createPage", () => {
   test.each([
     "productos",
     "contacto",
+    "politicas",
     "admin",
     "en",
     "Regalos",

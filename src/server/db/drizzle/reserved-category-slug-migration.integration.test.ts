@@ -78,9 +78,13 @@ async function rolledBack(
 }
 
 // The paths the site answered when 0015 was written: `contacto` was
-// reserved later, by 0030 (FER-080), and `promos` by 0035 (FER-093), each
-// of which renames its own.
-const RESERVED_LATER: ReadonlySet<string> = new Set(["contacto", "promos"]);
+// reserved later, by 0030 (FER-080), `promos` by 0035 (FER-093) and
+// `politicas` by 0040 (FER-103), each of which renames its own.
+const RESERVED_LATER: ReadonlySet<string> = new Set([
+  "contacto",
+  "politicas",
+  "promos",
+]);
 const RESERVED_BY_0015 = RESERVED_CATEGORY_SLUGS.filter(
   (slug) => !RESERVED_LATER.has(slug)
 );

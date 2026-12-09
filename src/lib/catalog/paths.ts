@@ -22,6 +22,28 @@ export const CONTACT_PATH = "/contacto";
  */
 export const PROMOTIONS_PATH = "/promos";
 
+/**
+ * Where the store's policy pages live (FER-103), on the same Spanish path
+ * in both languages. No category, group, page built from sections or list
+ * can be `politicas` (`RESERVED_CATEGORY_SLUGS`), so none is ever shadowed
+ * by them.
+ */
+export const POLICIES_PATH = "/politicas";
+
+/**
+ * The store's policy pages (FER-103): how an order reaches the shopper,
+ * how to exchange it, and the terms the store sells under. Pages of the
+ * site, each in a folder of its own.
+ */
+export const POLICY_PATHS = {
+  exchanges: `${POLICIES_PATH}/cambios`,
+  shipping: `${POLICIES_PATH}/envios`,
+  terms: `${POLICIES_PATH}/terminos`,
+} as const;
+
+/** One of the store's policy pages. */
+export type PolicyKey = keyof typeof POLICY_PATHS;
+
 /** A promotion's page (FER-093): `/promos/arma-tu-combo`. */
 export function promotionPath(slug: string): string {
   return `${PROMOTIONS_PATH}/${slug}`;

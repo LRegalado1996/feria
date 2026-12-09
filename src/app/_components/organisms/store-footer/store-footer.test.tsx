@@ -353,6 +353,40 @@ describe("StoreFooter", () => {
     }
   );
 
+  test.each([
+    [
+      "en",
+      "Help",
+      [
+        ["Shipping and delivery", "/en/politicas/envios"],
+        ["Exchanges and returns", "/en/politicas/cambios"],
+        ["Terms and conditions", "/en/politicas/terminos"],
+        ["Contact page", "/en/contacto"],
+      ],
+    ],
+    [
+      "es",
+      "Ayuda",
+      [
+        ["Envíos y entregas", "/politicas/envios"],
+        ["Cambios y devoluciones", "/politicas/cambios"],
+        ["Términos y condiciones", "/politicas/terminos"],
+        ["Página de contacto", "/contacto"],
+      ],
+    ],
+  ] as const)(
+    "in %s, %s leads to the shipping, exchanges and terms pages, then to the contact page (FER-103)",
+    (locale, heading, links) => {
+      const { footer } = setup({ locale });
+
+      expect(
+        within(within(footer).getByRole("region", { name: heading }))
+          .getAllByRole("link")
+          .map((link) => [link.textContent, link.getAttribute("href")])
+      ).toEqual(links);
+    }
+  );
+
   test("with no category, the shop links lead to all articles alone", () => {
     const { footer } = setup({ categories: [] });
 

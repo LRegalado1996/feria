@@ -4,6 +4,7 @@ import {
   breadcrumbList,
   collectionPage,
   itemList,
+  merchantReturnPolicy,
   productWithOffer,
   STORE_LOGO_PATH,
   storeOrganization,
@@ -25,6 +26,21 @@ function makeStore(
 
 type ArticleFields = Parameters<typeof productWithOffer>[0];
 
+const EXCHANGES_URL = "https://feria.example/politicas/cambios";
+
+/** The exchange policy as every offer and the home's store state it. */
+const RETURN_POLICY = {
+  "@type": "MerchantReturnPolicy",
+  applicableCountry: "UY",
+  merchantReturnDays: 30,
+  merchantReturnLink: EXCHANGES_URL,
+  refundType: [
+    "https://schema.org/ExchangeRefund",
+    "https://schema.org/StoreCreditRefund",
+  ],
+  returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
+};
+
 function makeArticle(overrides: Partial<ArticleFields> = {}): ArticleFields {
   return {
     category: "Collares",
@@ -37,6 +53,7 @@ function makeArticle(overrides: Partial<ArticleFields> = {}): ArticleFields {
     isAvailable: true,
     name: "Cadena",
     priceAmount: 120_000,
+    returnPolicyUrl: EXCHANGES_URL,
     sku: "CAD-001",
     storeName: "LR Market",
     url: "https://feria.example/lr-market/products/cadena",
@@ -253,7 +270,7 @@ describe("collectionPage", () => {
 });
 
 describe("productWithOffer", () => {
-  test("describes the article and its offer, the price in major units with two decimals", () => {
+  test("describes the article and its offer, the price in major units with two decimals, and the exchange policy", () => {
     expect(productWithOffer(makeArticle())).toEqual({
       "@context": "https://schema.org",
       "@type": "Product",
@@ -270,6 +287,7 @@ describe("productWithOffer", () => {
         availability: "https://schema.org/InStock",
         price: "1200.00",
         priceCurrency: "UYU",
+        hasMerchantReturnPolicy: RETURN_POLICY,
         seller: { "@type": "Organization", name: "LR Market" },
         url: "https://feria.example/lr-market/products/cadena",
       },
@@ -312,11 +330,99 @@ describe("productWithOffer", () => {
         availability: "https://schema.org/InStock",
         price: "1200.00",
         priceCurrency: "UYU",
+        hasMerchantReturnPolicy: RETURN_POLICY,
         seller: { "@type": "Organization", name: "LR Market" },
         url: "https://feria.example/lr-market/products/cadena",
       },
       sku: "CAD-001",
       url: "https://feria.example/lr-market/products/cadena",
+    });
+  });
+});
+
+describe("productWithOffer: shipping and exchanges (FER-103)", () => {
+  test.each([
+    // Under the amount the store delivers free over, at it and far over
+    // it, and in dollars: no rate is true for every shopper, so none is
+    // stated at any price.
+    [99_999, "UYU", "999.99"],
+    [100_000, "UYU", "1000.00"],
+    [5_000_000, "UYU", "50000.00"],
+    [500_000, "USD", "5000.00"],
+  ] as const)(
+    "an article at %i %s (%s) states the exchange policy and nothing of shipping",
+    (priceAmount, currency, price) => {
+      const { offers } = productWithOffer(
+        makeArticle({ currency, priceAmount })
+      );
+
+      expect(offers).toEqual({
+        "@type": "Offer",
+        availability: "https://schema.org/InStock",
+        hasMerchantReturnPolicy: RETURN_POLICY,
+        price,
+        priceCurrency: currency,
+        seller: { "@type": "Organization", name: "LR Market" },
+        url: "https://feria.example/lr-market/products/cadena",
+      });
+    }
+  );
+
+  test("the exchange policy leads to the exchanges page it was given, in that page's language", () => {
+    const link = "https://feria.example/en/politicas/cambios";
+
+    expect(
+      productWithOffer(makeArticle({ returnPolicyUrl: link })).offers
+        .hasMerchantReturnPolicy
+    ).toEqual({ ...RETURN_POLICY, merchantReturnLink: link });
+  });
+
+  test("an article that cannot be bought now still states the exchange policy, and no review or rating", () => {
+    const product = productWithOffer(makeArticle({ isAvailable: false }));
+
+    expect(product.offers.hasMerchantReturnPolicy).toEqual(RETURN_POLICY);
+    expect(new Set(Object.keys(product))).toEqual(
+      new Set([
+        "@context",
+        "@type",
+        "brand",
+        "category",
+        "description",
+        "image",
+        "name",
+        "offers",
+        "sku",
+        "url",
+      ])
+    );
+  });
+});
+
+describe("merchantReturnPolicy", () => {
+  test("30 days in Uruguay, for another article or store credit, and nothing of how the article comes back or what that costs", () => {
+    expect(merchantReturnPolicy(EXCHANGES_URL)).toEqual(RETURN_POLICY);
+  });
+});
+
+describe("storeOrganization: its exchange policy (FER-103)", () => {
+  test("given its exchanges page, states the policy every offer states", () => {
+    expect(
+      storeOrganization(makeStore({ returnPolicyUrl: EXCHANGES_URL }))
+    ).toEqual({
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      hasMerchantReturnPolicy: RETURN_POLICY,
+      name: "LR Market",
+      url: "https://feria.example/lr-market",
+    });
+  });
+
+  test("without it, says nothing of exchanges", () => {
+    expect(storeOrganization(makeStore())).toEqual({
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      name: "LR Market",
+      url: "https://feria.example/lr-market",
     });
   });
 });

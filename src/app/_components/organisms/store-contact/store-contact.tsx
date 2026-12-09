@@ -11,6 +11,7 @@ import { useId } from "react";
 import { StoreButton } from "@/app/_components/atoms/store-button";
 import { StoreEyebrow } from "@/app/_components/atoms/store-eyebrow";
 import type { Dictionary } from "@/content";
+import type { PolicyKey } from "@/lib/catalog/paths";
 import { interpolate } from "@/lib/i18n/interpolate";
 import { cn } from "@/lib/utils";
 import { formatLocalPhone } from "@/lib/utils/phone";
@@ -33,6 +34,11 @@ export interface StoreContactProps {
    * in; `null` when the store wrote none.
    */
   location: { lang: string; text: string } | null;
+  /**
+   * The shipping, exchanges and terms pages (FER-103), built by the
+   * caller with `localizePath()`.
+   */
+  policyHrefs: Record<PolicyKey, string>;
   /** What the store's settings say of how to reach it; each may be unset. */
   store: {
     instagramUrl: string | null;
@@ -47,6 +53,9 @@ const STEPS = ["choose", "cart", "delivery"] as const;
 
 /** The ways to pay, in the block's order. */
 const PAYMENTS = ["cash", "cards", "mercadoPago", "transfer"] as const;
+
+/** The policy pages, in the footer's order. */
+const POLICIES = ["shipping", "exchanges", "terms"] as const;
 
 const TILE_HEADING_CLASS =
   "font-display store-display-section leading-display font-extrabold uppercase";
@@ -69,8 +78,9 @@ const SOCIAL_LINK_CLASS =
  *   profiles alone; with neither, there is no tile;
  * - on the grey tile, where the store is, its own line, only when it wrote
  *   one;
- * - on the grey tile, how to buy in three steps, the ways to pay and the
- *   way into the catalog, which every store has.
+ * - on the grey tile, how to buy in three steps, the ways to pay, the way
+ *   to the shipping, exchanges and terms pages (FER-103) and the way into
+ *   the catalog, which every store has.
  *
  * A store that loaded none of it says so in the page's line and still
  * offers the catalog: no empty tile is drawn. Nothing here needs a script.
@@ -80,6 +90,7 @@ function StoreContact({
   className,
   copy,
   location,
+  policyHrefs,
   store,
 }: StoreContactProps) {
   const reachId = useId();
@@ -287,6 +298,23 @@ function StoreContact({
               ))}
             </ul>
           </div>
+          {/* What comes after the order: how it arrives, how to exchange
+              it, and the terms (FER-103). */}
+          <ul
+            className="flex w-full flex-wrap gap-x-5"
+            data-testid="store-contact-policies"
+          >
+            {POLICIES.map((policy) => (
+              <li key={policy}>
+                <Link
+                  className="inline-flex min-h-11 items-center text-sm underline underline-offset-4 hover:no-underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-store-foreground"
+                  href={policyHrefs[policy]}
+                >
+                  {copy.shell.policies[policy]}
+                </Link>
+              </li>
+            ))}
+          </ul>
           <StoreButton asChild className="mt-1" size="lg">
             <Link href={browseHref}>
               {copy.contact.browse}

@@ -155,7 +155,15 @@ describe("assertAddressFree", () => {
     ).rejects.toMatchObject(TAKEN);
   });
 
-  test.each(["productos", "promos", "en", "Ojo-Turco", "ojo-", ""])(
+  test.each([
+    "productos",
+    "promos",
+    "politicas",
+    "en",
+    "Ojo-Turco",
+    "ojo-",
+    "",
+  ])(
     "refuses %j, a path the site answers or no address, as BAD_REQUEST before any read",
     async (slug) => {
       const { reads, tx } = setup();

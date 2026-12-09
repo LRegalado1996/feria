@@ -71,6 +71,31 @@ test.describe("Editing the store", () => {
     );
   });
 
+  test("the policy pages of a store with no WhatsApp keep every sentence, without the number and without a gap (FER-103)", async ({
+    page,
+    storeEdit,
+  }) => {
+    const closing = page.getByTestId("store-policy-closing");
+    // Visited first, so the page as it was is what the cache holds.
+    await page.goto("/politicas/envios");
+    await expect(closing.getByRole("link")).toHaveText(
+      "099 123 456 (se abre en otra pestaña)"
+    );
+
+    await storeEdit.update({ whatsappNumber: null });
+    await page.goto("/politicas/envios");
+
+    await expect(closing).toHaveText(
+      "¿Dudas con tu envío? Escribinos por WhatsApp."
+    );
+    await expect(closing.getByRole("link")).toHaveCount(0);
+
+    await page.goto("/politicas/terminos");
+    await expect(page.getByTestId("store-policy-text")).toContainText(
+      "Nos encontrás en este sitio, por WhatsApp y en la página de contacto."
+    );
+  });
+
   test("an edit through the API reaches the cached storefront at once: name, texts and links", async ({
     page,
     storeEdit,

@@ -59,6 +59,14 @@ function build(overrides: Partial<StoreLlmsInput> = {}) {
     locale,
     origin: ORIGIN,
     pages: [{ name: "Regalos de Navidad", path: "/regalos" }],
+    policies: [
+      {
+        description: "Retiro en el puesto y envío en Montevideo.",
+        name: "Envíos y entregas",
+        path: "/politicas/envios",
+      },
+      { description: "", name: "Términos", path: "/politicas/terminos" },
+    ],
     promotions: [],
     store: makeStore(),
     ...overrides,
@@ -163,6 +171,13 @@ describe("buildStoreLlms", () => {
         "",
         `- [Anillo sello](${ORIGIN}/productos/anillo-sello): ${formatPrice(69_000, "UYU", "es")}`,
         "",
+        // The policy pages (FER-103), each with what it says; one with
+        // nothing to say is its link alone.
+        "## Ayuda",
+        "",
+        `- [Envíos y entregas](${ORIGIN}/politicas/envios): Retiro en el puesto y envío en Montevideo.`,
+        `- [Términos](${ORIGIN}/politicas/terminos)`,
+        "",
         "## Optional",
         "",
         `- [Catálogo completo](${ORIGIN}/productos)`,
@@ -197,6 +212,11 @@ describe("buildStoreLlms", () => {
         "## Articles",
         "",
         `- [Signet ring](${ORIGIN}/en/productos/anillo-sello): ${formatPrice(69_000, "UYU", "en")}`,
+        "",
+        "## Help",
+        "",
+        `- [Envíos y entregas](${ORIGIN}/en/politicas/envios): Retiro en el puesto y envío en Montevideo.`,
+        `- [Términos](${ORIGIN}/en/politicas/terminos)`,
         "",
         "## Optional",
         "",
@@ -233,6 +253,7 @@ describe("buildStoreLlms", () => {
       collections: [],
       locale: "en",
       pages: [],
+      policies: [],
       store: makeStore({
         translations: [
           { description: "  ", locale: "es", tagline: "Bijou\n y burbujas " },
@@ -267,6 +288,7 @@ describe("buildStoreLlms", () => {
         categories: [],
         collections: [],
         pages: [],
+        policies: [],
         store: makeStore({ translations: [] }),
       })
     ).toBe(

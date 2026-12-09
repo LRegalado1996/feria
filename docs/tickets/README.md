@@ -119,7 +119,7 @@ One markdown file per ticket, key `FER`. Read [the project overview](../project/
 | [FER-079](FER-079-hide-empty-categories.md)                   | Empty categories are hidden from the storefront                   | P1       | done       |
 | [FER-080](FER-080-contact-page.md)                            | A contact page                                                    | P1       | done       |
 | [FER-081](FER-081-unlisted-parent-in-the-breadcrumb.md)       | An empty category's breadcrumb does not link to an unlisted group | P2       | todo       |
-| [FER-084](FER-084-shipping-and-returns-in-structured-data.md) | Shipping and returns in an article's structured data              | P2       | todo       |
+| [FER-084](FER-084-shipping-and-returns-in-structured-data.md) | Shipping and returns in an article's structured data              | P2       | superseded |
 | [FER-086](FER-086-how-to-buy-lighter.md)                      | A lighter "how to buy" block and smaller cover controls           | P1       | done       |
 | [FER-091](FER-091-the-cart-charges-the-promotion.md)          | The cart charges the promotion                                    | P0       | done       |
 | [FER-092](FER-092-promotion-mark-on-articles.md)              | A promotion's mark on its articles                                | P0       | done       |
@@ -150,6 +150,7 @@ One markdown file per ticket, key `FER`. Read [the project overview](../project/
 | [FER-100](FER-100-vercel-usage-inside-the-pro-plan.md)      | Vercel's usage stays inside the Pro plan              | P0       | in progress |
 | [FER-101](FER-101-open-page-prefetch-loop.md)               | An open page stops asking the server without end      | P0       | done        |
 | [FER-102](FER-102-clicks-without-the-database.md)           | A click never waits for the database in the proxy     | P0       | done        |
+| [FER-103](FER-103-policy-pages.md)                          | Shipping, exchanges and terms pages                   | P1       | done        |
 
 ## Dependency sketch
 
@@ -180,4 +181,5 @@ everything P0 → 031 → 032
 002, 083 → 100
 080, 100 → 101
 034, 069, 100 → 102
+078, 080, 084 → 103
 ```
