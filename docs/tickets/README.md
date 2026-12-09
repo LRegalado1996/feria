@@ -150,7 +150,7 @@ One markdown file per ticket, key `FER`. Read [the project overview](../project/
 | [FER-100](FER-100-vercel-usage-inside-the-pro-plan.md)      | Vercel's usage stays inside the Pro plan              | P0       | in progress |
 | [FER-101](FER-101-open-page-prefetch-loop.md)               | An open page stops asking the server without end      | P0       | done        |
 | [FER-102](FER-102-clicks-without-the-database.md)           | A click never waits for the database in the proxy     | P0       | done        |
-| [FER-103](FER-103-policy-pages.md)                          | Shipping, exchanges and terms pages                   | P1       | in progress |
+| [FER-103](FER-103-policy-pages.md)                          | Shipping, exchanges and terms pages                   | P1       | done        |
 
 ## Dependency sketch
 

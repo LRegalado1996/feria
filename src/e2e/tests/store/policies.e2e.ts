@@ -382,12 +382,20 @@ test.describe("The policy pages", () => {
   test("an address under /politicas that is not one of the three, and /politicas itself, answer a real 404", async ({
     page,
   }) => {
-    for (const path of ["/politicas", "/politicas/otra", "/en/politicas"]) {
+    for (const path of ["/politicas", "/politicas/otra"]) {
       const response = await page.goto(path);
 
       expect(response?.status()).toBe(404);
       await expect(new StorePage(page).getNotFoundHeading()).toBeVisible();
     }
+
+    // In English too, with the not-found page in English.
+    const response = await page.goto("/en/politicas");
+
+    expect(response?.status()).toBe(404);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "This page doesn't exist" })
+    ).toBeVisible();
   });
 });
 

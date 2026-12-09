@@ -2,7 +2,7 @@
 
 - **Milestone:** M6 Launch
 - **Priority:** P1
-- **Status:** in progress
+- **Status:** done
 - **Depends on:** FER-078, FER-080
 - **Absorbs:** [FER-084](FER-084-shipping-and-returns-in-structured-data.md)
 
