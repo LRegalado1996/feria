@@ -58,8 +58,8 @@ importers:
         specifier: 2.9.0
         version: 2.9.0
       '@vercel/functions':
-        specifier: 3.12.3
-        version: 3.12.3(ws@8.21.3)
+        specifier: 3.13.0
+        version: 3.13.0(ws@8.21.3)
       '@vercel/speed-insights':
         specifier: 2.1.1
         version: 2.1.1(next@16.5.0(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.64.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
@@ -3645,8 +3645,8 @@ packages:
     resolution: {integrity: sha512-g7i9LUiBddzrXTi26DzMMbqcFGsKT++2f4ju+JjCVdpMFzVQz/K2eoossmvq0Ca7KryE4hpHcSAE2vY8fWct5Q==}
     engines: {node: '>= 18'}
 
-  '@vercel/functions@3.12.3':
-    resolution: {integrity: sha512-+Q1UhjXCws+1tAUas/2272FlV67Lkpc//EZN/COUHEqT632ks0rBOad9RpNLPigEIh9+20QTHbXYL0V4cYteUw==}
+  '@vercel/functions@3.13.0':
+    resolution: {integrity: sha512-Hp0vWFhFGyOPQxtbXFeFIaE1YfY3VBgUD8M5rANGlNF6+E1JuED3nzir56mSWccyTbI8xXOSkp78WTHd3Ds3gg==}
     engines: {node: '>= 20'}
     peerDependencies:
       '@aws-sdk/credential-provider-web-identity': '*'
@@ -8537,7 +8537,7 @@ snapshots:
     dependencies:
       execa: 5.1.1
 
-  '@vercel/functions@3.12.3(ws@8.21.3)':
+  '@vercel/functions@3.13.0(ws@8.21.3)':
     dependencies:
       '@vercel/oidc': 5.1.0
     optionalDependencies:
